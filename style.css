@@ -398,3 +398,20 @@ h1 {
     transition-duration: .01ms !important;
   }
 }
+
+/* Hide injected "Powered by Netlify" badge */
+#nl-badge-frame,
+#nl-hud-frame,
+#nl-badge,
+#netlify-badge,
+.netlify-badge,
+.nl-badge,
+[data-netlify-badge],
+[id^="nl-badge"],
+iframe[src*="netlify.com/badge"],
+iframe[src*="netlify-badge"],
+iframe[src*="app.netlify.com/badge"],
+iframe[src*="/.netlify/"] {
+  display: none !important;
+  pointer-events: none !important;
+}
