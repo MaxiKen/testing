@@ -17,9 +17,15 @@ export default async (req) => {
     const contentType = req.headers.get("content-type");
     const cookie = req.headers.get("cookie");
     const authHeader = req.headers.get("authorization");
+    const origin = req.headers.get("origin");
+    const referer = req.headers.get("referer");
     if (contentType) headers.set("content-type", contentType);
+    else if (req.method !== "GET" && req.method !== "HEAD") headers.set("content-type", "application/json");
     if (cookie) headers.set("cookie", cookie);
     if (authHeader) headers.set("authorization", authHeader);
+    if (origin) headers.set("origin", origin);
+    else headers.set("origin", url.origin);
+    if (referer) headers.set("referer", referer);
 
     const init = {
       method: req.method,
@@ -33,6 +39,10 @@ export default async (req) => {
 
     const upstream = await fetch(targetUrl, init);
     const body = await upstream.text();
+
+    if (upstream.status >= 400) {
+      console.error("Neon Auth error:", { targetUrl, status: upstream.status, body: body.slice(0, 500) });
+    }
 
     const responseHeaders = new Headers();
     const upType = upstream.headers.get("content-type");
