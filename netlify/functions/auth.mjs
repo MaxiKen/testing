@@ -36,9 +36,16 @@ export default async (req) => {
 
     const responseHeaders = new Headers();
     const upType = upstream.headers.get("content-type");
-    const setCookie = upstream.headers.get("set-cookie");
     if (upType) responseHeaders.set("content-type", upType);
-    if (setCookie) responseHeaders.set("set-cookie", setCookie);
+    const cookies = typeof upstream.headers.getSetCookie === "function"
+      ? upstream.headers.getSetCookie()
+      : [];
+    if (cookies.length) {
+      cookies.forEach(c => responseHeaders.append("set-cookie", c));
+    } else {
+      const setCookie = upstream.headers.get("set-cookie");
+      if (setCookie) responseHeaders.set("set-cookie", setCookie);
+    }
     responseHeaders.set("cache-control", "no-store");
 
     return new Response(body, {
