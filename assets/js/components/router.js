@@ -1,0 +1,245 @@
+/* Lightweight vanilla JS soft-navigation router.
+   Keeps every page as a real full HTML document for SEO & social previews,
+   while swapping <main> and metadata without a full browser reload. */
+import { qs, qsa } from "../utils/helpers.js";
+import { CONFIG } from "../config.js";
+import { initSearchForms } from "./search.js";
+import { toast } from "./notifications.js";
+
+const pageCache = new Map();
+const MAX_CACHE = 30;
+let navSeq = 0;
+let currentAbort = null;
+
+function isInternalHtmlLink(a) {
+  if (!a || a.tagName !== "A") return false;
+  if (a.hasAttribute("download") || a.hasAttribute("data-no-spa")) return false;
+  if (a.target && a.target !== "_self") return false;
+  const href = a.getAttribute("href");
+  if (!href || href.startsWith("#") || /^(mailto:|tel:|javascript:)/i.test(href)) return false;
+
+  let url;
+  try {
+    url = new URL(a.href, location.href);
+  } catch {
+    return false;
+  }
+
+  if (url.origin !== location.origin) return false;
+  if (url.pathname.endsWith(".pdf") || /\.(jpg|jpeg|png|gif|webp|svg|zip|mp4|webm)$/i.test(url.pathname)) return false;
+  return true;
+}
+
+function setCached(key, html) {
+  if (pageCache.has(key)) pageCache.delete(key);
+  pageCache.set(key, html);
+  if (pageCache.size > MAX_CACHE) {
+    const oldest = pageCache.keys().next().value;
+    pageCache.delete(oldest);
+  }
+}
+
+async function fetchPageHtml(url, signal) {
+  const key = url.pathname + url.search;
+  if (pageCache.has(key)) return pageCache.get(key);
+  const res = await fetch(url.href, { signal, credentials: "same-origin" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const contentType = res.headers.get("content-type") || "";
+  if (!contentType.includes("text/html")) throw new Error("Not HTML");
+  const html = await res.text();
+  setCached(key, html);
+  return html;
+}
+
+export function prefetchUrl(rawHref) {
+  try {
+    const url = new URL(rawHref, location.href);
+    const key = url.pathname + url.search;
+    if (url.origin !== location.origin || pageCache.has(key)) return;
+    fetchPageHtml(url).catch(() => {});
+  } catch {}
+}
+
+function syncMeta(newDoc) {
+  document.title = newDoc.title;
+
+  const selectors = [
+    'meta[name="description"]',
+    'link[rel="canonical"]',
+    'meta[property="og:title"]',
+    'meta[property="og:description"]',
+    'meta[property="og:url"]',
+    'meta[property="og:type"]',
+    'meta[property="og:image"]',
+    'meta[name="twitter:title"]',
+    'meta[name="twitter:description"]',
+    'meta[name="twitter:image"]',
+  ];
+
+  selectors.forEach(sel => {
+    const incoming = newDoc.head.querySelector(sel);
+    const existing = document.head.querySelector(sel);
+    if (incoming && existing) {
+      if (existing.tagName === "LINK") existing.href = incoming.href;
+      else existing.content = incoming.content;
+    } else if (incoming && !existing) {
+      document.head.appendChild(incoming.cloneNode(true));
+    }
+  });
+}
+
+function updateActiveNavLinks(pathname) {
+  const pageName = pathname.split("/").pop() || "index.html";
+  qsa("#site-header a[href]").forEach(a => {
+    try {
+      const aUrl = new URL(a.href, location.href);
+      const aName = aUrl.pathname.split("/").pop() || "index.html";
+      const isActive = aName === pageName;
+      a.classList.toggle("active", isActive);
+      if (isActive) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    } catch {}
+  });
+}
+
+function rebindMainHooks(main) {
+  initSearchForms();
+
+  qsa("[data-config-phone]", main).forEach(el => { el.textContent = CONFIG.phone; el.href = `tel:${CONFIG.phoneHref}`; });
+  qsa("[data-config-whatsapp]", main).forEach(el => { el.textContent = `Chat on WhatsApp — ${CONFIG.phone}`; el.href = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(CONFIG.whatsappMessage)}`; });
+  qsa("[data-config-email]", main).forEach(el => { el.textContent = CONFIG.email; el.href = `mailto:${CONFIG.email}`; });
+  qsa("[data-config-address]", main).forEach(el => { el.textContent = CONFIG.address; });
+  qsa("[data-config-instagram]", main).forEach(el => { el.textContent = CONFIG.instagramHandle; el.href = CONFIG.socials.instagram; });
+  qsa("[data-config-maps]", main).forEach(el => { el.href = CONFIG.mapsUrl; });
+
+  qsa("[data-newsletter]", main).forEach(form => form.addEventListener("submit", e => {
+    e.preventDefault();
+    toast("Thanks for joining — this is a demo form, no email was sent.");
+    form.reset();
+  }));
+
+  qsa(".accordion-item", main).forEach(item => {
+    const btn = item.querySelector(".accordion-btn");
+    btn?.addEventListener("click", () => {
+      const open = item.classList.toggle("open");
+      btn.setAttribute("aria-expanded", open);
+    });
+  });
+}
+
+function normalizeRelativeUrls(main, targetUrl) {
+  const base = targetUrl.href;
+  main.querySelectorAll("a[href], img[src], source[src], video[poster]").forEach(el => {
+    const attr = el.hasAttribute("href") ? "href" : el.hasAttribute("src") ? "src" : "poster";
+    const val = el.getAttribute(attr);
+    if (!val || val.startsWith("#") || /^(mailto:|tel:|javascript:|data:|https?:|\/\/)/i.test(val)) return;
+    try {
+      el.setAttribute(attr, new URL(val, base).href);
+    } catch {}
+  });
+}
+
+function loadPageScript(newDoc, targetUrl, seq) {
+  const scripts = [...newDoc.querySelectorAll('script[type="module"][src]')];
+  const pageScript = scripts.find(s => /assets\/js\/pages\/.+\.js/.test(s.getAttribute("src") || ""));
+  if (!pageScript) return;
+  try {
+    const absUrl = new URL(pageScript.getAttribute("src"), targetUrl.href);
+    absUrl.searchParams.set("spa", String(seq));
+    import(absUrl.href).catch(err => console.warn("Page script load failed:", err));
+  } catch {}
+}
+
+async function performNavigation(url, { push = true } = {}) {
+  if (currentAbort) currentAbort.abort();
+  currentAbort = new AbortController();
+  const seq = ++navSeq;
+
+  try {
+    const html = await fetchPageHtml(url, currentAbort.signal);
+    if (seq !== navSeq) return;
+
+    const parser = new DOMParser();
+    const newDoc = parser.parseFromString(html, "text/html");
+    const newMain = newDoc.querySelector("main");
+    const curMain = qs("main");
+    if (!newMain || !curMain) {
+      location.assign(url.href);
+      return;
+    }
+
+    normalizeRelativeUrls(newMain, url);
+
+    const applySwap = () => {
+      syncMeta(newDoc);
+      const wasScrolled = document.body.classList.contains("is-scrolled");
+      document.body.className = newDoc.body.className || document.body.className;
+      if (wasScrolled) document.body.classList.add("is-scrolled");
+      curMain.replaceWith(newMain);
+      if (push) history.pushState({ spaUrl: url.href }, "", url.href);
+      updateActiveNavLinks(url.pathname);
+      rebindMainHooks(newMain);
+      loadPageScript(newDoc, url, seq);
+
+      // Close mobile nav menu if open
+      qsa(".masthead-nav.open, .app-mobile-nav.open").forEach(el => el.classList.remove("open"));
+
+      if (url.hash) {
+        const target = document.getElementById(url.hash.slice(1));
+        if (target) target.scrollIntoView({ behavior: "auto" });
+        else window.scrollTo(0, 0);
+      } else {
+        window.scrollTo(0, 0);
+      }
+
+      document.dispatchEvent(new CustomEvent("spa:navigated", { detail: { url: url.href } }));
+    };
+
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (document.startViewTransition && !reduced) {
+      document.startViewTransition(applySwap);
+    } else {
+      applySwap();
+    }
+  } catch (err) {
+    if (err.name === "AbortError") return;
+    location.assign(url.href);
+  }
+}
+
+export function initRouter() {
+  if (window.__spaRouterInit) return;
+  window.__spaRouterInit = true;
+
+  history.replaceState({ spaUrl: location.href }, "", location.href);
+
+  document.addEventListener("click", e => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = e.target.closest("a");
+    if (!isInternalHtmlLink(a)) return;
+    const url = new URL(a.href, location.href);
+    if (url.pathname === location.pathname && url.search === location.search) {
+      if (url.hash) return; // let browser scroll to anchor
+      e.preventDefault();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    e.preventDefault();
+    performNavigation(url, { push: true });
+  });
+
+  document.addEventListener("pointerenter", e => {
+    const a = e.target.closest?.("a");
+    if (isInternalHtmlLink(a)) prefetchUrl(a.href);
+  }, true);
+
+  document.addEventListener("focusin", e => {
+    const a = e.target.closest?.("a");
+    if (isInternalHtmlLink(a)) prefetchUrl(a.href);
+  });
+
+  window.addEventListener("popstate", () => {
+    const url = new URL(location.href);
+    performNavigation(url, { push: false });
+  });
+}
