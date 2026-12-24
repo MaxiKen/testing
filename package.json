@@ -2,5 +2,11 @@
   "name": "shortlet-website",
   "private": true,
   "type": "module",
-  "description": "Frontend-only shortlet apartment website (HTML, CSS, vanilla JS). No build step."
+  "description": "Frontend-only shortlet apartment website (HTML, CSS, vanilla JS). No build step.",
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1197.0",
+    "@neon/config": "^1.19.0",
+    "@neon/env": "^2.1.32",
+    "@neondatabase/serverless": "^1.2.2"
+  }
 }
