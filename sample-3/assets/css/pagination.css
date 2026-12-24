@@ -1,6 +1,0 @@
-.pagination{display:flex;justify-content:center;align-items:center;gap:.45rem;flex-wrap:wrap;margin-top:var(--space-7)}
-.page-btn{min-width:44px;height:44px;padding:0 .8rem;border-radius:12px;border:1px solid var(--color-border);background:var(--color-card);font-weight:700}
-.page-btn:hover{border-color:var(--color-primary)}
-.page-btn.active{background:var(--color-primary);color:#fff;border-color:var(--color-primary)}
-.page-btn:disabled{opacity:.45;cursor:not-allowed}
-.pagination-info{text-align:center;color:var(--color-muted);font-size:var(--fs-sm);margin-top:var(--space-3)}
