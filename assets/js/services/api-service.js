@@ -3,15 +3,22 @@
    zero secret keys ever exist in the browser. */
 
 async function request(path, options = {}) {
+  const { headers: optHeaders, ...rest } = options;
   const res = await fetch(path, {
     credentials: "same-origin",
     headers: {
-      ...(options.body ? { "content-type": "application/json" } : {}),
-      ...(options.headers || {}),
+      ...(rest.body ? { "content-type": "application/json" } : {}),
+      ...(optHeaders || {}),
     },
-    ...options,
+    ...rest,
   });
-  const data = await res.json().catch(() => ({}));
+  const text = await res.text();
+  let data = {};
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    data = text ? { message: text.slice(0, 200) } : {};
+  }
   if (!res.ok) {
     throw new Error(data.message || data.error || `Request failed (${res.status})`);
   }
