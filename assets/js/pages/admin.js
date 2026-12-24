@@ -1,0 +1,346 @@
+import { qs, qsa, escapeHtml, pageUrl } from "../utils/helpers.js";
+import { ApiService } from "../services/api-service.js";
+import { StorageService } from "../services/storage-service.js";
+import { toast } from "../components/notifications.js";
+
+const gateEl = qs("#admin-gate");
+const appEl = qs("#admin-app");
+
+let state = {
+  stats: null,
+  apartments: [],
+  bookings: [],
+  uploads: [],
+};
+
+function fmtMoney(n) {
+  const num = Number(n || 0);
+  return "₦" + num.toLocaleString("en-NG", { maximumFractionDigits: 0 });
+}
+
+function fmtDate(d) {
+  if (!d) return "—";
+  const str = String(d).slice(0, 10);
+  return str;
+}
+
+function switchTab(name) {
+  qsa(".admin-tab").forEach(btn => btn.classList.toggle("active", btn.dataset.tab === name));
+  qsa(".admin-panel").forEach(panel => { panel.hidden = panel.dataset.panel !== name; });
+}
+
+function renderAnalytics() {
+  const t = state.stats?.totals || {};
+  const kpis = [
+    { label: "Total Revenue", value: fmtMoney(t.total_revenue), sub: `Avg ${fmtMoney(t.avg_booking_value)} / booking` },
+    { label: "Total Bookings", value: String(t.total_bookings || 0), sub: `${t.confirmed_bookings || 0} confirmed · ${t.pending_bookings || 0} pending` },
+    { label: "Apartments", value: String(t.total_apartments || 0), sub: "Managed in Postgres" },
+    { label: "Registered Users", value: String(t.total_users || 0), sub: "Guests & admins" },
+    { label: "Checked In", value: String(t.checked_in_bookings || 0), sub: `${t.completed_bookings || 0} completed` },
+    { label: "Cancelled", value: String(t.cancelled_bookings || 0), sub: t.total_bookings ? `${Math.round(((t.cancelled_bookings || 0) / t.total_bookings) * 100)}% rate` : "0% rate" },
+  ];
+
+  qs("#kpi-grid").innerHTML = kpis.map(k => `
+    <div class="kpi-card">
+      <div class="kpi-label">${escapeHtml(k.label)}</div>
+      <div class="kpi-value">${escapeHtml(k.value)}</div>
+      <div class="kpi-sub">${escapeHtml(k.sub)}</div>
+    </div>
+  `).join("");
+
+  const monthly = state.stats?.monthly || [];
+  const chartEl = qs("#monthly-chart");
+  if (!monthly.length) {
+    chartEl.innerHTML = `<p class="small">No booking revenue recorded yet.</p>`;
+  } else {
+    const maxRev = Math.max(...monthly.map(m => Number(m.revenue || 0)), 1);
+    chartEl.innerHTML = `<div class="bar-chart">${monthly.map(m => {
+      const pct = Math.max(4, Math.round((Number(m.revenue || 0) / maxRev) * 100));
+      return `<div class="bar-col">
+        <div class="bar-value">${escapeHtml(fmtMoney(m.revenue))}</div>
+        <div class="bar-fill" style="height:${pct}%" title="${escapeHtml(m.month)}: ${escapeHtml(fmtMoney(m.revenue))} (${m.bookings} bookings)"></div>
+        <div class="bar-label">${escapeHtml(m.month)}<br><small>${m.bookings} bkgs</small></div>
+      </div>`;
+    }).join("")}</div>`;
+  }
+
+  const totalB = Math.max(Number(t.total_bookings || 0), 1);
+  const statuses = [
+    ["confirmed", "Confirmed", t.confirmed_bookings || 0],
+    ["pending", "Pending", t.pending_bookings || 0],
+    ["checked_in", "Checked in", t.checked_in_bookings || 0],
+    ["completed", "Completed", t.completed_bookings || 0],
+    ["cancelled", "Cancelled", t.cancelled_bookings || 0],
+  ];
+  qs("#status-breakdown").innerHTML = statuses.map(([key, label, count]) => {
+    const pct = Math.round((count / totalB) * 100);
+    return `<div class="status-row">
+      <span>${escapeHtml(label)}</span>
+      <div class="status-track"><div class="status-fill ${key}" style="width:${pct}%"></div></div>
+      <strong>${count}</strong>
+    </div>`;
+  }).join("");
+
+  const top = state.stats?.topApartments || [];
+  qs("#top-apartments-wrap").innerHTML = top.length
+    ? `<table class="admin-table"><thead><tr><th>Apartment</th><th>Bookings</th><th>Revenue</th></tr></thead><tbody>
+        ${top.map(a => `<tr><td>${escapeHtml(a.title)}</td><td>${a.bookings}</td><td><strong>${escapeHtml(fmtMoney(a.revenue))}</strong></td></tr>`).join("")}
+      </tbody></table>`
+    : `<p class="small">No apartment booking data yet.</p>`;
+
+  const users = state.stats?.recentUsers || [];
+  qs("#users-table-wrap").innerHTML = users.length
+    ? `<table class="admin-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th></tr></thead><tbody>
+        ${users.map(u => `<tr>
+          <td>${escapeHtml(u.full_name || "—")}</td>
+          <td>${escapeHtml(u.email)}</td>
+          <td><span class="admin-status-pill ${escapeHtml(u.role)}">${escapeHtml(u.role)}</span></td>
+          <td>${escapeHtml(fmtDate(u.created_at))}</td>
+        </tr>`).join("")}
+      </tbody></table>`
+    : `<p class="small">No registered users yet.</p>`;
+}
+
+function renderApartments() {
+  const wrap = qs("#apartments-table-wrap");
+  if (!state.apartments.length) {
+    wrap.innerHTML = `<p class="small">No apartments in Postgres yet. Use the form above to add one.</p>`;
+    return;
+  }
+  wrap.innerHTML = `<table class="admin-table">
+    <thead><tr><th>Title</th><th>Location</th><th>Price/Night</th><th>Beds/Baths</th><th>Guests</th><th>Actions</th></tr></thead>
+    <tbody>
+      ${state.apartments.map(a => `<tr>
+        <td><strong>${escapeHtml(a.title)}</strong></td>
+        <td>${escapeHtml(a.location || "—")}</td>
+        <td>${a.price_per_night != null ? escapeHtml(fmtMoney(a.price_per_night)) : "—"}</td>
+        <td>${a.bedrooms ?? "—"} / ${a.bathrooms ?? "—"}</td>
+        <td>${a.max_guests ?? "—"}</td>
+        <td style="white-space:nowrap">
+          <button class="btn btn-outline btn-sm" data-edit-apt="${escapeHtml(a.id)}" type="button">Edit</button>
+          <button class="btn btn-outline btn-sm" data-del-apt="${escapeHtml(a.id)}" type="button">Delete</button>
+        </td>
+      </tr>`).join("")}
+    </tbody>
+  </table>`;
+
+  qsa("[data-edit-apt]", wrap).forEach(btn => btn.onclick = () => {
+    const a = state.apartments.find(x => x.id === btn.dataset.editApt);
+    if (!a) return;
+    qs("#apt-id").value = a.id;
+    qs("#apt-title").value = a.title || "";
+    qs("#apt-location").value = a.location || "";
+    qs("#apt-price").value = a.price_per_night ?? "";
+    qs("#apt-bedrooms").value = a.bedrooms ?? "";
+    qs("#apt-bathrooms").value = a.bathrooms ?? "";
+    qs("#apt-guests").value = a.max_guests ?? "";
+    qs("#apt-desc").value = a.data?.description || "";
+    qs("#apt-form-title").textContent = "Edit Apartment";
+    qs("#apt-title").focus();
+  });
+
+  qsa("[data-del-apt]", wrap).forEach(btn => btn.onclick = async () => {
+    if (!confirm("Delete this apartment?")) return;
+    try {
+      await ApiService.deleteApartment(btn.dataset.delApt);
+      toast("Apartment deleted.");
+      await loadAllData();
+    } catch (err) {
+      toast(err.message || "Delete failed.");
+    }
+  });
+}
+
+function renderBookings() {
+  const wrap = qs("#bookings-table-wrap");
+  const q = (qs("#booking-search")?.value || "").trim().toLowerCase();
+  const statusFilter = qs("#booking-status-filter")?.value || "all";
+
+  const filtered = state.bookings.filter(b => {
+    if (statusFilter !== "all" && b.status !== statusFilter) return false;
+    if (!q) return true;
+    return [b.reference, b.guest_name, b.guest_email, b.apartment_id]
+      .some(v => String(v || "").toLowerCase().includes(q));
+  });
+
+  if (!filtered.length) {
+    wrap.innerHTML = `<p class="small">No bookings match your filter.</p>`;
+    return;
+  }
+
+  wrap.innerHTML = `<table class="admin-table">
+    <thead><tr><th>Ref</th><th>Guest</th><th>Apartment</th><th>Dates</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>
+      ${filtered.map(b => `<tr>
+        <td><strong>${escapeHtml(b.reference)}</strong></td>
+        <td>${escapeHtml(b.guest_name)}<br><small>${escapeHtml(b.guest_email)}</small></td>
+        <td>${escapeHtml(b.apartment_id)}</td>
+        <td>${escapeHtml(fmtDate(b.check_in))} → ${escapeHtml(fmtDate(b.check_out))}</td>
+        <td>${b.total_amount != null ? escapeHtml(fmtMoney(b.total_amount)) : "—"}</td>
+        <td>
+          <select data-booking-status="${escapeHtml(b.id)}">
+            ${["pending", "confirmed", "checked_in", "completed", "cancelled"].map(s =>
+              `<option value="${s}" ${b.status === s ? "selected" : ""}>${s.replace("_", " ")}</option>`
+            ).join("")}
+          </select>
+        </td>
+        <td>
+          <button class="btn btn-outline btn-sm" data-del-booking="${escapeHtml(b.id)}" type="button">Delete</button>
+        </td>
+      </tr>`).join("")}
+    </tbody>
+  </table>`;
+
+  qsa("[data-booking-status]", wrap).forEach(sel => sel.onchange = async () => {
+    try {
+      await ApiService.updateBookingStatus(sel.dataset.bookingStatus, sel.value);
+      toast("Booking status updated.");
+      await loadAllData();
+    } catch (err) {
+      toast(err.message || "Update failed.");
+    }
+  });
+
+  qsa("[data-del-booking]", wrap).forEach(btn => btn.onclick = async () => {
+    if (!confirm("Delete this booking?")) return;
+    try {
+      await ApiService.deleteBooking(btn.dataset.delBooking);
+      toast("Booking deleted.");
+      await loadAllData();
+    } catch (err) {
+      toast(err.message || "Delete failed.");
+    }
+  });
+}
+
+function renderUploads() {
+  const list = qs("#upload-list");
+  list.innerHTML = state.uploads.map(u => `
+    <div class="upload-item">
+      <span><strong>${escapeHtml(u.key)}</strong> (${Math.round(u.size / 1024)} KB · ${escapeHtml(u.contentType)})</span>
+      <span class="admin-status-pill confirmed">Uploaded</span>
+    </div>
+  `).join("");
+}
+
+async function loadAllData() {
+  const [statsRes, aptRes, bkgRes] = await Promise.all([
+    ApiService.adminStats(),
+    ApiService.listApartments(),
+    ApiService.listAllBookings(),
+  ]);
+  state.stats = statsRes;
+  state.apartments = aptRes.apartments || [];
+  state.bookings = bkgRes.bookings || [];
+  renderAnalytics();
+  renderApartments();
+  renderBookings();
+}
+
+function bindEvents() {
+  qsa(".admin-tab").forEach(btn => btn.onclick = () => switchTab(btn.dataset.tab));
+  qs("#admin-refresh-btn").onclick = async () => {
+    try {
+      await loadAllData();
+      toast("Dashboard refreshed.");
+    } catch (err) {
+      toast(err.message || "Refresh failed.");
+    }
+  };
+  qs("#admin-logout-btn").onclick = async () => {
+    try { await ApiService.authSignOut(); } catch {}
+    StorageService.setLoggedIn(false);
+    location.href = "../index.html";
+  };
+
+  qs("#apt-reset-btn").onclick = () => {
+    qs("#apt-form").reset();
+    qs("#apt-id").value = "";
+    qs("#apt-form-title").textContent = "Add Apartment";
+  };
+
+  qs("#apt-form").onsubmit = async e => {
+    e.preventDefault();
+    const btn = qs("#apt-save-btn");
+    btn.disabled = true;
+    try {
+      await ApiService.saveApartment({
+        id: qs("#apt-id").value || undefined,
+        title: qs("#apt-title").value.trim(),
+        location: qs("#apt-location").value.trim(),
+        pricePerNight: qs("#apt-price").value,
+        bedrooms: qs("#apt-bedrooms").value,
+        bathrooms: qs("#apt-bathrooms").value,
+        maxGuests: qs("#apt-guests").value,
+        data: { description: qs("#apt-desc").value.trim() },
+      });
+      toast("Apartment saved.");
+      qs("#apt-reset-btn").click();
+      await loadAllData();
+    } catch (err) {
+      toast(err.message || "Could not save apartment.");
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
+  qs("#booking-search").oninput = renderBookings;
+  qs("#booking-status-filter").onchange = renderBookings;
+
+  qs("#upload-form").onsubmit = async e => {
+    e.preventDefault();
+    const input = qs("#upload-file");
+    const file = input.files?.[0];
+    if (!file) return;
+    const btn = qs("#upload-btn");
+    btn.disabled = true;
+    try {
+      const dataBase64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const res = String(reader.result || "");
+          resolve(res.includes(",") ? res.split(",")[1] : res);
+        };
+        reader.onerror = () => reject(new Error("Could not read file."));
+        reader.readAsDataURL(file);
+      });
+      const result = await ApiService.uploadFile({
+        fileName: file.name,
+        contentType: file.type || "application/octet-stream",
+        dataBase64,
+      });
+      state.uploads.unshift(result);
+      renderUploads();
+      input.value = "";
+      toast("Uploaded to Neon Object Storage.");
+    } catch (err) {
+      toast(err.message || "Upload failed.");
+    } finally {
+      btn.disabled = false;
+    }
+  };
+}
+
+async function init() {
+  if (!gateEl || !appEl) return;
+  try {
+    const { user } = await ApiService.me();
+    if (!user || user.role !== "admin") {
+      gateEl.innerHTML = `<div class="admin-card">
+        <h2>Admin access required</h2>
+        <p class="small">Your account does not have admin permission.</p>
+        <a class="btn btn-primary" href="${pageUrl("profile.html")}" style="margin-top:1rem">Back to profile</a>
+      </div>`;
+      return;
+    }
+    qs("#admin-user-label").textContent = `${user.name || user.email} · Admin`;
+    gateEl.hidden = true;
+    appEl.hidden = false;
+    bindEvents();
+    await loadAllData();
+  } catch {
+    location.href = pageUrl("login.html");
+  }
+}
+
+init();

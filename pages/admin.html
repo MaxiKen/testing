@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Dashboard — Mosphat Luxury Apartment</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#14110f">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/css/variables.css">
+  <link rel="stylesheet" href="../assets/css/reset.css">
+  <link rel="stylesheet" href="../assets/css/typography.css">
+  <link rel="stylesheet" href="../assets/css/global.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/header.css">
+  <link rel="stylesheet" href="../assets/css/footer.css">
+  <link rel="stylesheet" href="../assets/css/forms.css">
+  <link rel="stylesheet" href="../assets/css/responsive.css">
+  <link rel="stylesheet" href="../assets/css/design.css">
+  <link rel="stylesheet" href="../assets/css/notice.css">
+  <link rel="stylesheet" href="../assets/css/fixes.css">
+  <link rel="stylesheet" href="../assets/css/admin.css">
+</head>
+<body data-page="admin" class="design-3">
+<header id="site-header"></header>
+<main class="container admin-shell">
+  <div id="admin-gate">
+    <div class="admin-card">
+      <h2>Checking admin access…</h2>
+      <p class="small">Verifying your session with Neon Auth.</p>
+    </div>
+  </div>
+
+  <div id="admin-app" hidden>
+    <div class="admin-header">
+      <div>
+        <span class="eyebrow">Operations &amp; Analytics</span>
+        <h1>Admin Dashboard</h1>
+      </div>
+      <div class="admin-header-meta">
+        <span id="admin-user-label" class="small"></span>
+        <button class="btn btn-outline btn-sm" id="admin-refresh-btn" type="button">Refresh data</button>
+        <button class="btn btn-outline btn-sm" id="admin-logout-btn" type="button">Log out</button>
+      </div>
+    </div>
+
+    <div class="admin-tabs" role="tablist" aria-label="Admin sections">
+      <button class="admin-tab active" data-tab="analytics" type="button">Overview &amp; Analytics</button>
+      <button class="admin-tab" data-tab="apartments" type="button">Apartments</button>
+      <button class="admin-tab" data-tab="bookings" type="button">Bookings</button>
+      <button class="admin-tab" data-tab="uploads" type="button">Media Uploads</button>
+      <button class="admin-tab" data-tab="users" type="button">Users</button>
+    </div>
+
+    <section class="admin-panel" data-panel="analytics">
+      <div class="kpi-grid" id="kpi-grid"></div>
+      <div class="analytics-grid">
+        <div class="admin-card">
+          <h3>Monthly Revenue (Last 6 Months)</h3>
+          <div id="monthly-chart"></div>
+        </div>
+        <div class="admin-card">
+          <h3>Bookings by Status</h3>
+          <div id="status-breakdown"></div>
+        </div>
+      </div>
+      <div class="admin-card">
+        <h3>Top Performing Apartments</h3>
+        <div class="table-wrap" id="top-apartments-wrap"></div>
+      </div>
+    </section>
+
+    <section class="admin-panel" data-panel="apartments" hidden>
+      <div class="admin-card">
+        <h2 id="apt-form-title">Add Apartment</h2>
+        <form id="apt-form" class="admin-form-grid">
+          <input type="hidden" id="apt-id">
+          <label>Title <input type="text" id="apt-title" required placeholder="Executive 2-Bed Suite"></label>
+          <label>Location <input type="text" id="apt-location" placeholder="Mabushi, Abuja"></label>
+          <label>Price / Night (NGN) <input type="number" id="apt-price" min="0" step="1000" placeholder="120000"></label>
+          <label>Bedrooms <input type="number" id="apt-bedrooms" min="0" placeholder="2"></label>
+          <label>Bathrooms <input type="number" id="apt-bathrooms" min="0" placeholder="2"></label>
+          <label>Max Guests <input type="number" id="apt-guests" min="1" placeholder="4"></label>
+          <label class="full">Description <textarea id="apt-desc" rows="3" placeholder="Short description of the apartment"></textarea></label>
+          <div class="full" style="display:flex;gap:.65rem;flex-wrap:wrap">
+            <button class="btn btn-primary" type="submit" id="apt-save-btn">Save Apartment</button>
+            <button class="btn btn-outline" type="button" id="apt-reset-btn">Clear</button>
+          </div>
+        </form>
+      </div>
+      <div class="admin-card">
+        <h3>Saved Apartments</h3>
+        <div class="table-wrap" id="apartments-table-wrap"></div>
+      </div>
+    </section>
+
+    <section class="admin-panel" data-panel="bookings" hidden>
+      <div class="admin-card">
+        <div class="admin-toolbar">
+          <h2 style="margin:0">All Bookings</h2>
+          <div style="display:flex;gap:.6rem;flex-wrap:wrap">
+            <input type="search" id="booking-search" placeholder="Search ref, guest, email…">
+            <select id="booking-status-filter">
+              <option value="all">All statuses</option>
+              <option value="pending">Pending</option>
+              <option value="confirmed">Confirmed</option>
+              <option value="checked_in">Checked in</option>
+              <option value="completed">Completed</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap" id="bookings-table-wrap"></div>
+      </div>
+    </section>
+
+    <section class="admin-panel" data-panel="uploads" hidden>
+      <div class="admin-card">
+        <h2>Upload Media to Neon Object Storage</h2>
+        <p class="small" style="margin-bottom:1rem">Files are uploaded securely through <code>/api/upload</code> to your private <strong>uploads</strong> bucket.</p>
+        <form id="upload-form" class="admin-form-grid">
+          <label class="full">Select Image or File
+            <input type="file" id="upload-file" accept="image/*,video/*,.pdf" required>
+          </label>
+          <div class="full">
+            <button class="btn btn-primary" type="submit" id="upload-btn">Upload File</button>
+          </div>
+        </form>
+        <div class="upload-list" id="upload-list"></div>
+      </div>
+    </section>
+
+    <section class="admin-panel" data-panel="users" hidden>
+      <div class="admin-card">
+        <h2>Registered Users (Recent)</h2>
+        <div class="table-wrap" id="users-table-wrap"></div>
+      </div>
+    </section>
+  </div>
+</main>
+<footer id="site-footer"></footer>
+<script type="module" src="../assets/js/app.js"></script>
+<script type="module" src="../assets/js/pages/admin.js"></script>
+</body>
+</html>

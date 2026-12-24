@@ -1,5 +1,6 @@
 import { qs, qsa, escapeHtml, pageUrl, assetUrl, todayISO } from "../utils/helpers.js";
 import { StorageService } from "../services/storage-service.js";
+import { ApiService } from "../services/api-service.js";
 import { BookingService } from "../services/booking-service.js";
 import { ApartmentService } from "../services/apartment-service.js";
 import { propertyGridHTML } from "../components/property-card.js";
@@ -8,45 +9,77 @@ import { isEmail, isPhone, isRequired, setFieldError } from "../utils/validators
 import { toast } from "../components/notifications.js";
 import { confirmModal } from "../components/modal.js";
 
-/* NOTE: authentication here is a frontend simulation only.
-   Passwords are never stored. Connect a real backend auth
-   service before accepting real user accounts. */
+/* Role-based authentication powered by Neon Auth + Postgres user_profiles. */
 
 const loginForm = qs("#login-form");
-loginForm?.addEventListener("submit", e => {
+loginForm?.addEventListener("submit", async e => {
   e.preventDefault();
-  const email = qs("#login-email").value;
+  const email = qs("#login-email").value.trim();
+  const password = qs("#login-password").value;
   let ok = setFieldError(qs("#login-email"), isEmail(email) ? "" : "Enter a valid email address");
-  ok = setFieldError(qs("#login-password"), qs("#login-password").value.length >= 6 ? "" : "Password must be at least 6 characters (demo)") && ok;
+  ok = setFieldError(qs("#login-password"), password.length >= 6 ? "" : "Password must be at least 6 characters") && ok;
   if (!ok) return;
-  if (!StorageService.getProfile()) {
-    const name = email.split("@")[0].replace(/[._-]+/g, " ");
-    StorageService.saveProfile({ firstName: name.split(" ")[0], lastName: name.split(" ")[1] || "",
-      email, phone: "", country: "Nigeria" });
+
+  const btn = loginForm.querySelector('button[type="submit"]');
+  if (btn) btn.disabled = true;
+
+  try {
+    await ApiService.authSignIn(email, password);
+    const { user } = await ApiService.me();
+    const parts = (user.name || "").trim().split(/\s+/);
+    StorageService.saveProfile({
+      firstName: parts[0] || email.split("@")[0],
+      lastName: parts.slice(1).join(" "),
+      email: user.email,
+      phone: user.phone || "",
+      country: user.country || "Nigeria",
+      role: user.role || "guest",
+    });
+    StorageService.setLoggedIn(true);
+    toast(user.role === "admin" ? "Welcome back, Admin." : "Welcome back.");
+    const dest = user.role === "admin" ? pageUrl("admin.html") : pageUrl("profile.html");
+    setTimeout(() => { location.href = dest; }, 450);
+  } catch (err) {
+    toast(err.message || "Invalid email or password.");
+  } finally {
+    if (btn) btn.disabled = false;
   }
-  StorageService.setLoggedIn(true);
-  toast("Welcome back (demo login).");
-  setTimeout(() => location.href = pageUrl("profile.html"), 500);
 });
 
 const registerForm = qs("#register-form");
-registerForm?.addEventListener("submit", e => {
+registerForm?.addEventListener("submit", async e => {
   e.preventDefault();
   let ok = true;
-  ok = setFieldError(qs("#reg-first"), isRequired(qs("#reg-first").value) ? "" : "Enter your first name") && ok;
-  ok = setFieldError(qs("#reg-last"), isRequired(qs("#reg-last").value) ? "" : "Enter your last name") && ok;
-  ok = setFieldError(qs("#reg-email"), isEmail(qs("#reg-email").value) ? "" : "Enter a valid email address") && ok;
-  ok = setFieldError(qs("#reg-phone"), isPhone(qs("#reg-phone").value) ? "" : "Enter a valid phone number") && ok;
-  ok = setFieldError(qs("#reg-password"), qs("#reg-password").value.length >= 8 ? "" : "Use at least 8 characters") && ok;
+  const firstName = qs("#reg-first").value.trim();
+  const lastName = qs("#reg-last").value.trim();
+  const email = qs("#reg-email").value.trim();
+  const phone = qs("#reg-phone").value.trim();
+  const country = qs("#reg-country").value;
+  const password = qs("#reg-password").value;
+
+  ok = setFieldError(qs("#reg-first"), isRequired(firstName) ? "" : "Enter your first name") && ok;
+  ok = setFieldError(qs("#reg-last"), isRequired(lastName) ? "" : "Enter your last name") && ok;
+  ok = setFieldError(qs("#reg-email"), isEmail(email) ? "" : "Enter a valid email address") && ok;
+  ok = setFieldError(qs("#reg-phone"), isPhone(phone) ? "" : "Enter a valid phone number") && ok;
+  ok = setFieldError(qs("#reg-password"), password.length >= 8 ? "" : "Use at least 8 characters") && ok;
   ok = setFieldError(qs("#reg-confirm"),
-    qs("#reg-confirm").value === qs("#reg-password").value ? "" : "Passwords do not match") && ok;
+    qs("#reg-confirm").value === password ? "" : "Passwords do not match") && ok;
   if (!ok) return;
-  StorageService.saveProfile({ firstName: qs("#reg-first").value.trim(),
-    lastName: qs("#reg-last").value.trim(), email: qs("#reg-email").value.trim(),
-    phone: qs("#reg-phone").value.trim(), country: qs("#reg-country").value });
-  StorageService.setLoggedIn(true);
-  toast("Account created (demo — stored only in this browser).");
-  setTimeout(() => location.href = pageUrl("profile.html"), 600);
+
+  const btn = registerForm.querySelector('button[type="submit"]');
+  if (btn) btn.disabled = true;
+
+  try {
+    await ApiService.authSignUp(`${firstName} ${lastName}`.trim(), email, password);
+    StorageService.saveProfile({ firstName, lastName, email, phone, country, role: "guest" });
+    StorageService.setLoggedIn(true);
+    toast("Account created.");
+    setTimeout(() => { location.href = pageUrl("profile.html"); }, 500);
+  } catch (err) {
+    toast(err.message || "Could not create account.");
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 });
 
 const forgotForm = qs("#forgot-form");
@@ -91,7 +124,8 @@ if (profileRoot) {
       <p class="form-note">Demo account stored only in this browser.
         <button class="text-link" data-reset-demo>Reset all demo data</button></p>
     </div>`;
-    qs("#logout-btn").onclick = () => {
+    qs("#logout-btn").onclick = async () => {
+      try { await ApiService.authSignOut(); } catch {}
       StorageService.setLoggedIn(false);
       toast("Logged out.");
       setTimeout(() => location.href = "../index.html", 500);

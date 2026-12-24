@@ -67,6 +67,44 @@ export const ApiService = {
     return request("/api/auth/sign-out", { method: "POST" });
   },
 
+  me() {
+    return request("/api/me");
+  },
+
+  adminStats() {
+    return request("/api/admin-stats");
+  },
+
+  saveApartment(payload) {
+    return request("/api/apartments", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteApartment(id) {
+    return request(`/api/apartments?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  },
+
+  listAllBookings() {
+    return request("/api/bookings?all=1");
+  },
+
+  updateBookingStatus(id, status) {
+    return request("/api/bookings", {
+      method: "PATCH",
+      body: JSON.stringify({ id, status }),
+    });
+  },
+
+  deleteBooking(id) {
+    return request(`/api/bookings?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  },
+
   uploadFile({ fileName, contentType, dataBase64 }) {
     return request("/api/upload", {
       method: "POST",

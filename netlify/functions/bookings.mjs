@@ -1,6 +1,9 @@
 import { neon } from "@neondatabase/serverless";
 import crypto from "node:crypto";
 import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
+import { requireAdmin } from "./_lib/auth.mjs";
+
+const ALLOWED_STATUSES = new Set(["pending", "confirmed", "checked_in", "completed", "cancelled"]);
 
 async function ensureTable(sql) {
   await sql`
@@ -36,6 +39,13 @@ export default async (req) => {
 
     if (req.method === "GET") {
       const url = new URL(req.url);
+      if (url.searchParams.get("all") === "1") {
+        const admin = await requireAdmin(req);
+        if (admin.error) return admin.error;
+        const rows = await sql`SELECT * FROM bookings ORDER BY created_at DESC LIMIT 200`;
+        return json({ ok: true, bookings: rows });
+      }
+
       const reference = url.searchParams.get("reference");
       const email = url.searchParams.get("email");
       if (!reference && !email) {
@@ -65,6 +75,34 @@ export default async (req) => {
         RETURNING *
       `;
       return json({ ok: true, booking: rows[0] }, 201);
+    }
+
+    // Admin-only mutations
+    const admin = await requireAdmin(req);
+    if (admin.error) return admin.error;
+
+    if (req.method === "PATCH") {
+      const body = await req.json().catch(() => null);
+      if (!body || !body.id || !body.status) {
+        return badRequest("Provide id and status.");
+      }
+      if (!ALLOWED_STATUSES.has(body.status)) {
+        return badRequest("Invalid booking status.");
+      }
+      const rows = await sql`
+        UPDATE bookings SET status = ${body.status} WHERE id = ${body.id} RETURNING *
+      `;
+      if (!rows.length) return badRequest("Booking not found.", 404);
+      return json({ ok: true, booking: rows[0] });
+    }
+
+    if (req.method === "DELETE") {
+      const url = new URL(req.url);
+      const id = url.searchParams.get("id");
+      if (!id) return badRequest("Provide ?id=... to delete a booking.");
+      const rows = await sql`DELETE FROM bookings WHERE id = ${id} RETURNING id`;
+      if (!rows.length) return badRequest("Booking not found.", 404);
+      return json({ ok: true, deleted: rows[0].id });
     }
 
     return badRequest("Method not allowed.", 405);

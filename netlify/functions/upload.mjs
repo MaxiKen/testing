@@ -1,9 +1,13 @@
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import crypto from "node:crypto";
 import { badRequest, getStorageConfig, json } from "./_lib/env.mjs";
+import { requireAdmin } from "./_lib/auth.mjs";
 
 export default async (req) => {
   if (req.method !== "POST") return badRequest("Method not allowed.", 405);
+
+  const admin = await requireAdmin(req);
+  if (admin.error) return admin.error;
 
   const storage = getStorageConfig();
   if (!storage.accessKeyId || !storage.secretAccessKey || !storage.endpoint) {
