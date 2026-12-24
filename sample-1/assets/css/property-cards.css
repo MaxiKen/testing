@@ -1,0 +1,23 @@
+.property-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-5)}
+.property-card{background:var(--color-card);border:1px solid var(--color-border);border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;transition:transform var(--transition),box-shadow var(--transition)}
+.property-card:hover{transform:translateY(-3px);box-shadow:var(--shadow)}
+.property-media{position:relative;aspect-ratio:4/3;overflow:hidden;background:var(--color-bg-alt)}
+.property-media img{width:100%;height:100%;object-fit:cover;transition:transform .5s ease}
+.property-card:hover .property-media img{transform:scale(1.04)}
+.wishlist-btn{position:absolute;top:.8rem;right:.8rem;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.94);display:grid;place-items:center;font-size:1.1rem;color:var(--color-primary);box-shadow:var(--shadow-sm)}
+.wishlist-btn.active{color:#c0392b}
+.video-badge{position:absolute;left:.8rem;bottom:.8rem;background:rgba(15,46,39,.85);color:#fff;border-radius:var(--radius-pill);padding:.3rem .75rem;font-size:var(--fs-xs);font-weight:700}
+.featured-badge{position:absolute;left:.8rem;top:.8rem}
+.property-body{padding:var(--space-5);display:grid;gap:.55rem;flex:1}
+.property-body h3{font-size:1.2rem}
+.property-location{font-size:var(--fs-sm)}
+.property-meta{display:flex;gap:1rem;flex-wrap:wrap;font-size:var(--fs-sm);color:var(--color-muted);border-top:1px solid var(--color-border);padding-top:.8rem}
+.property-foot{display:flex;justify-content:space-between;align-items:center;gap:var(--space-3);margin-top:auto;padding-top:.4rem}
+.rating{font-weight:700;color:var(--color-primary-dark);font-size:var(--fs-sm)}
+.rating::before{content:"★ ";color:var(--color-accent)}
+.location-card{position:relative;border-radius:var(--radius-lg);overflow:hidden;min-height:300px;display:flex;align-items:end;color:#fff;box-shadow:var(--shadow-sm)}
+.location-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.location-card::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(15,46,39,.82),rgba(15,46,39,.05) 60%)}
+.location-card-body{position:relative;z-index:1;padding:var(--space-5);width:100%}
+.location-card h3{color:#fff;font-size:1.6rem}
+.location-card p{color:#e4ede8}

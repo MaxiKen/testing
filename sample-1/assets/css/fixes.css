@@ -1,0 +1,24 @@
+
+html,body{overflow-x:clip}
+.btn,.icon-btn,.menu-toggle{min-height:40px}
+.footer-links a{display:block;padding:.4rem 0}
+.newsletter-form,a[href$="login.html"]{display:none!important}
+body:has(input:focus,select:focus,textarea:focus) .social-dock{display:none}
+.wa-next{display:block;margin:1rem auto;width:max-content;max-width:calc(100% - 2rem)}
+.design-3 .masthead-nav a{animation:none;opacity:1}
+.design-3 .masthead-top a{white-space:nowrap}
+@media (max-width:1100px){.design-2 .site-header{backdrop-filter:none;background:#fff}}
+@media (max-width:700px){
+ h1{font-size:clamp(1.8rem,8vw,2.3rem)!important}
+ .search-bar{grid-template-columns:1fr 1fr!important;gap:.6rem!important}
+ .search-bar>:first-child,.search-bar>:last-child{grid-column:1/-1}
+ .search-bar>*{min-width:0}
+ .search-bar input,.search-bar select{width:100%}
+ .design-3 .masthead-top a[href*="instagram"]{display:none}
+ .social-dock-toggle-label{display:none}
+ footer{padding-bottom:5rem!important}
+ .notice{flex-wrap:wrap}
+ .notice .notice-track{order:3;flex-basis:100%}
+ .notice button{margin-left:auto}
+}
+.design-2 .site-header,.design-3 .masthead-main,.design-3 .masthead-top{animation:none}

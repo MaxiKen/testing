@@ -1,0 +1,16 @@
+.site-header{position:sticky;top:0;z-index:var(--z-header);background:rgba(250,248,244,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--color-border)}
+.header-inner{display:flex;align-items:center;justify-content:space-between;gap:var(--space-5);min-height:72px}
+.logo{display:flex;align-items:center;gap:.65rem;font-family:var(--font-heading);font-size:1.35rem;font-weight:700;color:var(--color-primary-dark)}
+.logo-mark{width:38px;height:38px;border-radius:11px;background:var(--color-primary);color:var(--color-white);display:grid;place-items:center;font-size:1.05rem}
+.main-nav{display:flex;gap:var(--space-5);align-items:center}
+.main-nav a{font-weight:600;font-size:var(--fs-sm);color:var(--color-text);padding:.4rem 0}
+.main-nav a:hover,.main-nav a.active{color:var(--color-primary);box-shadow:inset 0 -2px var(--color-accent)}
+.header-actions{display:flex;align-items:center;gap:var(--space-3)}
+.icon-btn{position:relative;width:42px;height:42px;border-radius:50%;border:1px solid var(--color-border);background:var(--color-card);display:grid;place-items:center;font-size:1.05rem}
+.count-dot{position:absolute;top:-4px;right:-4px;background:var(--color-accent);color:#fff;font-size:.68rem;font-weight:800;min-width:19px;height:19px;border-radius:999px;display:grid;place-items:center;padding:0 4px}
+.menu-toggle{display:none;width:44px;height:44px;border:1px solid var(--color-border);border-radius:12px;background:var(--color-card);font-size:1.25rem}
+.mobile-nav{display:none;border-top:1px solid var(--color-border);padding:var(--space-4) 0 var(--space-5)}
+.mobile-nav.open{display:grid;gap:.25rem}
+.mobile-nav a{padding:.75rem .5rem;font-weight:700;border-radius:10px}
+.mobile-nav a:hover{background:var(--color-primary-soft)}
+.count-dot[hidden]{display:none}

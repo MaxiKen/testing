@@ -1,0 +1,10 @@
+{
+  "enabled": true,
+  "badge": "PROMO",
+  "message": "Sample notice: festive season offer. Ask us on WhatsApp.",
+  "linkText": "Ask now",
+  "linkUrl": "pages/contact.html",
+  "scroll": true,
+  "startDate": "",
+  "endDate": ""
+}

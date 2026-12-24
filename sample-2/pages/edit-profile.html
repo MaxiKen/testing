@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Edit Profile — Mosphat Luxury Apartment</title>
+  <meta name="description" content="Update your guest profile.">
+  <!-- TODO: confirm mosphatluxuryapartment.com is the real domain -->
+  <link rel="canonical" href="https://mosphatluxuryapartment.com/pages/edit-profile.html">
+  <meta property="og:title" content="Edit Profile — Mosphat Luxury Apartment">
+  <meta property="og:description" content="Update your guest profile.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://mosphatluxuryapartment.com/pages/edit-profile.html">
+  <meta name="theme-color" content="#2563eb">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/css/variables.css">
+  <link rel="stylesheet" href="../assets/css/reset.css">
+  <link rel="stylesheet" href="../assets/css/typography.css">
+  <link rel="stylesheet" href="../assets/css/global.css">
+  <link rel="stylesheet" href="../assets/css/layout.css">
+  <link rel="stylesheet" href="../assets/css/components.css">
+  <link rel="stylesheet" href="../assets/css/header.css">
+  <link rel="stylesheet" href="../assets/css/footer.css">
+  <link rel="stylesheet" href="../assets/css/property-cards.css">
+  <link rel="stylesheet" href="../assets/css/search.css">
+  <link rel="stylesheet" href="../assets/css/filters.css">
+  <link rel="stylesheet" href="../assets/css/pagination.css">
+  <link rel="stylesheet" href="../assets/css/forms.css">
+  <link rel="stylesheet" href="../assets/css/gallery.css">
+  <link rel="stylesheet" href="../assets/css/calendar.css">
+  <link rel="stylesheet" href="../assets/css/booking.css">
+  <link rel="stylesheet" href="../assets/css/responsive.css">
+  <link rel="stylesheet" href="../assets/css/pages/pages.css">
+  <link rel="stylesheet" href="../assets/css/design.css">
+  <link rel="preconnect" href="https://images.unsplash.com">
+  <link rel="stylesheet" href="../assets/css/notice.css">
+  <link rel="stylesheet" href="../assets/css/fixes.css">
+</head>
+<body class="design design-2">
+<header id="site-header"></header>
+<main>
+
+<div class="container section"><div class="auth-wrap" style="max-width:560px">
+  <div class="form-card">
+    <h1 style="font-size:2rem">Edit profile</h1>
+    <form id="edit-profile-form" novalidate style="margin-top:1.4rem"><div class="form-grid">
+      <div class="field"><label>First name</label><input id="edit-first" type="text" autocomplete="given-name"><p class="field-error"></p></div>
+      <div class="field"><label>Last name</label><input id="edit-last" type="text" autocomplete="family-name"><p class="field-error"></p></div>
+      <div class="field"><label>Email</label><input id="edit-email" type="email" autocomplete="email"><p class="field-error"></p></div>
+      <div class="field"><label>Phone</label><input id="edit-phone" type="tel" autocomplete="tel"><p class="field-error"></p></div>
+      <div class="field full"><label>Country</label><select id="edit-country"><option selected>Nigeria</option><option>Ghana</option><option>Kenya</option><option>South Africa</option><option>United Kingdom</option><option>United States</option><option>Canada</option><option>United Arab Emirates</option><option>Other</option></select><p class="field-error"></p></div>
+    </div>
+    <div style="display:flex;gap:.7rem;margin-top:1.3rem;flex-wrap:wrap">
+      <button class="btn btn-primary" type="submit">Save changes</button>
+      <a class="btn btn-outline" href="profile.html">Cancel</a>
+    </div></form>
+  </div>
+</div></div>
+</main>
+<footer id="site-footer"></footer>
+<div id="toast-root" class="toast-root"></div>
+<script type="module" src="../assets/js/app.js"></script>
+<script type="module" src="../assets/js/pages/account.js"></script>
+</body>
+</html>

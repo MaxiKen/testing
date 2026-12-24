@@ -1,0 +1,395 @@
+[
+  {
+    "id": "apt-001",
+    "slug": "luxury-one-bedroom-apartment-mabushi",
+    "name": "Luxury One-Bedroom Apartment",
+    "locationId": "loc-mabushi",
+    "city": "Abuja",
+    "state": "FCT",
+    "country": "Nigeria",
+    "neighbourhood": "Mabushi",
+    "propertyType": "Apartment",
+    "address": "Boya Street, behind Item 7, Mabushi, Abuja, FCT, Nigeria",
+    "description": "A calm, fully furnished one-bedroom apartment in Mabushi for guests who want privacy, a proper living space and an easy base in Abuja. The layout keeps sleeping, relaxing, dining and working comfortably separate.",
+    "highlights": [
+      "Separate living room",
+      "Workspace and fast Wi-Fi",
+      "Self check-in available"
+    ],
+    "pricePerNight": 75000,
+    "cleaningFee": 8000,
+    "deposit": 50000,
+    "discountPercent": 0,
+    "bedrooms": 1,
+    "bathrooms": 1,
+    "maxGuests": 2,
+    "beds": [
+      {
+        "room": "Bedroom",
+        "type": "Queen bed",
+        "count": 1
+      }
+    ],
+    "amenities": [
+      "wifi",
+      "workspace",
+      "ac",
+      "hotWater",
+      "kitchen",
+      "smartTv",
+      "parking",
+      "generator",
+      "power24",
+      "security",
+      "washingMachine",
+      "balcony",
+      "selfCheckIn"
+    ],
+    "images": [
+      {
+        "src": "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury One-Bedroom Apartment in Mabushi — photo 1 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury One-Bedroom Apartment in Mabushi — photo 2 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1616594039964-ae9021a400a0?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury One-Bedroom Apartment in Mabushi — photo 3 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1556912167-f556f1f39fdf?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury One-Bedroom Apartment in Mabushi — photo 4 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1620626011761-996317b8d101?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury One-Bedroom Apartment in Mabushi — photo 5 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1493809842364-78817add7ffb?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury One-Bedroom Apartment in Mabushi — photo 6 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury One-Bedroom Apartment in Mabushi — photo 7 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury One-Bedroom Apartment in Mabushi — photo 8 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury One-Bedroom Apartment in Mabushi — photo 9 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1617806118233-18e1de247200?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury One-Bedroom Apartment in Mabushi — photo 10 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury One-Bedroom Apartment in Mabushi — photo 11 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1554995207-c18c203602cb?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury One-Bedroom Apartment in Mabushi — photo 12 of 12"
+      }
+    ],
+    "videos": [
+      {
+        "title": "Apartment video tour",
+        "src": "https://assets.mixkit.co/videos/preview/mixkit-living-room-of-a-house-with-wooden-furniture-3982-large.mp4",
+        "poster": "https://images.unsplash.com/photo-1556912167-f556f1f39fdf?auto=format&fit=crop&w=1200&q=70"
+      }
+    ],
+    "availability": {
+      "blockedOffsets": [
+        4,
+        5,
+        11,
+        18,
+        19,
+        26
+      ]
+    },
+    "checkInTime": "2:00 PM",
+    "checkOutTime": "12:00 PM",
+    "minStay": 1,
+    "houseRules": {
+      "smoking": "No smoking indoors",
+      "pets": "No pets",
+      "parties": "No parties or events",
+      "noise": "Please keep noise down after 10:00 PM",
+      "idRequired": "Valid government ID required at check-in"
+    },
+    "cancellationPolicy": "Free cancellation up to 48 hours before check-in. Confirm the final policy with Mosphat Luxury Apartment before payment.",
+    "featured": true,
+    "verified": true,
+    "familyFriendly": false,
+    "petFriendly": false,
+    "specialOffer": false,
+    "rating": null,
+    "reviewCount": 0,
+    "status": "active",
+    "createdAt": "2026-12-01"
+  },
+  {
+    "id": "apt-002",
+    "slug": "luxury-studio-apartment-mabushi",
+    "name": "Luxury Studio Apartment",
+    "locationId": "loc-mabushi",
+    "city": "Abuja",
+    "state": "FCT",
+    "country": "Nigeria",
+    "neighbourhood": "Mabushi",
+    "propertyType": "Studio",
+    "address": "Boya Street, behind Item 7, Mabushi, Abuja, FCT, Nigeria",
+    "description": "A smart studio apartment in Mabushi for solo guests and couples. Sleep, work, cook and relax in one well-arranged space without paying for rooms you will not use.",
+    "highlights": [
+      "Ideal for solo stays and couples",
+      "Kitchenette and work desk",
+      "Compact, private and easy to settle into"
+    ],
+    "pricePerNight": 50000,
+    "cleaningFee": 5000,
+    "deposit": 30000,
+    "discountPercent": 10,
+    "bedrooms": 0,
+    "bathrooms": 1,
+    "maxGuests": 2,
+    "beds": [
+      {
+        "room": "Studio",
+        "type": "Queen bed",
+        "count": 1
+      }
+    ],
+    "amenities": [
+      "wifi",
+      "workspace",
+      "ac",
+      "hotWater",
+      "kitchen",
+      "smartTv",
+      "parking",
+      "generator",
+      "power24",
+      "security",
+      "selfCheckIn"
+    ],
+    "images": [
+      {
+        "src": "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury Studio Apartment in Mabushi — photo 1 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1484154218962-a197022b5858?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury Studio Apartment in Mabushi — photo 2 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury Studio Apartment in Mabushi — photo 3 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury Studio Apartment in Mabushi — photo 4 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury Studio Apartment in Mabushi — photo 5 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1512918728675-ed5a9ecdebfd?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury Studio Apartment in Mabushi — photo 6 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury Studio Apartment in Mabushi — photo 7 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury Studio Apartment in Mabushi — photo 8 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury Studio Apartment in Mabushi — photo 9 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury Studio Apartment in Mabushi — photo 10 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1591088398332-8a7791972843?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury Studio Apartment in Mabushi — photo 11 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury Studio Apartment in Mabushi — photo 12 of 12"
+      }
+    ],
+    "videos": [],
+    "availability": {
+      "blockedOffsets": [
+        2,
+        9,
+        10,
+        16,
+        23,
+        24
+      ]
+    },
+    "checkInTime": "2:00 PM",
+    "checkOutTime": "12:00 PM",
+    "minStay": 1,
+    "houseRules": {
+      "smoking": "No smoking indoors",
+      "pets": "No pets",
+      "parties": "No parties or events",
+      "noise": "Please keep noise down after 10:00 PM",
+      "idRequired": "Valid government ID required at check-in"
+    },
+    "cancellationPolicy": "Free cancellation up to 48 hours before check-in. Confirm the final policy with Mosphat Luxury Apartment before payment.",
+    "featured": true,
+    "verified": true,
+    "familyFriendly": false,
+    "petFriendly": false,
+    "specialOffer": true,
+    "rating": null,
+    "reviewCount": 0,
+    "status": "active",
+    "createdAt": "2026-12-01"
+  },
+  {
+    "id": "apt-003",
+    "slug": "luxury-two-bedroom-apartment-mabushi",
+    "name": "Luxury Two-Bedroom Apartment",
+    "locationId": "loc-mabushi",
+    "city": "Abuja",
+    "state": "FCT",
+    "country": "Nigeria",
+    "neighbourhood": "Mabushi",
+    "propertyType": "Apartment",
+    "address": "Boya Street, behind Item 7, Mabushi, Abuja, FCT, Nigeria",
+    "description": "A spacious two-bedroom apartment in Mabushi for families, colleagues and small groups who want more room to spread out, with comfortable shared living and dining areas.",
+    "highlights": [
+      "Two private bedrooms",
+      "Sleeps up to four guests",
+      "Roomy living and dining space"
+    ],
+    "pricePerNight": 120000,
+    "cleaningFee": 12000,
+    "deposit": 80000,
+    "discountPercent": 0,
+    "bedrooms": 2,
+    "bathrooms": 2,
+    "maxGuests": 4,
+    "beds": [
+      {
+        "room": "Bedroom 1",
+        "type": "Queen bed",
+        "count": 1
+      },
+      {
+        "room": "Bedroom 2",
+        "type": "Double bed",
+        "count": 1
+      }
+    ],
+    "amenities": [
+      "wifi",
+      "workspace",
+      "ac",
+      "hotWater",
+      "kitchen",
+      "smartTv",
+      "parking",
+      "generator",
+      "power24",
+      "security",
+      "washingMachine",
+      "balcony",
+      "selfCheckIn"
+    ],
+    "images": [
+      {
+        "src": "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury Two-Bedroom Apartment in Mabushi — photo 1 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury Two-Bedroom Apartment in Mabushi — photo 2 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1600566752355-35792bedcfea?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury Two-Bedroom Apartment in Mabushi — photo 3 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1615873968403-89e068629265?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury Two-Bedroom Apartment in Mabushi — photo 4 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1616137466211-f939a420be84?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury Two-Bedroom Apartment in Mabushi — photo 5 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1617325247661-675ab4b64ae2?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury Two-Bedroom Apartment in Mabushi — photo 6 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1631679706909-1844bbd07221?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury Two-Bedroom Apartment in Mabushi — photo 7 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1540518614846-7eded433c457?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury Two-Bedroom Apartment in Mabushi — photo 8 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1505691938895-1758d7feb511?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury Two-Bedroom Apartment in Mabushi — photo 9 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1567016432779-094069958ea5?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury Two-Bedroom Apartment in Mabushi — photo 10 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1556911220-bff31c812dba?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury Two-Bedroom Apartment in Mabushi — photo 11 of 12"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1524758631624-e2822e304c36?auto=format&fit=crop&w=1200&q=70",
+        "alt": "Luxury Two-Bedroom Apartment in Mabushi — photo 12 of 12"
+      }
+    ],
+    "videos": [],
+    "availability": {
+      "blockedOffsets": [
+        6,
+        7,
+        13,
+        14,
+        21,
+        28
+      ]
+    },
+    "checkInTime": "2:00 PM",
+    "checkOutTime": "12:00 PM",
+    "minStay": 1,
+    "houseRules": {
+      "smoking": "No smoking indoors",
+      "pets": "No pets",
+      "parties": "No parties or events",
+      "noise": "Please keep noise down after 10:00 PM",
+      "idRequired": "Valid government ID required at check-in"
+    },
+    "cancellationPolicy": "Free cancellation up to 48 hours before check-in. Confirm the final policy with Mosphat Luxury Apartment before payment.",
+    "featured": true,
+    "verified": true,
+    "familyFriendly": true,
+    "petFriendly": false,
+    "specialOffer": false,
+    "rating": null,
+    "reviewCount": 0,
+    "status": "active",
+    "createdAt": "2026-12-01"
+  }
+]
