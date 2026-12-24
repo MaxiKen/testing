@@ -2,7 +2,7 @@
 html,body{overflow-x:clip}
 .btn,.icon-btn,.menu-toggle{min-height:40px}
 .footer-links a{display:block;padding:.4rem 0}
-.newsletter-form,a[href$="login.html"]{display:none!important}
+.newsletter-form{display:none!important}
 body:has(input:focus,select:focus,textarea:focus) .social-dock{display:none}
 .wa-next{display:block;margin:1rem auto;width:max-content;max-width:calc(100% - 2rem)}
 .design-3 .masthead-nav a{animation:none;opacity:1}
