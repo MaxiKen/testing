@@ -1,0 +1,51 @@
+import { badRequest, getAuthConfig, json } from "./_lib/env.mjs";
+
+export default async (req) => {
+  const { baseUrl } = getAuthConfig();
+  if (!baseUrl) return badRequest("NEON_AUTH_BASE_URL is not configured.", 500);
+
+  const url = new URL(req.url);
+  // Strip leading /.netlify/functions/auth or /api/auth
+  const subPath = url.pathname
+    .replace(/^\/\.netlify\/functions\/auth/, "")
+    .replace(/^\/api\/auth/, "") || "/get-session";
+
+  const targetUrl = `${baseUrl}${subPath}${url.search}`;
+
+  try {
+    const headers = new Headers();
+    const contentType = req.headers.get("content-type");
+    const cookie = req.headers.get("cookie");
+    const authHeader = req.headers.get("authorization");
+    if (contentType) headers.set("content-type", contentType);
+    if (cookie) headers.set("cookie", cookie);
+    if (authHeader) headers.set("authorization", authHeader);
+
+    const init = {
+      method: req.method,
+      headers,
+      redirect: "manual",
+    };
+
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      init.body = await req.text();
+    }
+
+    const upstream = await fetch(targetUrl, init);
+    const body = await upstream.text();
+
+    const responseHeaders = new Headers();
+    const upType = upstream.headers.get("content-type");
+    const setCookie = upstream.headers.get("set-cookie");
+    if (upType) responseHeaders.set("content-type", upType);
+    if (setCookie) responseHeaders.set("set-cookie", setCookie);
+    responseHeaders.set("cache-control", "no-store");
+
+    return new Response(body, {
+      status: upstream.status,
+      headers: responseHeaders,
+    });
+  } catch (err) {
+    return json({ ok: false, error: err.message || "Auth proxy failed." }, 502);
+  }
+};

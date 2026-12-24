@@ -1,0 +1,38 @@
+import { neon } from "@neondatabase/serverless";
+import { getAuthConfig, getDatabaseUrl, getStorageConfig, json } from "./_lib/env.mjs";
+
+export default async () => {
+  const dbUrl = getDatabaseUrl();
+  const auth = getAuthConfig();
+  const storage = getStorageConfig();
+
+  let dbConnected = false;
+  let dbError = null;
+  if (dbUrl) {
+    try {
+      const sql = neon(dbUrl);
+      await sql`SELECT 1 AS ok`;
+      dbConnected = true;
+    } catch (err) {
+      dbError = err.message;
+    }
+  }
+
+  return json({
+    ok: true,
+    services: {
+      postgres: {
+        configured: Boolean(dbUrl),
+        connected: dbConnected,
+        ...(dbError ? { error: dbError } : {}),
+      },
+      auth: {
+        configured: Boolean(auth.baseUrl && auth.jwksUrl),
+      },
+      objectStorage: {
+        configured: Boolean(storage.accessKeyId && storage.secretAccessKey && storage.endpoint),
+        bucket: storage.bucket,
+      },
+    },
+  });
+};
