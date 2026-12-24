@@ -1,0 +1,13 @@
+.gallery{display:grid;grid-template-columns:2fr 1fr;gap:.7rem;border-radius:var(--radius-lg);overflow:hidden;position:relative}
+.gallery-main{aspect-ratio:16/10;width:100%;height:100%;object-fit:cover;cursor:pointer}
+.gallery-side{display:grid;grid-template-rows:1fr 1fr;gap:.7rem}
+.gallery-side img{width:100%;height:100%;object-fit:cover;cursor:pointer;min-height:0}
+.view-photos{position:absolute;right:1rem;bottom:1rem;background:#fff;border-radius:var(--radius-pill);padding:.6rem 1.1rem;font-weight:700;font-size:var(--fs-sm);box-shadow:var(--shadow)}
+.lightbox{position:fixed;inset:0;background:rgba(10,20,17,.96);z-index:var(--z-modal);display:grid;place-items:center;padding:1rem}
+.lightbox img{max-height:84vh;max-width:94vw;border-radius:var(--radius);object-fit:contain}
+.lightbox-btn{position:absolute;top:50%;transform:translateY(-50%);width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;font-size:1.4rem}
+.lightbox-prev{left:1rem}.lightbox-next{right:1rem}
+.lightbox-close{top:1rem;right:1rem;transform:none}
+.lightbox-counter{position:absolute;bottom:1.2rem;left:50%;transform:translateX(-50%);color:#fff;font-weight:700}
+.video-frame{border-radius:var(--radius-lg);overflow:hidden;background:#000;aspect-ratio:16/9}
+.video-frame video{width:100%;height:100%}

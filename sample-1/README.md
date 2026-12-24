@@ -1,0 +1,234 @@
+# Mosphat Luxury Apartment — Sample 1 — Side-Rail Boutique (Frontend Only)
+
+A complete, responsive shortlet apartment website for **Mosphat Luxury
+Apartment, Boya Street, behind Item 7, Mabushi, Abuja**, built with
+**HTML5, CSS3 and vanilla JavaScript (ES modules)** — no frameworks,
+no backend and no build step.
+
+It currently contains **3 placeholder apartments in 1 real location**:
+Luxury One-Bedroom, Luxury Studio and Luxury Two-Bedroom. Each apartment
+has **12 different demo photos**, and no apartment photo is shared with
+another apartment. Apartment cards include previous/next arrows,
+thumbnails and a photo counter; the details page opens the full gallery.
+
+Known details already set:
+
+- WhatsApp / phone: **0810 007 2678**
+- Instagram: **@mosphatluxuryapartment**
+- Address: **Boya Street, behind Item 7, Mabushi, Abuja, FCT, Nigeria**
+- Google Maps search link for that address
+- Permanent contact dock on every page: WhatsApp, Instagram, email and location
+
+> ⚠️ Before going live, replace the placeholder apartment prices,
+> configuration, policies and Unsplash photos with the real details and
+> photographs. Confirm the placeholder email
+> `hello@mosphatluxuryapartment.com` and domain
+> `mosphatluxuryapartment.com` in `assets/js/config.js`, page `<head>`
+> tags, `sitemap.xml` and `robots.txt`.
+
+## Design notes
+
+- Fixed deep-green side navigation on desktop; compact top bar on mobile.
+- Warm ivory background, brass details and Fraunces + Inter typography.
+- Layered homepage photography with a Google Maps address card.
+- Large horizontal apartment cards; filters open from the right.
+- The three samples share the same Mosphat data and booking behaviour,
+  so the chosen design can be kept without rebuilding the content.
+
+## 1. How to run
+
+ES modules require a local server (opening `index.html` as a file will
+block module imports in most browsers).
+
+- **VS Code:** install the *Live Server* extension → right-click
+  `index.html` → **Open with Live Server**.
+- **Any static server:** `npx serve .` or `python -m http.server 8000`,
+  then open `http://localhost:8000`.
+- **Hosting later:** upload the whole folder to any static host
+  (Netlify, Vercel, Cloudflare Pages, cPanel `public_html`, …).
+
+## 2. Project structure
+
+```
+shortlet/
+├── index.html                  Homepage
+├── pages/                      All inner pages (23)
+│   ├── apartments.html         Listing + search/filters/sort/pagination
+│   ├── apartment-details.html  One template for every apartment (?slug=)
+│   ├── locations.html / location-details.html
+│   ├── booking.html / booking-success.html / booking-lookup.html
+│   ├── login / register / forgot-password / profile / edit-profile
+│   ├── my-bookings.html / wishlist.html
+│   ├── about / contact / faq / reviews
+│   └── privacy / terms / cancellation / cookie / 404
+├── assets/
+│   ├── css/                    variables.css + design.css (this sample) + modular CSS
+│   ├── js/
+│   │   ├── config.js           Business settings (edit me)
+│   │   ├── data/               apartments, locations, amenities, reviews, bookings
+│   │   ├── services/           Data-access layer (swap for API calls later)
+│   │   ├── components/         header, footer, social dock, cards, search…
+│   │   ├── utils/              formatters, validators, date helpers
+│   │   └── pages/              One script per page type
+│   ├── images/  videos/        Your media (demo photos currently load from Unsplash)
+├── sitemap.xml  robots.txt  README.md
+```
+
+## 3. Change colours and fonts
+
+Edit **`assets/css/variables.css`** only. Every colour, font, spacing,
+radius, shadow and z-index is a CSS variable there; the whole site
+updates consistently. Fonts are loaded in each page `<head>`
+(Google Fonts: Fraunces + Inter) — change the link and the
+`--font-heading` / `--font-body` variables together.
+
+## 4. Change logo and business name
+
+In **`assets/js/config.js`**: `businessName`, `logoText` (letter mark)
+or `logoImage` (e.g. `"assets/images/logo/logo.png"`).
+Also update the brand name in page `<title>` tags (find & replace
+"Mosphat Luxury Apartment") and the hero headline in `index.html` if desired.
+
+## 5. Change contact details
+
+In **`assets/js/config.js`**: `phone`, `phoneHref`, `email`,
+`whatsapp` (country code, no `+`), `address`, `mapsUrl`,
+`instagramHandle` and `socials`. Header, footer, Contact page and the
+permanent social/contact dock read from here automatically.
+
+## 6. Add an apartment
+
+Open **`assets/js/data/apartments.js`**, copy an existing object,
+paste it, and edit: unique `id`, `slug` (URL), `name`, `locationId`,
+city/state/neighbourhood, `propertyType`, `description`,
+`pricePerNight`, `bedrooms`, `bathrooms`, `maxGuests`, `beds`,
+`amenities` (ids from `data/amenities.js`), `images`, optional
+`videos`, fees (`cleaningFee`, `deposit`, `discountPercent`),
+`minStay`, check-in/out times, `houseRules`, `featured`,
+`status: "active"`. That is all — no HTML edits. Set
+`status: "inactive"` to hide an apartment without deleting it.
+Keep `rating: null, reviewCount: 0` until you have genuine reviews.
+
+## 7. Add a location
+
+Open **`assets/js/data/locations.js`**, copy an object, edit `id`,
+`slug`, `name`, city/state/country, `description`, `image`,
+`landmarks`. Then point at least one apartment's `locationId` at it.
+Locations with no active apartments are automatically hidden from
+guests (homepage, directory, search suggestions, filters, footer).
+
+## 8. Apartment photographs
+
+Put files in `assets/images/apartments/<apartment-slug>/` and reference
+them in the apartment's `images` array, e.g.
+`{ src: "assets/images/apartments/palm-residence/living-room.jpg", alt: "Living room" }`.
+Paths are resolved from the site root. Recommended: JPG/WebP,
+~1600px wide, first image is the cover. Keep 12 images per apartment if you want the same card thumbnails and “12 photos” presentation. Always write real `alt` text.
+
+## 9. Apartment videos
+
+Add to the apartment's `videos` array:
+`{ title: "Full tour", src: "assets/videos/apartments/tour.mp4", poster: "assets/images/…/cover.jpg" }`.
+Hosted MP4 URLs also work. Empty array = no video section, no badge.
+The homepage automatically features the first apartment that has a video.
+
+## 10. Edit prices
+
+`pricePerNight`, `cleaningFee`, `deposit`, `discountPercent` per
+apartment in `data/apartments.js`. Currency is Nigerian Naira (₦),
+formatted with `Intl.NumberFormat` (`en-NG`). Change currency in
+`config.js` (`currency`, `currencySymbol`, `locale`); do not invent
+exchange rates for multi-currency — that needs a backend rates source.
+
+## 11. Add amenities
+
+Add one entry to **`assets/js/data/amenities.js`**
+(`pool: { label: "Swimming pool", category: "Outdoor" }`), then use
+its id in apartments. Filters and grouped amenity lists update alone.
+
+## 12. Configure pagination
+
+`pageSize` in `config.js` (default 9). Guests can also switch
+9/12/18 per page on the listing page. Pagination always applies to
+the *filtered* result set and resets to page 1 when filters change.
+
+## 13. Booking settings
+
+`config.js → booking`: default minimum stay, service-fee/tax percents
+(0 = hidden, nothing invented), payment method labels.
+Per-apartment `minStay`, fees and cancellation text live in the
+apartment object. Demo availability is `availability.blockedOffsets`
+(days from today shown as unavailable) — replace via the backend later.
+
+## 14. Connect a future backend
+
+Page code never reads data files directly; it calls services in
+**`assets/js/services/`**. Replace their bodies with `fetch()` calls:
+
+| Service | Future endpoint example |
+|---|---|
+| `ApartmentService.getAll/search/getBySlug` | `GET /api/apartments?…` |
+| `LocationService.getBookable` | `GET /api/locations` |
+| `AvailabilityService.check` | `GET /api/apartments/:id/availability` |
+| `BookingService.create` | `POST /api/bookings` |
+| `BookingService.getByReference` | `GET /api/bookings/:reference` |
+| Auth (account.js) | `POST /api/auth/login` etc. |
+| Payments | Paystack / Flutterwave checkout from booking step 3 |
+
+Designs, filters, calendar and forms stay as they are.
+
+## 15. What is simulated (demo only)
+
+- **Availability** — sample blocked dates, labelled on the calendar.
+- **Bookings** — stored in the browser; status "pending"; no payment.
+  Try lookup: reference `DEMO-123456`, email `guest@example.com`.
+- **Accounts** — profile/login stored in localStorage; **passwords are
+  never stored**; not secure authentication.
+- **Payments** — method selection UI only; no card details collected.
+- **Contact / newsletter / forgot-password** — show a demo confirmation.
+- **Map** — links open a Google Maps search for Boya Street, behind Item 7, Mabushi. Replace `mapsUrl` in `config.js` with the exact Google Business/place link when available.
+- **Reviews** — intentionally empty until genuine reviews are added
+  to `data/reviews.js` (then set each apartment's rating/count).
+
+## 16. What fully works on the frontend
+
+Dynamic listings & counts, location autocomplete search, all filters
+(location hierarchy, price + slider, type, bedrooms, bathrooms,
+guests, amenities, featured/verified/family/pet/offers, date
+availability), sorting, filter chips + clear-all, pagination,
+apartment details with gallery + lightbox (keyboard/swipe), video
+playback, availability calendar with min-stay and price calculation,
+3-step booking with validation and price breakdown, booking lookup,
+wishlist, recently viewed, profile editing, booking history with
+tabs and cancellation, FAQ accordion, share/copy link, toasts,
+confirmation modals, filter drawers/panels, apartment-card photo carousels, permanent WhatsApp/Instagram/email/location dock, mobile booking bar,
+demo-data reset (Profile page).
+
+## Scalability check
+
+The listing logic was tested against 3, 10, 50, 100 and 500 generated
+apartments: search, combined filters, sorting and pagination operate
+on the filtered set at every size. To try it yourself, temporarily
+generate extra objects in `data/apartments.js` — no other file changes.
+
+## Accessibility & SEO notes
+
+Semantic HTML, breadcrumbs, labels + inline errors on forms, visible
+focus states, keyboard-operable lightbox/calendar, reduced-motion
+support, lazy-loaded images, unique titles/meta descriptions, Open
+Graph tags, canonical placeholders, `sitemap.xml`, `robots.txt`, and
+general Schema.org `Apartment` structured data on detail pages
+(no VacationRental rich-result eligibility is assumed).
+
+## Editing content (this replaces any earlier instructions about editing JS data files)
+
+| File in `data/` | Controls |
+|---|---|
+| notice.json | Top notice: `enabled` true/false, text, link, `scroll`, optional `startDate`/`endDate` (YYYY-MM-DD) |
+| apartments.json | Listings, prices, photos |
+| locations.json | Locations |
+| site.json | Phone, email, address, socials, office (`office.show`) |
+| amenities.json | Amenities and property types |
+
+Keep the quotes and commas valid: a broken JSON file stops the pages from filling in (the notice alone just hides).
+Before launch: replace the placeholder office address, sample notice and demo photos. Compress real photos to WebP, about 1200px wide and under 200 KB.

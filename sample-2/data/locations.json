@@ -1,0 +1,22 @@
+[
+  {
+    "id": "loc-mabushi",
+    "slug": "mabushi-abuja",
+    "name": "Mabushi",
+    "neighbourhood": "Mabushi",
+    "city": "Abuja",
+    "state": "FCT",
+    "country": "Nigeria",
+    "status": "active",
+    "address": "Boya Street, behind Item 7, Mabushi, Abuja, FCT, Nigeria",
+    "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Boya+Street%2C+behind+Item+7%2C+Mabushi%2C+Abuja%2C+Nigeria",
+    "description": "Our current apartments are on Boya Street, behind Item 7 in Mabushi, Abuja. Use the map link for directions, or message us on WhatsApp if you need help finding the building.",
+    "image": "https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=1200&q=70",
+    "landmarks": [
+      "Boya Street",
+      "Behind Item 7",
+      "Mabushi, Abuja"
+    ],
+    "coordinates": null
+  }
+]

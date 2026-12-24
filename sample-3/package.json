@@ -1,0 +1,6 @@
+{
+  "name": "shortlet-website",
+  "private": true,
+  "type": "module",
+  "description": "Frontend-only shortlet apartment website (HTML, CSS, vanilla JS). No build step."
+}

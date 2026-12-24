@@ -1,0 +1,15 @@
+*,*::before,*::after{box-sizing:border-box}
+*{margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{min-height:100vh;line-height:1.6;-webkit-font-smoothing:antialiased}
+img,picture,video{max-width:100%;display:block}
+input,button,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:none}
+a{color:inherit;text-decoration:none}
+ul,ol{list-style:none}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+fieldset{border:none;min-width:0}
+legend{padding:0}

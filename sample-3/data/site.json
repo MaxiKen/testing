@@ -1,0 +1,68 @@
+{
+  "businessName": "Mosphat Luxury Apartment",
+  "logoText": "M",
+  "logoImage": "",
+  "tagline": "Luxury shortlet stays in Mabushi, Abuja.",
+  "phone": "0810 007 2678",
+  "phoneHref": "+2348100072678",
+  "email": "hello@mosphatluxuryapartment.com",
+  "whatsapp": "2348100072678",
+  "whatsappMessage": "Hello Mosphat Luxury Apartment, I would like to ask about an apartment in Mabushi.",
+  "address": "Boya Street, behind Item 7, Mabushi, Abuja, FCT, Nigeria",
+  "mapsUrl": "https://www.google.com/maps/search/?api=1&query=Boya+Street%2C+behind+Item+7%2C+Mabushi%2C+Abuja%2C+Nigeria",
+  "instagramHandle": "@mosphatluxuryapartment",
+  "socials": {
+    "instagram": "https://www.instagram.com/mosphatluxuryapartment/",
+    "facebook": "",
+    "x": "",
+    "tiktok": ""
+  },
+  "currency": "NGN",
+  "currencySymbol": "₦",
+  "locale": "en-NG",
+  "country": "Nigeria",
+  "supportedCurrencies": [
+    "NGN"
+  ],
+  "pageSize": 9,
+  "defaultGuests": 2,
+  "maxGuestsSearch": 16,
+  "booking": {
+    "minStayDefault": 1,
+    "serviceFeePercent": 0,
+    "taxPercent": 0,
+    "requirePaymentOnline": false,
+    "paymentMethods": [
+      "Bank transfer",
+      "Debit / credit card (coming soon)"
+    ]
+  },
+  "nav": [
+    {
+      "label": "Home",
+      "page": "index.html",
+      "root": true
+    },
+    {
+      "label": "Apartments",
+      "page": "apartments.html"
+    },
+    {
+      "label": "Locations",
+      "page": "locations.html"
+    },
+    {
+      "label": "About",
+      "page": "about.html"
+    },
+    {
+      "label": "Contact",
+      "page": "contact.html"
+    }
+  ],
+  "office": {
+    "show": true,
+    "label": "Office",
+    "address": "Aminu Kano Crescent, Wuse 2, Abuja"
+  }
+}
