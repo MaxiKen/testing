@@ -254,6 +254,33 @@
     </section>
   </div>
 </main>
+<div id="avail-modal" class="avail-modal" hidden>
+  <div class="avail-modal-card" role="dialog" aria-modal="true" aria-labelledby="avail-modal-title">
+    <div class="avail-modal-head">
+      <div>
+        <h3 id="avail-modal-title" style="margin:0">Availability Calendar</h3>
+        <p class="small" style="margin:.25rem 0 0">Click any open date to mark it <strong>unavailable</strong> (red) or available again.</p>
+      </div>
+      <button type="button" class="btn btn-outline btn-sm" id="avail-close">Close</button>
+    </div>
+    <div class="avail-nav">
+      <button type="button" class="btn btn-outline btn-sm" id="avail-prev">← Prev</button>
+      <strong id="avail-month-label"></strong>
+      <button type="button" class="btn btn-outline btn-sm" id="avail-next">Next →</button>
+    </div>
+    <div class="avail-weekdays"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+    <div class="avail-grid" id="avail-grid"></div>
+    <div class="avail-legend small">
+      <span><i class="dot avail-open"></i> Available</span>
+      <span><i class="dot avail-blocked"></i> Blocked (offline)</span>
+      <span><i class="dot avail-booked"></i> Booked online</span>
+    </div>
+    <div class="avail-actions">
+      <button type="button" class="btn btn-outline btn-sm" id="avail-clear">Clear blocked</button>
+      <button type="button" class="btn btn-primary" id="avail-save">Save availability</button>
+    </div>
+  </div>
+</div>
 <footer id="site-footer"></footer>
 <div id="toast-root" class="toast-root"></div>
 <script type="module" src="../assets/js/app.js"></script>

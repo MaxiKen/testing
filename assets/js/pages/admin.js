@@ -154,6 +154,7 @@ function renderApartments() {
           <td>${imgs} photo(s) · ${vids} video(s)</td>
           <td><span class="admin-status-pill ${avail ? "confirmed" : "cancelled"}">${avail ? "Available" : "Hidden"}</span></td>
           <td style="white-space:nowrap">
+            <button class="btn btn-outline btn-sm" data-avail-apt="${escapeHtml(a.id)}" type="button">Availability</button>
             <button class="btn btn-outline btn-sm" data-edit-apt="${escapeHtml(a.id)}" type="button">Edit</button>
             <button class="btn btn-outline btn-sm" data-del-apt="${escapeHtml(a.id)}" type="button">Delete</button>
           </td>
@@ -203,11 +204,121 @@ function renderApartments() {
     qs("#apt-title").focus();
   });
 
+  qsa("[data-avail-apt]", wrap).forEach(btn => btn.onclick = () => {
+    const a = state.apartments.find(x => x.id === btn.dataset.availApt);
+    if (a) openAvailModal(a);
+  });
+
   qsa("[data-del-apt]", wrap).forEach(btn => btn.onclick = async () => {
     if (!confirm("Delete this apartment?")) return;
     try { await ApiService.deleteApartment(btn.dataset.delApt); toast("Apartment deleted."); await loadAllData(); }
     catch (err) { toast(err.message || "Delete failed."); }
   });
+}
+
+function expandBlockedDates(entries) {
+  const set = new Set();
+  for (const raw of Array.isArray(entries) ? entries : []) {
+    const s = String(raw || "").trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) { set.add(s); continue; }
+    const m = s.match(/^(\d{4}-\d{2}-\d{2})\s*[:–-]\s*(\d{4}-\d{2}-\d{2})$/);
+    if (!m) continue;
+    const d = new Date(m[1] + "T12:00:00Z");
+    const end = new Date(m[2] + "T12:00:00Z");
+    while (d <= end) { set.add(d.toISOString().slice(0, 10)); d.setUTCDate(d.getUTCDate() + 1); }
+  }
+  return set;
+}
+
+function getOnlineBookedDates(aptId) {
+  const set = new Set();
+  for (const b of state.bookings || []) {
+    if (b.apartment_id !== aptId) continue;
+    if (!["confirmed", "checked_in"].includes(b.status)) continue;
+    const ci = String(b.check_in || "").slice(0, 10);
+    const co = String(b.check_out || "").slice(0, 10);
+    if (!ci || !co) continue;
+    const d = new Date(ci + "T12:00:00Z");
+    const end = new Date(co + "T12:00:00Z");
+    while (d < end) { set.add(d.toISOString().slice(0, 10)); d.setUTCDate(d.getUTCDate() + 1); }
+  }
+  return set;
+}
+
+let availState = { apt: null, month: new Date().getMonth(), year: new Date().getFullYear(), blocked: new Set(), booked: new Set() };
+
+function renderAvailCalendar() {
+  const { year, month, blocked, booked } = availState;
+  const label = new Date(year, month, 1).toLocaleString("en-US", { month: "long", year: "numeric" });
+  qs("#avail-month-label").textContent = label;
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  let html = "";
+  for (let i = 0; i < firstDay; i++) html += `<span class="avail-day empty"></span>`;
+  for (let day = 1; day <= daysInMonth; day++) {
+    const iso = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    const isBooked = booked.has(iso);
+    const isBlocked = blocked.has(iso);
+    const cls = isBooked ? "booked" : (isBlocked ? "blocked" : "");
+    html += `<button type="button" class="avail-day ${cls}" data-iso="${iso}" ${isBooked ? 'disabled title="Booked online"' : `title="Click to toggle unavailable"`}>${day}</button>`;
+  }
+  const grid = qs("#avail-grid");
+  grid.innerHTML = html;
+  qsa(".avail-day[data-iso]:not(:disabled)", grid).forEach(el => {
+    el.onclick = () => {
+      const iso = el.dataset.iso;
+      if (blocked.has(iso)) blocked.delete(iso); else blocked.add(iso);
+      el.classList.toggle("blocked", blocked.has(iso));
+    };
+  });
+}
+
+function openAvailModal(apt) {
+  const now = new Date();
+  availState = {
+    apt,
+    month: now.getMonth(),
+    year: now.getFullYear(),
+    blocked: expandBlockedDates(apt.data?.blockedDates),
+    booked: getOnlineBookedDates(apt.id),
+  };
+  qs("#avail-modal-title").textContent = `Availability — ${apt.title}`;
+  qs("#avail-modal").hidden = false;
+  renderAvailCalendar();
+
+  qs("#avail-close").onclick = () => { qs("#avail-modal").hidden = true; };
+  qs("#avail-prev").onclick = () => {
+    availState.month--;
+    if (availState.month < 0) { availState.month = 11; availState.year--; }
+    renderAvailCalendar();
+  };
+  qs("#avail-next").onclick = () => {
+    availState.month++;
+    if (availState.month > 11) { availState.month = 0; availState.year++; }
+    renderAvailCalendar();
+  };
+  qs("#avail-clear").onclick = () => { availState.blocked.clear(); renderAvailCalendar(); };
+  qs("#avail-save").onclick = async () => {
+    const saveBtn = qs("#avail-save");
+    saveBtn.disabled = true;
+    saveBtn.textContent = "Saving…";
+    try {
+      const sorted = [...availState.blocked].sort();
+      const updated = {
+        ...apt,
+        data: { ...(apt.data || {}), blockedDates: sorted },
+      };
+      await ApiService.saveApartment(updated);
+      toast(`Saved ${sorted.length} blocked date(s) for ${apt.title}.`);
+      qs("#avail-modal").hidden = true;
+      await loadAllData();
+    } catch (err) {
+      toast(err.message || "Could not save availability.");
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.textContent = "Save availability";
+    }
+  };
 }
 
 function renderBookings() {
