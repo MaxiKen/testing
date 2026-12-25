@@ -13,8 +13,9 @@ if (searchSlot) { searchSlot.innerHTML = searchBarHTML(); initSearchForms(); }
 /* Live counts — always correct as inventory grows */
 const all = ApartmentService.getAll();
 const locations = LocationService.getBookable();
+const uniqueLocations = new Set(all.map(a => (a.neighbourhood || a.locationId || "").trim().toLowerCase()).filter(Boolean));
 qs("[data-stat-apartments]") && (qs("[data-stat-apartments]").textContent = all.length);
-qs("[data-stat-locations]") && (qs("[data-stat-locations]").textContent = locations.length);
+qs("[data-stat-locations]") && (qs("[data-stat-locations]").textContent = uniqueLocations.size || locations.length);
 
 /* Featured apartments (dynamic — never hardcoded cards) */
 const featured = ApartmentService.getFeatured();
