@@ -212,7 +212,7 @@ if (successRoot) {
       return;
     }
 
-    const paid = verification ? Boolean(verification.paid) : (booking?.status === "confirmed");
+    const paid = Boolean(verification?.paid) || ["confirmed", "checked_in", "completed"].includes(booking?.status);
     const statusLabel = paid ? "Confirmed · Paid" : (verification?.error ? "Verification failed" : (booking?.status || "pending"));
     const badgeClass = paid ? "badge-success" : "badge-warning";
     const refText = booking?.reference || bookingRef || "—";
@@ -221,11 +221,11 @@ if (successRoot) {
     const checkInText = booking?.check_in || booking?.checkIn ? formatDate(String(booking.check_in || booking.checkIn).slice(0, 10)) : "";
     const checkOutText = booking?.check_out || booking?.checkOut ? formatDate(String(booking.check_out || booking.checkOut).slice(0, 10)) : "";
     const datesText = checkInText && checkOutText ? `${checkInText} → ${checkOutText}` : "";
-    const paystackRef = verification?.reference || "";
+    const verifiedRef = verification?.reference || paystackRef || "";
     const paidAtText = verification?.paidAt ? new Date(verification.paidAt).toLocaleString() : new Date().toLocaleString();
     const totalFormatted = formatPrice(Number(totalVal));
     const waText = paid
-      ? `Hello ${CONFIG.businessName}, I just completed payment for my booking.\nReference: ${refText}${paystackRef ? `\nPaystack Ref: ${paystackRef}` : ""}${guestText ? `\nGuest: ${guestText}` : ""}${datesText ? `\nDates: ${datesText}` : ""}\nAmount Paid: ${totalFormatted}`
+      ? `Hello ${CONFIG.businessName}, I just completed payment for my booking.\nReference: ${refText}${verifiedRef ? `\nPaystack Ref: ${verifiedRef}` : ""}${guestText ? `\nGuest: ${guestText}` : ""}${datesText ? `\nDates: ${datesText}` : ""}\nAmount Paid: ${totalFormatted}`
       : `Hello ${CONFIG.businessName}, I need help with my booking.\nReference: ${refText}${guestText ? `\nGuest: ${guestText}` : ""}`;
     const waUrl = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(waText)}`;
 
@@ -240,7 +240,7 @@ if (successRoot) {
       <dl class="kv" style="text-align:left;margin-top:1.6rem">
         ${guestText ? `<dt>Guest</dt><dd>${escapeHtml(guestText)}</dd>` : ""}
         ${datesText ? `<dt>Dates</dt><dd>${escapeHtml(datesText)}</dd>` : ""}
-        ${paystackRef ? `<dt>Payment Ref</dt><dd>${escapeHtml(paystackRef)}</dd>` : ""}
+        ${verifiedRef ? `<dt>Payment Ref</dt><dd>${escapeHtml(verifiedRef)}</dd>` : ""}
         <dt>Total</dt><dd><strong>${totalFormatted}</strong></dd>
       </dl>
       ${paid ? `<div style="display:flex;gap:.6rem;justify-content:center;margin-top:1.4rem;flex-wrap:wrap">
@@ -259,7 +259,7 @@ if (successRoot) {
         ["Business", CONFIG.businessName || "Mosphat Luxury Apartment"],
         ["Receipt Status", "PAID · CONFIRMED"],
         ["Booking Reference", refText],
-        ...(paystackRef ? [["Paystack Reference", paystackRef]] : []),
+        ...(verifiedRef ? [["Paystack Reference", verifiedRef]] : []),
         ...(guestText ? [["Guest", guestText]] : []),
         ...(datesText ? [["Stay Dates", datesText]] : []),
         ["Amount Paid", totalFormatted],
