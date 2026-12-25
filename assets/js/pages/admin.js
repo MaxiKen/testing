@@ -10,18 +10,19 @@ let state = {
   stats: null,
   apartments: [],
   bookings: [],
+  locations: [],
+  reviews: [],
+  users: [],
+  settings: {},
   uploads: [],
 };
 
 function fmtMoney(n) {
-  const num = Number(n || 0);
-  return "₦" + num.toLocaleString("en-NG", { maximumFractionDigits: 0 });
+  return "₦" + Number(n || 0).toLocaleString("en-NG", { maximumFractionDigits: 0 });
 }
 
 function fmtDate(d) {
-  if (!d) return "—";
-  const str = String(d).slice(0, 10);
-  return str;
+  return d ? String(d).slice(0, 10) : "—";
 }
 
 function switchTab(name) {
@@ -36,8 +37,8 @@ function renderAnalytics() {
     { label: "Total Bookings", value: String(t.total_bookings || 0), sub: `${t.confirmed_bookings || 0} confirmed · ${t.pending_bookings || 0} pending` },
     { label: "Apartments", value: String(t.total_apartments || 0), sub: "Managed in Postgres" },
     { label: "Registered Users", value: String(t.total_users || 0), sub: "Guests & admins" },
-    { label: "Checked In", value: String(t.checked_in_bookings || 0), sub: `${t.completed_bookings || 0} completed` },
-    { label: "Cancelled", value: String(t.cancelled_bookings || 0), sub: t.total_bookings ? `${Math.round(((t.cancelled_bookings || 0) / t.total_bookings) * 100)}% rate` : "0% rate" },
+    { label: "Reviews", value: String(state.reviews.length), sub: "Live database reviews" },
+    { label: "Locations", value: String(state.locations.length), sub: "Neighborhoods managed" },
   ];
 
   qs("#kpi-grid").innerHTML = kpis.map(k => `
@@ -58,7 +59,7 @@ function renderAnalytics() {
       const pct = Math.max(4, Math.round((Number(m.revenue || 0) / maxRev) * 100));
       return `<div class="bar-col">
         <div class="bar-value">${escapeHtml(fmtMoney(m.revenue))}</div>
-        <div class="bar-fill" style="height:${pct}%" title="${escapeHtml(m.month)}: ${escapeHtml(fmtMoney(m.revenue))} (${m.bookings} bookings)"></div>
+        <div class="bar-fill" style="height:${pct}%" title="${escapeHtml(m.month)}: ${escapeHtml(fmtMoney(m.revenue))}"></div>
         <div class="bar-label">${escapeHtml(m.month)}<br><small>${m.bookings} bkgs</small></div>
       </div>`;
     }).join("")}</div>`;
@@ -87,18 +88,6 @@ function renderAnalytics() {
         ${top.map(a => `<tr><td>${escapeHtml(a.title)}</td><td>${a.bookings}</td><td><strong>${escapeHtml(fmtMoney(a.revenue))}</strong></td></tr>`).join("")}
       </tbody></table>`
     : `<p class="small">No apartment booking data yet.</p>`;
-
-  const users = state.stats?.recentUsers || [];
-  qs("#users-table-wrap").innerHTML = users.length
-    ? `<table class="admin-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th></tr></thead><tbody>
-        ${users.map(u => `<tr>
-          <td>${escapeHtml(u.full_name || "—")}</td>
-          <td>${escapeHtml(u.email)}</td>
-          <td><span class="admin-status-pill ${escapeHtml(u.role)}">${escapeHtml(u.role)}</span></td>
-          <td>${escapeHtml(fmtDate(u.created_at))}</td>
-        </tr>`).join("")}
-      </tbody></table>`
-    : `<p class="small">No registered users yet.</p>`;
 }
 
 function renderApartments() {
@@ -136,18 +125,12 @@ function renderApartments() {
     qs("#apt-guests").value = a.max_guests ?? "";
     qs("#apt-desc").value = a.data?.description || "";
     qs("#apt-form-title").textContent = "Edit Apartment";
-    qs("#apt-title").focus();
   });
 
   qsa("[data-del-apt]", wrap).forEach(btn => btn.onclick = async () => {
     if (!confirm("Delete this apartment?")) return;
-    try {
-      await ApiService.deleteApartment(btn.dataset.delApt);
-      toast("Apartment deleted.");
-      await loadAllData();
-    } catch (err) {
-      toast(err.message || "Delete failed.");
-    }
+    try { await ApiService.deleteApartment(btn.dataset.delApt); toast("Apartment deleted."); await loadAllData(); }
+    catch (err) { toast(err.message || "Delete failed."); }
   });
 }
 
@@ -163,11 +146,7 @@ function renderBookings() {
       .some(v => String(v || "").toLowerCase().includes(q));
   });
 
-  if (!filtered.length) {
-    wrap.innerHTML = `<p class="small">No bookings match your filter.</p>`;
-    return;
-  }
-
+  if (!filtered.length) { wrap.innerHTML = `<p class="small">No bookings match your filter.</p>`; return; }
   wrap.innerHTML = `<table class="admin-table">
     <thead><tr><th>Ref</th><th>Guest</th><th>Apartment</th><th>Dates</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead>
     <tbody>
@@ -184,38 +163,135 @@ function renderBookings() {
             ).join("")}
           </select>
         </td>
-        <td>
-          <button class="btn btn-outline btn-sm" data-del-booking="${escapeHtml(b.id)}" type="button">Delete</button>
-        </td>
+        <td><button class="btn btn-outline btn-sm" data-del-booking="${escapeHtml(b.id)}" type="button">Delete</button></td>
       </tr>`).join("")}
     </tbody>
   </table>`;
 
   qsa("[data-booking-status]", wrap).forEach(sel => sel.onchange = async () => {
-    try {
-      await ApiService.updateBookingStatus(sel.dataset.bookingStatus, sel.value);
-      toast("Booking status updated.");
-      await loadAllData();
-    } catch (err) {
-      toast(err.message || "Update failed.");
-    }
+    try { await ApiService.updateBookingStatus(sel.dataset.bookingStatus, sel.value); toast("Booking updated."); await loadAllData(); }
+    catch (err) { toast(err.message || "Update failed."); }
   });
 
   qsa("[data-del-booking]", wrap).forEach(btn => btn.onclick = async () => {
     if (!confirm("Delete this booking?")) return;
-    try {
-      await ApiService.deleteBooking(btn.dataset.delBooking);
-      toast("Booking deleted.");
-      await loadAllData();
-    } catch (err) {
-      toast(err.message || "Delete failed.");
-    }
+    try { await ApiService.deleteBooking(btn.dataset.delBooking); toast("Booking deleted."); await loadAllData(); }
+    catch (err) { toast(err.message || "Delete failed."); }
   });
 }
 
+function renderLocations() {
+  const wrap = qs("#locations-table-wrap");
+  if (!state.locations.length) { wrap.innerHTML = `<p class="small">No locations yet.</p>`; return; }
+  wrap.innerHTML = `<table class="admin-table">
+    <thead><tr><th>Name</th><th>City</th><th>Description</th><th>Actions</th></tr></thead>
+    <tbody>
+      ${state.locations.map(l => `<tr>
+        <td><strong>${escapeHtml(l.name)}</strong></td>
+        <td>${escapeHtml(l.city || "—")}</td>
+        <td>${escapeHtml(l.description || "—")}</td>
+        <td style="white-space:nowrap">
+          <button class="btn btn-outline btn-sm" data-edit-loc="${escapeHtml(l.id)}" type="button">Edit</button>
+          <button class="btn btn-outline btn-sm" data-del-loc="${escapeHtml(l.id)}" type="button">Delete</button>
+        </td>
+      </tr>`).join("")}
+    </tbody>
+  </table>`;
+
+  qsa("[data-edit-loc]", wrap).forEach(btn => btn.onclick = () => {
+    const l = state.locations.find(x => x.id === btn.dataset.editLoc);
+    if (!l) return;
+    qs("#loc-id").value = l.id;
+    qs("#loc-name").value = l.name || "";
+    qs("#loc-city").value = l.city || "";
+    qs("#loc-desc").value = l.description || "";
+  });
+
+  qsa("[data-del-loc]", wrap).forEach(btn => btn.onclick = async () => {
+    if (!confirm("Delete this location?")) return;
+    try { await ApiService.deleteLocation(btn.dataset.delLoc); toast("Location deleted."); await loadAllData(); }
+    catch (err) { toast(err.message || "Delete failed."); }
+  });
+}
+
+function renderReviews() {
+  const wrap = qs("#reviews-table-wrap");
+  if (!state.reviews.length) { wrap.innerHTML = `<p class="small">No reviews yet.</p>`; return; }
+  wrap.innerHTML = `<table class="admin-table">
+    <thead><tr><th>Author</th><th>Rating</th><th>Apartment</th><th>Comment</th><th>Actions</th></tr></thead>
+    <tbody>
+      ${state.reviews.map(r => `<tr>
+        <td><strong>${escapeHtml(r.author_name)}</strong></td>
+        <td>${"★".repeat(Number(r.rating || 5))}</td>
+        <td>${escapeHtml(r.apartment_id || "General")}</td>
+        <td>${escapeHtml(r.comment)}</td>
+        <td><button class="btn btn-outline btn-sm" data-del-rev="${escapeHtml(r.id)}" type="button">Delete</button></td>
+      </tr>`).join("")}
+    </tbody>
+  </table>`;
+
+  qsa("[data-del-rev]", wrap).forEach(btn => btn.onclick = async () => {
+    if (!confirm("Delete this review?")) return;
+    try { await ApiService.deleteReview(btn.dataset.delRev); toast("Review deleted."); await loadAllData(); }
+    catch (err) { toast(err.message || "Delete failed."); }
+  });
+}
+
+function renderUsers() {
+  const wrap = qs("#users-table-wrap");
+  if (!state.users.length) { wrap.innerHTML = `<p class="small">No users yet.</p>`; return; }
+  wrap.innerHTML = `<table class="admin-table">
+    <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Joined</th><th>Actions</th></tr></thead>
+    <tbody>
+      ${state.users.map(u => `<tr>
+        <td>${escapeHtml(u.full_name || "—")}</td>
+        <td>${escapeHtml(u.email)}</td>
+        <td>${escapeHtml(u.phone || "—")}</td>
+        <td>
+          <select data-user-role="${escapeHtml(u.user_id)}">
+            <option value="guest" ${u.role === "guest" ? "selected" : ""}>Guest</option>
+            <option value="admin" ${u.role === "admin" ? "selected" : ""}>Admin</option>
+          </select>
+        </td>
+        <td>${escapeHtml(fmtDate(u.created_at))}</td>
+        <td><button class="btn btn-outline btn-sm" data-del-user="${escapeHtml(u.user_id)}" type="button">Delete</button></td>
+      </tr>`).join("")}
+    </tbody>
+  </table>`;
+
+  qsa("[data-user-role]", wrap).forEach(sel => sel.onchange = async () => {
+    try { await ApiService.updateUser({ userId: sel.dataset.userRole, role: sel.value }); toast("User role updated."); await loadAllData(); }
+    catch (err) { toast(err.message || "Update failed."); }
+  });
+
+  qsa("[data-del-user]", wrap).forEach(btn => btn.onclick = async () => {
+    if (!confirm("Delete this user?")) return;
+    try { await ApiService.deleteUser(btn.dataset.delUser); toast("User deleted."); await loadAllData(); }
+    catch (err) { toast(err.message || "Delete failed."); }
+  });
+}
+
+function renderSettings() {
+  const s = state.settings || {};
+  qs("#set-phone").value = s.phone || "";
+  qs("#set-whatsapp").value = s.whatsapp || "";
+  qs("#set-email").value = s.email || "";
+  qs("#set-address").value = s.address || "";
+  qs("#set-ig").value = s.instagramHandle || "";
+  qs("#set-maps").value = s.mapsUrl || "";
+  if (s.colors?.primary) qs("#col-primary").value = s.colors.primary;
+  if (s.colors?.primaryDark) qs("#col-primary-dark").value = s.colors.primaryDark;
+  if (s.colors?.accent) qs("#col-accent").value = s.colors.accent;
+  if (s.colors?.bg) qs("#col-bg").value = s.colors.bg;
+  if (s.colors?.text) qs("#col-text").value = s.colors.text;
+  qs("#promo-enabled").checked = Boolean(s.promo?.enabled);
+  qs("#promo-text").value = s.promo?.text || "";
+  qs("#promo-link-text").value = s.promo?.linkText || "";
+  qs("#promo-link-url").value = s.promo?.linkUrl || "";
+}
+
 function renderUploads() {
-  const list = qs("#upload-list");
-  list.innerHTML = state.uploads.map(u => `
+  qs("#upload-list").innerHTML = state.uploads.map(u => `
     <div class="upload-item">
       <span><strong>${escapeHtml(u.key)}</strong> (${Math.round(u.size / 1024)} KB · ${escapeHtml(u.contentType)})</span>
       <span class="admin-status-pill confirmed">Uploaded</span>
@@ -224,28 +300,37 @@ function renderUploads() {
 }
 
 async function loadAllData() {
-  const [statsRes, aptRes, bkgRes] = await Promise.all([
+  const [statsRes, aptRes, bkgRes, locRes, revRes, usrRes, setRes] = await Promise.all([
     ApiService.adminStats(),
     ApiService.listApartments(),
     ApiService.listAllBookings(),
+    ApiService.listLocations(),
+    ApiService.listReviews(),
+    ApiService.listUsers(),
+    ApiService.getSiteSettings(),
   ]);
   state.stats = statsRes;
   state.apartments = aptRes.apartments || [];
   state.bookings = bkgRes.bookings || [];
+  state.locations = locRes.locations || [];
+  state.reviews = revRes.reviews || [];
+  state.users = usrRes.users || [];
+  state.settings = setRes.settings || {};
+
   renderAnalytics();
   renderApartments();
   renderBookings();
+  renderLocations();
+  renderReviews();
+  renderUsers();
+  renderSettings();
 }
 
 function bindEvents() {
   qsa(".admin-tab").forEach(btn => btn.onclick = () => switchTab(btn.dataset.tab));
   qs("#admin-refresh-btn").onclick = async () => {
-    try {
-      await loadAllData();
-      toast("Dashboard refreshed.");
-    } catch (err) {
-      toast(err.message || "Refresh failed.");
-    }
+    try { await loadAllData(); toast("Dashboard refreshed."); }
+    catch (err) { toast(err.message || "Refresh failed."); }
   };
   qs("#admin-logout-btn").onclick = async () => {
     try { await ApiService.authSignOut(); } catch {}
@@ -258,11 +343,8 @@ function bindEvents() {
     qs("#apt-id").value = "";
     qs("#apt-form-title").textContent = "Add Apartment";
   };
-
   qs("#apt-form").onsubmit = async e => {
     e.preventDefault();
-    const btn = qs("#apt-save-btn");
-    btn.disabled = true;
     try {
       await ApiService.saveApartment({
         id: qs("#apt-id").value || undefined,
@@ -277,15 +359,90 @@ function bindEvents() {
       toast("Apartment saved.");
       qs("#apt-reset-btn").click();
       await loadAllData();
-    } catch (err) {
-      toast(err.message || "Could not save apartment.");
-    } finally {
-      btn.disabled = false;
-    }
+    } catch (err) { toast(err.message || "Could not save apartment."); }
   };
 
   qs("#booking-search").oninput = renderBookings;
   qs("#booking-status-filter").onchange = renderBookings;
+
+  qs("#loc-reset-btn").onclick = () => {
+    qs("#loc-form").reset();
+    qs("#loc-id").value = "";
+  };
+  qs("#loc-form").onsubmit = async e => {
+    e.preventDefault();
+    try {
+      await ApiService.saveLocation({
+        id: qs("#loc-id").value || undefined,
+        name: qs("#loc-name").value.trim(),
+        city: qs("#loc-city").value.trim(),
+        description: qs("#loc-desc").value.trim(),
+      });
+      toast("Location saved.");
+      qs("#loc-reset-btn").click();
+      await loadAllData();
+    } catch (err) { toast(err.message || "Could not save location."); }
+  };
+
+  qs("#rev-form").onsubmit = async e => {
+    e.preventDefault();
+    try {
+      await ApiService.createReview({
+        authorName: qs("#rev-author").value.trim(),
+        apartmentId: qs("#rev-apt").value.trim() || null,
+        rating: qs("#rev-rating").value,
+        comment: qs("#rev-comment").value.trim(),
+      });
+      toast("Review posted.");
+      qs("#rev-form").reset();
+      await loadAllData();
+    } catch (err) { toast(err.message || "Could not post review."); }
+  };
+
+  qs("#user-form").onsubmit = async e => {
+    e.preventDefault();
+    try {
+      await ApiService.saveUser({
+        fullName: qs("#usr-name").value.trim(),
+        email: qs("#usr-email").value.trim(),
+        phone: qs("#usr-phone").value.trim(),
+        country: qs("#usr-country").value.trim(),
+        role: qs("#usr-role").value,
+      });
+      toast("User saved.");
+      qs("#user-form").reset();
+      await loadAllData();
+    } catch (err) { toast(err.message || "Could not save user."); }
+  };
+
+  qs("#settings-form").onsubmit = async e => {
+    e.preventDefault();
+    try {
+      await ApiService.saveSiteSettings({
+        phone: qs("#set-phone").value.trim(),
+        whatsapp: qs("#set-whatsapp").value.trim(),
+        email: qs("#set-email").value.trim(),
+        address: qs("#set-address").value.trim(),
+        instagramHandle: qs("#set-ig").value.trim(),
+        mapsUrl: qs("#set-maps").value.trim(),
+        colors: {
+          primary: qs("#col-primary").value,
+          primaryDark: qs("#col-primary-dark").value,
+          accent: qs("#col-accent").value,
+          bg: qs("#col-bg").value,
+          text: qs("#col-text").value,
+        },
+        promo: {
+          enabled: qs("#promo-enabled").checked,
+          text: qs("#promo-text").value.trim(),
+          linkText: qs("#promo-link-text").value.trim(),
+          linkUrl: qs("#promo-link-url").value.trim(),
+        },
+      });
+      toast("Site settings, colors & promo saved.");
+      await loadAllData();
+    } catch (err) { toast(err.message || "Could not save settings."); }
+  };
 
   qs("#upload-form").onsubmit = async e => {
     e.preventDefault();

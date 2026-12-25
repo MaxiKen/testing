@@ -118,4 +118,74 @@ export const ApiService = {
       body: JSON.stringify({ fileName, contentType, dataBase64 }),
     });
   },
+
+  getSiteSettings() {
+    return request("/api/site-settings");
+  },
+
+  saveSiteSettings(settings) {
+    return request("/api/site-settings", {
+      method: "PUT",
+      body: JSON.stringify(settings),
+    });
+  },
+
+  listReviews(apartmentId) {
+    const q = apartmentId ? `?apartmentId=${encodeURIComponent(apartmentId)}` : "";
+    return request(`/api/reviews${q}`);
+  },
+
+  createReview(payload) {
+    return request("/api/reviews", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteReview(id) {
+    return request(`/api/reviews?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  },
+
+  listUsers() {
+    return request("/api/admin-users");
+  },
+
+  saveUser(payload) {
+    return request("/api/admin-users", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateUser(payload) {
+    return request("/api/admin-users", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteUser(userId) {
+    return request(`/api/admin-users?userId=${encodeURIComponent(userId)}`, {
+      method: "DELETE",
+    });
+  },
+
+  listLocations() {
+    return request("/api/locations");
+  },
+
+  saveLocation(payload) {
+    return request("/api/locations", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteLocation(id) {
+    return request(`/api/locations?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+  },
 };
