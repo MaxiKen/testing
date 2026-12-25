@@ -224,9 +224,9 @@ if (bookingsRoot) {
          <a class="btn btn-primary" href="${pageUrl("apartments.html")}">Explore apartments</a></div>`;
     qsa("[data-cancel]").forEach(btn => btn.onclick = async () => {
       const ok = await confirmModal({ title: "Cancel this booking?",
-        message: `Booking ${btn.dataset.cancel} will be marked cancelled (demo).`,
+        message: `Booking ${btn.dataset.cancel} will be marked cancelled.`,
         confirmText: "Yes, cancel it" });
-      if (ok) { BookingService.cancel(btn.dataset.cancel); toast("Booking cancelled (demo)."); render(); }
+      if (ok) { BookingService.cancel(btn.dataset.cancel); toast("Booking cancelled."); render(); }
     });
   }
   qsa("[data-booking-tab]").forEach(b => b.onclick = () => { tab = b.dataset.bookingTab; render(); });

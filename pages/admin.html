@@ -131,9 +131,7 @@
             <input type="hidden" id="apt-lng">
             <p class="small" style="margin:.45rem 0 0;color:#64748b">Search by name, tap <strong>Use my current location</strong> while at the apartment, or click/drag the pin. Only shown to guests if set.</p>
           </div>
-          <label class="full">Offline Blocked Dates (comma or newline separated: <code>2027-01-10</code> or range <code>2027-01-10:2027-01-14</code>)
-            <textarea id="apt-blocked-dates" rows="2" placeholder="2027-01-10:2027-01-14&#10;2027-01-20"></textarea>
-          </label>
+          <input type="hidden" id="apt-blocked-dates">
           <div class="full" style="display:flex;gap:.65rem;flex-wrap:wrap">
             <button class="btn btn-primary" type="submit" id="apt-save-btn">Save Apartment</button>
             <button class="btn btn-outline" type="button" id="apt-reset-btn">Clear</button>

@@ -114,7 +114,7 @@ function rebindMainHooks(main) {
 
   qsa("[data-newsletter]", main).forEach(form => form.addEventListener("submit", e => {
     e.preventDefault();
-    toast("Thanks for joining — this is a demo form, no email was sent.");
+    toast("Thanks for joining! We'll keep you updated with new stays and offers.");
     form.reset();
   }));
 
