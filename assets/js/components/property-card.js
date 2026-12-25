@@ -23,7 +23,7 @@ export function propertyCardHTML(a) {
       <h3><a href="${detailsUrl}">${escapeHtml(a.name)}</a></h3>
       ${a.highlights?.[0] ? `<p class="property-highlight">${escapeHtml(a.highlights[0])}</p>` : ""}
       <div class="property-meta"><span>${bedrooms}</span><span>${plural(a.bathrooms, "bathroom")}</span><span>Sleeps ${a.maxGuests}</span></div>
-      ${gallery.length > 1 ? `<div class="property-thumbs" aria-label="More photos of ${escapeHtml(a.name)}">${gallery.slice(0, 5).map((im, i) => `<button type="button" class="${i === 0 ? "active" : ""}" data-card-thumb="${i}" aria-label="Show photo ${i + 1} of ${escapeHtml(a.name)}"><img src="${escapeHtml(sized(im.src, 160))}" alt="" loading="lazy" decoding="async"></button>`).join("")}<a href="${detailsUrl}" aria-label="View all ${gallery.length} photos">+${gallery.length - 5}</a></div>` : ""}
+      ${gallery.length > 1 ? `<div class="property-thumbs" aria-label="More photos of ${escapeHtml(a.name)}">${gallery.slice(0, 5).map((im, i) => `<button type="button" class="${i === 0 ? "active" : ""}" data-card-thumb="${i}" aria-label="Show photo ${i + 1} of ${escapeHtml(a.name)}"><img src="${escapeHtml(sized(im.src, 160))}" alt="" loading="lazy" decoding="async"></button>`).join("")}${gallery.length > 5 ? `<a href="${detailsUrl}" aria-label="View all ${gallery.length} photos">+${gallery.length - 5}</a>` : ""}</div>` : ""}
       <div class="property-foot"><span class="price">${formatPrice(a.pricePerNight)} <span>/ night</span></span><a class="btn btn-outline btn-sm" href="${detailsUrl}">View details</a></div>
     </div>
   </article>`;
