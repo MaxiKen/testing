@@ -118,7 +118,11 @@ if (form) {
     const guestEmail = qs("#guest-email").value.trim();
     const guestPhone = qs("#guest-phone").value.trim();
     const submitBtn = form.querySelector('button[type="submit"]');
-    if (submitBtn) submitBtn.disabled = true;
+    const origText = submitBtn?.textContent || "Pay with Paystack";
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Redirecting to Paystack…";
+    }
 
     try {
       const localBooking = BookingService.create({
@@ -163,7 +167,10 @@ if (form) {
       location.href = `${pageUrl("booking-success.html")}?ref=${encodeURIComponent(bookingRef)}`;
     } catch (err) {
       toast(err.message || "Could not start payment. Please try again.");
-      if (submitBtn) submitBtn.disabled = false;
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = origText;
+      }
     }
   });
 }
