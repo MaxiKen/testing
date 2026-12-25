@@ -112,7 +112,7 @@ if (profileRoot) {
         <dt>Phone</dt><dd>${escapeHtml(profile.phone || "Not added")}</dd>
         <dt>Country</dt><dd>${escapeHtml(profile.country || "Nigeria")}</dd>
         <dt>Wishlist</dt><dd>${plural(StorageService.getWishlist().length, "saved apartment")}</dd>
-        <dt>Bookings</dt><dd>${plural(BookingService.getGuestBookings().length, "booking")} (including demo)</dd>
+        <dt>Bookings</dt><dd>${plural(BookingService.getGuestBookings().length, "booking")}</dd>
       </dl>
       <div style="display:flex;gap:.7rem;margin-top:1.8rem;flex-wrap:wrap">
         ${isAdmin ? `<a class="btn btn-primary" href="${pageUrl("admin.html")}">Admin Dashboard</a>` : ""}
@@ -122,8 +122,7 @@ if (profileRoot) {
         <button class="btn btn-outline" id="logout-btn">Log out</button>
       </div>
       <hr style="border:none;border-top:1px solid var(--color-border);margin-block:1.6rem">
-      <p class="form-note">Account synced with Neon Auth.
-        <button class="text-link" data-reset-demo>Reset local demo data</button></p>
+      <p class="form-note">Account synced with Neon Auth.</p>
     </div>`;
     qs("#logout-btn").onclick = async () => {
       try { await ApiService.authSignOut(); } catch {}
@@ -179,7 +178,7 @@ if (editForm) {
     StorageService.saveProfile({ firstName: qs("#edit-first").value.trim(),
       lastName: qs("#edit-last").value.trim(), email: qs("#edit-email").value.trim(),
       phone: qs("#edit-phone").value.trim(), country: qs("#edit-country").value });
-    toast("Profile updated (demo).");
+    toast("Profile updated.");
     setTimeout(() => location.href = pageUrl("profile.html"), 600);
   });
 }
@@ -208,7 +207,7 @@ if (bookingsRoot) {
         ${a?.images?.[0] ? `<img src="${assetUrl(a.images[0].src)}" alt="${escapeHtml(a.images[0].alt)}" loading="lazy">` : `<div></div>`}
         <div>
           <div class="flex-between"><h3 style="font-size:1.1rem">${a ? escapeHtml(a.name) : "Apartment"}</h3>
-          <span class="badge ${b.status === "cancelled" ? "" : "badge-success"}">${escapeHtml(b.status)}${b.demo ? " · demo" : ""}</span></div>
+          <span class="badge ${b.status === "cancelled" ? "" : "badge-success"}">${escapeHtml(b.status)}</span></div>
           <p class="small">Reference <strong>${escapeHtml(b.reference)}</strong> ·
             ${formatDate(b.checkIn)} → ${formatDate(b.checkOut)} · ${plural(b.nights, "night")}</p>
           <p class="price">${formatPrice(b.total)}</p>

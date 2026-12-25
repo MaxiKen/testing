@@ -178,7 +178,7 @@ if (!apartment) {
         <div class="price-lines" id="price-lines"></div>
         <button class="btn btn-outline btn-block" id="check-availability">Check availability</button>
         <button class="btn btn-primary btn-block" id="book-now">Book now</button>
-        <p class="form-note" style="text-align:center">Demo booking — no payment is taken on this site yet.</p>
+        <p class="form-note" style="text-align:center">No online payment is charged until your stay is confirmed.</p>
       </aside>
     </div>
 

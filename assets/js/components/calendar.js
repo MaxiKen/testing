@@ -39,7 +39,7 @@ export function renderCalendar(el, { apartment, checkIn = "", checkOut = "", onC
         <span>● Selected</span><span><s>${now.getDate()}</s> Unavailable / past</span>
         <span>Minimum stay: ${apartment.minStay || 1} night(s)</span>
       </div>
-      <p class="form-note" style="margin-top:.6rem">Availability shown is simulated demo data until a backend is connected.</p>
+      <p class="form-note" style="margin-top:.6rem">Select your check-in and check-out dates.</p>
     </div>`;
     el.querySelectorAll("[data-nav]").forEach(b => b.onclick = () => {
       view = new Date(view.getFullYear(), view.getMonth() + (+b.dataset.nav), 1); draw();

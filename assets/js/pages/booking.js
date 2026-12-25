@@ -170,8 +170,7 @@ if (lookupForm) {
     const slot = qs("#lookup-result");
     if (!booking) {
       slot.innerHTML = `<div class="empty-state"><h3>No booking found</h3>
-        <p>Check the reference and email, then try again. Demo tip: reference
-        <strong>DEMO-123456</strong> with <strong>guest@example.com</strong>.</p></div>`;
+        <p>Check the reference and email, then try again.</p></div>`;
       return;
     }
     const a = ApartmentService.getById(booking.apartmentId);
