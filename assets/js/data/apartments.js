@@ -13,7 +13,7 @@ function normalizeApartment(row) {
     id: row.id,
     slug: extra.slug || slugify(title),
     name: title,
-    locationId: extra.locationId || row.location || "",
+    locationId: extra.locationId || slugify(row.location || extra.neighbourhood || ""),
     city: extra.city || "Abuja",
     state: extra.state || "FCT",
     country: extra.country || "Nigeria",
@@ -37,6 +37,9 @@ function normalizeApartment(row) {
     reviewCount: Number(extra.reviewCount ?? 0),
     featured: Boolean(extra.featured),
     available: extra.available !== false,
+    status: extra.available === false ? "hidden" : "active",
+    verified: true,
+    createdAt: row.created_at || new Date().toISOString(),
     blockedDates: Array.isArray(extra.blockedDates) ? extra.blockedDates : [],
   };
 }
