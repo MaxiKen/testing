@@ -26,17 +26,35 @@ if (featuredGrid) {
     : `<div class="empty-state"><h3>Apartments coming soon</h3><p>We are preparing our first stays.</p></div>`;
 }
 
-/* Explore locations */
+/* Explore locations — derived live from Postgres apartments */
 const locGrid = qs("#locations-grid");
 if (locGrid) {
-  locGrid.innerHTML = locations.length ? locations.map(l => `
+  const grouped = new Map();
+  for (const a of all) {
+    const name = (a.neighbourhood || a.city || "").trim();
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (!grouped.has(key)) {
+      grouped.set(key, {
+        name,
+        city: a.city || "Abuja",
+        image: a.images?.[0]?.src || "",
+        count: 0,
+      });
+    }
+    const g = grouped.get(key);
+    g.count++;
+    if (!g.image && a.images?.[0]?.src) g.image = a.images[0].src;
+  }
+  const liveLocations = [...grouped.values()];
+  locGrid.innerHTML = liveLocations.length ? liveLocations.map(l => `
     <article class="location-card">
-      <img src="${assetUrl(l.image)}" alt="${escapeHtml(l.name)}, ${escapeHtml(l.city)}" loading="lazy">
+      ${l.image ? `<img src="${assetUrl(l.image)}" alt="${escapeHtml(l.name)}, ${escapeHtml(l.city)}" loading="lazy">` : ""}
       <div class="location-card-body">
         <h3>${escapeHtml(l.name)}</h3>
-        <p>${escapeHtml(l.address || `${l.city}, ${l.state}`)}</p>
-        <p>${l.apartmentCount} apartment${l.apartmentCount === 1 ? "" : "s"} available</p>
-        <div class="location-card-actions"><a class="btn btn-white btn-sm" href="${pageUrl("location-details.html")}?slug=${encodeURIComponent(l.slug)}">Explore ${escapeHtml(l.name)}</a>${l.mapsUrl ? `<a class="btn btn-outline btn-sm location-map-btn" href="${escapeHtml(l.mapsUrl)}" target="_blank" rel="noopener">Open in Google Maps</a>` : ""}</div>
+        <p>${escapeHtml(l.city)}</p>
+        <p>${l.count} apartment${l.count === 1 ? "" : "s"} available</p>
+        <div class="location-card-actions"><a class="btn btn-white btn-sm" href="${pageUrl("apartments.html")}?q=${encodeURIComponent(l.name)}">Explore ${escapeHtml(l.name)}</a></div>
       </div>
     </article>`).join("")
     : `<div class="empty-state"><h3>Locations coming soon</h3></div>`;
