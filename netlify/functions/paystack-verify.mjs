@@ -30,12 +30,22 @@ export default async (req) => {
         try {
           const sql = neon(dbUrl);
           const bookingRef = tx.metadata?.bookingReference || reference;
-          const nextStatus = paid ? "confirmed" : "cancelled";
-          await sql`
-            UPDATE bookings
-            SET status = ${nextStatus}
-            WHERE UPPER(reference) = UPPER(${bookingRef}) OR notes LIKE ${"%[paystack_ref:" + reference + "]%"}
-          `;
+          const paidAmountNaira = Number(tx.amount || 0) / 100;
+          if (paid) {
+            // Only confirm if the Paystack-verified amount covers the booking total
+            await sql`
+              UPDATE bookings
+              SET status = 'confirmed'
+              WHERE (UPPER(reference) = UPPER(${bookingRef}) OR notes LIKE ${"%[paystack_ref:" + reference + "]%"})
+                AND (total_amount IS NULL OR ${paidAmountNaira} >= total_amount)
+            `;
+          } else {
+            await sql`
+              UPDATE bookings
+              SET status = 'cancelled'
+              WHERE UPPER(reference) = UPPER(${bookingRef}) OR notes LIKE ${"%[paystack_ref:" + reference + "]%"}
+            `;
+          }
         } catch {}
       }
     }
