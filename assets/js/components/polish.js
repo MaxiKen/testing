@@ -30,13 +30,3 @@ if (booking) {
   success.before(waButton(`Booking request ${booking.reference}\n${apartment?.name || ""}\nCheck-in: ${booking.checkIn}\nCheck-out: ${booking.checkOut}\nAdults: ${booking.adults}, children: ${booking.children}\nName: ${g.firstName} ${g.lastName}\nPhone: ${g.phone}${booking.specialRequests ? "\nRequests: " + booking.specialRequests : ""}`,
     "One more step: send your request on WhatsApp"));
 }
-
-document.addEventListener("submit", e => {
-  if (e.target.id !== "contact-form") return;
-  const value = id => document.getElementById(id)?.value.trim() || "";
-  const text = `Hello, I am ${value("contact-name")} (${value("contact-email")}).\n${value("contact-message")}`;
-  setTimeout(() => {
-    const result = document.querySelector("#contact-result");
-    if (result?.innerHTML) result.replaceChildren(waButton(text, "Send this message on WhatsApp"));
-  });
-}, true);

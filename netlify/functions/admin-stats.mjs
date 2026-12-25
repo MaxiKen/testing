@@ -48,14 +48,14 @@ export default async (req) => {
 
     const [summary] = await sql`
       SELECT
-        COUNT(*)::int AS total_bookings,
+        COUNT(*) FILTER (WHERE status IN ('confirmed', 'checked_in', 'completed'))::int AS total_bookings,
         COUNT(*) FILTER (WHERE status = 'confirmed')::int AS confirmed_bookings,
         COUNT(*) FILTER (WHERE status = 'pending')::int AS pending_bookings,
         COUNT(*) FILTER (WHERE status = 'checked_in')::int AS checked_in_bookings,
         COUNT(*) FILTER (WHERE status = 'completed')::int AS completed_bookings,
         COUNT(*) FILTER (WHERE status = 'cancelled')::int AS cancelled_bookings,
-        COALESCE(SUM(total_amount) FILTER (WHERE status <> 'cancelled'), 0)::float AS total_revenue,
-        COALESCE(AVG(total_amount) FILTER (WHERE status <> 'cancelled' AND total_amount IS NOT NULL), 0)::float AS avg_booking_value
+        COALESCE(SUM(total_amount) FILTER (WHERE status IN ('confirmed', 'checked_in', 'completed')), 0)::float AS total_revenue,
+        COALESCE(AVG(total_amount) FILTER (WHERE status IN ('confirmed', 'checked_in', 'completed') AND total_amount IS NOT NULL), 0)::float AS avg_booking_value
       FROM bookings
     `;
 
@@ -65,8 +65,8 @@ export default async (req) => {
     const monthly = await sql`
       SELECT
         TO_CHAR(DATE_TRUNC('month', created_at), 'YYYY-MM') AS month,
-        COUNT(*)::int AS bookings,
-        COALESCE(SUM(total_amount) FILTER (WHERE status <> 'cancelled'), 0)::float AS revenue
+        COUNT(*) FILTER (WHERE status IN ('confirmed', 'checked_in', 'completed'))::int AS bookings,
+        COALESCE(SUM(total_amount) FILTER (WHERE status IN ('confirmed', 'checked_in', 'completed')), 0)::float AS revenue
       FROM bookings
       WHERE created_at >= NOW() - INTERVAL '6 months'
       GROUP BY 1
@@ -77,8 +77,8 @@ export default async (req) => {
       SELECT
         b.apartment_id,
         COALESCE(a.title, b.apartment_id) AS title,
-        COUNT(*)::int AS bookings,
-        COALESCE(SUM(b.total_amount) FILTER (WHERE b.status <> 'cancelled'), 0)::float AS revenue
+        COUNT(*) FILTER (WHERE b.status IN ('confirmed', 'checked_in', 'completed'))::int AS bookings,
+        COALESCE(SUM(b.total_amount) FILTER (WHERE b.status IN ('confirmed', 'checked_in', 'completed')), 0)::float AS revenue
       FROM bookings b
       LEFT JOIN apartments a ON a.id = b.apartment_id
       GROUP BY b.apartment_id, a.title

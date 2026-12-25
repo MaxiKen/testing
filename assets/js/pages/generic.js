@@ -7,21 +7,25 @@ import { isEmail, isRequired, setFieldError } from "../utils/validators.js";
 import { toast } from "../components/notifications.js";
 import { CONFIG } from "../config.js";
 
-/* Contact form (demo — wire to backend/email service later) */
+/* Contact form — opens WhatsApp directly with name, subject, and message */
 const contactForm = qs("#contact-form");
 contactForm?.addEventListener("submit", e => {
   e.preventDefault();
   let ok = true;
-  ok = setFieldError(qs("#contact-name"), isRequired(qs("#contact-name").value) ? "" : "Enter your name") && ok;
-  ok = setFieldError(qs("#contact-email"), isEmail(qs("#contact-email").value) ? "" : "Enter a valid email address") && ok;
-  ok = setFieldError(qs("#contact-message"), qs("#contact-message").value.trim().length >= 10 ? "" : "Please write a little more (10+ characters)") && ok;
+  const name = qs("#contact-name").value.trim();
+  const subject = qs("#contact-subject")?.value.trim() || "General inquiry";
+  const message = qs("#contact-message").value.trim();
+  ok = setFieldError(qs("#contact-name"), isRequired(name) ? "" : "Enter your name") && ok;
+  ok = setFieldError(qs("#contact-message"), message.length >= 10 ? "" : "Please write a little more (10+ characters)") && ok;
   if (!ok) return;
+  const text = `Hello, my name is ${name}.\nSubject: ${subject}\n\n${message}`;
+  const waUrl = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(text)}`;
+  window.open(waUrl, "_blank", "noopener");
   qs("#contact-result").innerHTML =
-    `<div class="notice">Please send your message on WhatsApp.
-     For a real reply today, WhatsApp us on
-     <a class="text-link" href="https://wa.me/${CONFIG.whatsapp}" target="_blank" rel="noopener">${escapeHtml(CONFIG.phone)}</a>.</div>`;
+    `<div class="notice">Opening WhatsApp… If it didn't open automatically,
+     <a class="text-link" href="${waUrl}" target="_blank" rel="noopener">click here to send your message on WhatsApp</a>.</div>`;
   contactForm.reset();
-  toast("Message sent (demo).");
+  toast("Opening WhatsApp…");
 });
 
 /* Reviews page */
