@@ -37,8 +37,7 @@ loginForm?.addEventListener("submit", async e => {
     });
     StorageService.setLoggedIn(true);
     toast(user.role === "admin" ? "Welcome back, Admin." : "Welcome back.");
-    const dest = user.role === "admin" ? pageUrl("admin.html") : pageUrl("profile.html");
-    setTimeout(() => { location.href = dest; }, 450);
+    setTimeout(() => { location.href = pageUrl("profile.html"); }, 450);
   } catch (err) {
     toast(err.message || "Invalid email or password.");
   } finally {
@@ -94,18 +93,19 @@ forgotForm?.addEventListener("submit", e => {
 /* Profile */
 const profileRoot = qs("#profile-root");
 if (profileRoot) {
-  const profile = StorageService.getProfile();
-  if (!StorageService.isLoggedIn() || !profile) {
-    profileRoot.innerHTML = `<div class="empty-state"><h3>You are not logged in</h3>
-      <p>Log in to see your profile, bookings and wishlist.</p>
-      <a class="btn btn-primary" href="${pageUrl("login.html")}">Log in</a></div>`;
-  } else {
+  const renderProfile = (profile) => {
     const initials = `${profile.firstName?.[0] || ""}${profile.lastName?.[0] || ""}`.toUpperCase() || "G";
+    const isAdmin = profile.role === "admin";
     profileRoot.innerHTML = `<div class="card info-card">
       <div class="profile-head">
         <div class="avatar" aria-hidden="true">${escapeHtml(initials)}</div>
-        <div><h2 style="font-size:1.7rem">${escapeHtml(profile.firstName)} ${escapeHtml(profile.lastName)}</h2>
-        <p>${escapeHtml(profile.email)}</p></div>
+        <div>
+          <div style="display:flex;align-items:center;gap:.55rem;flex-wrap:wrap">
+            <h2 style="font-size:1.7rem">${escapeHtml(profile.firstName)} ${escapeHtml(profile.lastName)}</h2>
+            ${isAdmin ? `<span class="badge badge-success">Admin</span>` : ""}
+          </div>
+          <p>${escapeHtml(profile.email)}</p>
+        </div>
       </div>
       <dl class="kv" style="margin-top:1.6rem">
         <dt>Email</dt><dd>${escapeHtml(profile.email)}</dd>
@@ -115,14 +115,15 @@ if (profileRoot) {
         <dt>Bookings</dt><dd>${plural(BookingService.getGuestBookings().length, "booking")} (including demo)</dd>
       </dl>
       <div style="display:flex;gap:.7rem;margin-top:1.8rem;flex-wrap:wrap">
-        <a class="btn btn-primary" href="${pageUrl("edit-profile.html")}">Edit profile</a>
+        ${isAdmin ? `<a class="btn btn-primary" href="${pageUrl("admin.html")}">Admin Dashboard</a>` : ""}
+        <a class="btn ${isAdmin ? "btn-outline" : "btn-primary"}" href="${pageUrl("edit-profile.html")}">Edit profile</a>
         <a class="btn btn-outline" href="${pageUrl("my-bookings.html")}">My bookings</a>
         <a class="btn btn-outline" href="${pageUrl("wishlist.html")}">Wishlist</a>
         <button class="btn btn-outline" id="logout-btn">Log out</button>
       </div>
       <hr style="border:none;border-top:1px solid var(--color-border);margin-block:1.6rem">
-      <p class="form-note">Demo account stored only in this browser.
-        <button class="text-link" data-reset-demo>Reset all demo data</button></p>
+      <p class="form-note">Account synced with Neon Auth.
+        <button class="text-link" data-reset-demo>Reset local demo data</button></p>
     </div>`;
     qs("#logout-btn").onclick = async () => {
       try { await ApiService.authSignOut(); } catch {}
@@ -130,7 +131,32 @@ if (profileRoot) {
       toast("Logged out.");
       setTimeout(() => location.href = "../index.html", 500);
     };
+  };
+
+  const cached = StorageService.getProfile();
+  if (StorageService.isLoggedIn() && cached) {
+    renderProfile(cached);
+  } else {
+    profileRoot.innerHTML = `<div class="empty-state"><h3>You are not logged in</h3>
+      <p>Log in to see your profile, bookings and wishlist.</p>
+      <a class="btn btn-primary" href="${pageUrl("login.html")}">Log in</a></div>`;
   }
+
+  ApiService.me().then(({ user }) => {
+    if (!user) return;
+    const parts = (user.name || "").trim().split(/\s+/);
+    const fresh = {
+      firstName: parts[0] || user.email.split("@")[0],
+      lastName: parts.slice(1).join(" "),
+      email: user.email,
+      phone: user.phone || "",
+      country: user.country || "Nigeria",
+      role: user.role || "guest",
+    };
+    StorageService.saveProfile(fresh);
+    StorageService.setLoggedIn(true);
+    renderProfile(fresh);
+  }).catch(() => {});
 }
 
 /* Edit profile */
