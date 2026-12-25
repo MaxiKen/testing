@@ -9,11 +9,27 @@ export default async (req) => {
   if (!secretKey) return badRequest("PAYSTACK_SECRET_KEY is not configured.", 500);
 
   const body = await req.json().catch(() => null);
-  if (!body || !body.email || !body.amount) {
-    return badRequest("email and amount (in NGN) are required.");
+  if (!body || !body.email) {
+    return badRequest("email is required.");
   }
 
-  const amountKobo = Math.round(Number(body.amount) * 100);
+  const dbUrl = getDatabaseUrl();
+  let chargeAmount = Number(body.amount || 0);
+  if (dbUrl && body.bookingReference) {
+    try {
+      const sql = neon(dbUrl);
+      const rows = await sql`
+        SELECT total_amount FROM bookings
+        WHERE UPPER(reference) = UPPER(${body.bookingReference})
+        LIMIT 1
+      `;
+      if (rows.length && rows[0].total_amount != null && Number(rows[0].total_amount) > 0) {
+        chargeAmount = Number(rows[0].total_amount);
+      }
+    } catch {}
+  }
+
+  const amountKobo = Math.round(chargeAmount * 100);
   if (!Number.isFinite(amountKobo) || amountKobo <= 0) {
     return badRequest("Invalid payment amount.");
   }

@@ -21,6 +21,35 @@ renderNotice();
 initRouter();
 import "./components/polish.js";
 
+/* Password visibility eye-toggle on every password input across the site */
+const EYE_OPEN = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`;
+const EYE_OFF = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.94 17.94A10.9 10.9 0 0 1 12 19c-6.5 0-10-7-10-7a18.5 18.5 0 0 1 5.06-5.94M9.9 4.24A10.9 10.9 0 0 1 12 4c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19M1 1l22 22"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/></svg>`;
+
+function initPasswordToggles(root = document) {
+  root.querySelectorAll('input[type="password"]').forEach(input => {
+    if (input.dataset.pwBound === "true") return;
+    input.dataset.pwBound = "true";
+    const wrap = document.createElement("span");
+    wrap.className = "pw-wrap";
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "pw-toggle";
+    btn.setAttribute("aria-label", "Show password");
+    btn.innerHTML = EYE_OPEN;
+    btn.onclick = () => {
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      btn.setAttribute("aria-label", show ? "Hide password" : "Show password");
+      btn.innerHTML = show ? EYE_OFF : EYE_OPEN;
+    };
+    wrap.appendChild(btn);
+  });
+}
+initPasswordToggles();
+document.addEventListener("spa:navigated", () => initPasswordToggles());
+
 /* Load live site settings, theme colors & promo bar from Neon Postgres */
 ApiService.getSiteSettings().then(({ settings }) => {
   if (!settings || typeof settings !== "object") return;
