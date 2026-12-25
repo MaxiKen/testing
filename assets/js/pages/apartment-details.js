@@ -225,6 +225,17 @@ if (!apartment) {
   [inEl, outEl].forEach(el => el.addEventListener("change", () => { drawCalendar(); renderQuote(); }));
   drawCalendar(); renderQuote();
 
+  /* Fetch live unavailable dates (confirmed/checked-in bookings + admin offline blocked dates) */
+  fetch(`/api/availability?apartmentId=${encodeURIComponent(a.id)}`, { cache: "no-store" })
+    .then(r => r.ok ? r.json() : null)
+    .then(data => {
+      if (data && Array.isArray(data.unavailableDates) && data.unavailableDates.length) {
+        a.unavailableDates = [...new Set([...(a.unavailableDates || []), ...data.unavailableDates])];
+        drawCalendar();
+      }
+    })
+    .catch(() => {});
+
   function validateDates() {
     if (!inEl.value || !outEl.value) { toast("Please select check-in and check-out dates."); 
       qs("#calendar-section").scrollIntoView({ behavior: "smooth" }); return false; }

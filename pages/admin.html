@@ -102,12 +102,18 @@
           <label class="full">Photos (one URL per line)
             <textarea id="apt-images" rows="3" placeholder="https://...&#10;https://..."></textarea>
           </label>
-          <label class="full">Upload Photos directly to Neon Storage (select multiple)
+          <label class="full">Upload Photos directly to Neon Storage (max 3 MB each, select multiple)
             <input type="file" id="apt-photo-upload" accept="image/*" multiple>
           </label>
           <div class="full apt-preview-grid" id="apt-image-previews"></div>
           <label class="full">Videos (one URL per line)
             <textarea id="apt-videos" rows="2" placeholder="https://..."></textarea>
+          </label>
+          <label class="full">Upload Video directly to Neon Storage (max 4 MB per clip)
+            <input type="file" id="apt-video-upload" accept="video/*">
+          </label>
+          <label class="full">Offline Blocked Dates (comma or newline separated: <code>2027-01-10</code> or range <code>2027-01-10:2027-01-14</code>)
+            <textarea id="apt-blocked-dates" rows="2" placeholder="2027-01-10:2027-01-14&#10;2027-01-20"></textarea>
           </label>
           <div class="full" style="display:flex;gap:.65rem;flex-wrap:wrap">
             <button class="btn btn-primary" type="submit" id="apt-save-btn">Save Apartment</button>

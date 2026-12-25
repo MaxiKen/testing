@@ -197,6 +197,7 @@ function renderApartments() {
     qs("#apt-videos").value = Array.isArray(d.videos)
       ? d.videos.map(v => (typeof v === "string" ? v : v.src)).filter(Boolean).join("\n")
       : "";
+    qs("#apt-blocked-dates").value = Array.isArray(d.blockedDates) ? d.blockedDates.join("\n") : "";
     renderAptPreviews();
     qs("#apt-form-title").textContent = "Edit Apartment";
     qs("#apt-title").focus();
@@ -385,6 +386,10 @@ function bindEvents() {
     let uploadedCount = 0;
     try {
       for (const file of files) {
+        if (file.size > 3 * 1024 * 1024) {
+          toast(`Skipped "${file.name}" — max image size is 3 MB.`);
+          continue;
+        }
         const dataBase64 = await new Promise((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => {
@@ -410,6 +415,38 @@ function bindEvents() {
     }
   };
 
+  qs("#apt-video-upload").onchange = async e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 4 * 1024 * 1024) {
+      toast("Video exceeds 4 MB limit. Please compress or use a shorter clip.");
+      e.target.value = "";
+      return;
+    }
+    try {
+      const dataBase64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const res = String(reader.result || "");
+          resolve(res.includes(",") ? res.split(",")[1] : res);
+        };
+        reader.onerror = () => reject(new Error("Could not read video file."));
+        reader.readAsDataURL(file);
+      });
+      const result = await ApiService.uploadFile({
+        fileName: file.name,
+        contentType: file.type || "video/mp4",
+        dataBase64,
+      });
+      const area = qs("#apt-videos");
+      area.value = (area.value.trim() ? area.value.trim() + "\n" : "") + (result.url || result.key);
+      e.target.value = "";
+      toast("Video uploaded to Neon Storage.");
+    } catch (err) {
+      toast(err.message || "Video upload failed.");
+    }
+  };
+
   qs("#apt-reset-btn").onclick = () => {
     qs("#apt-form").reset();
     qs("#apt-id").value = "";
@@ -424,6 +461,7 @@ function bindEvents() {
     const videos = qs("#apt-videos").value.split(/\n+/).map(s => s.trim()).filter(Boolean);
     const highlights = qs("#apt-highlights").value.split(",").map(s => s.trim()).filter(Boolean);
     const amenities = qs("#apt-amenities").value.split(",").map(s => s.trim()).filter(Boolean);
+    const blockedDates = qs("#apt-blocked-dates").value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
     try {
       await ApiService.saveApartment({
         id: qs("#apt-id").value || undefined,
@@ -445,6 +483,7 @@ function bindEvents() {
           amenities,
           images,
           videos,
+          blockedDates,
         },
       });
       toast("Apartment saved.");
