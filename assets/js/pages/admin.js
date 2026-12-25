@@ -38,6 +38,7 @@ function deriveLocations() {
 function switchTab(name) {
   qsa(".admin-tab").forEach(btn => btn.classList.toggle("active", btn.dataset.tab === name));
   qsa(".admin-panel").forEach(panel => { panel.hidden = panel.dataset.panel !== name; });
+  if (name === "apartments") initAptMapPicker();
 }
 
 function renderAnalytics() {
@@ -780,13 +781,22 @@ function clearAptMapPin() {
 
 function initAptMapPicker() {
   const el = qs("#apt-map-picker");
-  if (!el || aptMap || !window.L) return;
+  if (!el) return;
+  if (aptMap) {
+    setTimeout(() => aptMap?.invalidateSize(), 150);
+    return;
+  }
+  if (!window.L) {
+    setTimeout(initAptMapPicker, 250);
+    return;
+  }
   // Default view: Abuja, Nigeria
   aptMap = window.L.map(el).setView([9.0765, 7.3986], 12);
   window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19,
     attribution: "© OpenStreetMap",
   }).addTo(aptMap);
+  setTimeout(() => aptMap?.invalidateSize(), 250);
   aptMap.on("click", e => setAptMapPin(e.latlng.lat, e.latlng.lng, aptMap.getZoom()));
 
   qs("#apt-map-search-btn")?.addEventListener("click", async () => {
