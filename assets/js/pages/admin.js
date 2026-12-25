@@ -99,6 +99,25 @@ function renderAnalytics() {
     : `<p class="small">No apartment booking data yet.</p>`;
 }
 
+function renderAptPreviews() {
+  const grid = qs("#apt-image-previews");
+  const area = qs("#apt-images");
+  if (!grid || !area) return;
+  const urls = area.value.split(/\n+/).map(s => s.trim()).filter(Boolean);
+  grid.innerHTML = urls.map((src, i) => `
+    <div class="apt-preview-item">
+      <img src="${escapeHtml(src)}" alt="Apartment photo ${i + 1}" onerror="this.remove();this.parentNode.appendChild(Object.assign(document.createElement('span'),{textContent:'Stored file'}))">
+      <button type="button" class="apt-preview-remove" data-rm-img="${i}" aria-label="Remove photo">&times;</button>
+    </div>
+  `).join("");
+  qsa("[data-rm-img]", grid).forEach(btn => btn.onclick = () => {
+    const idx = Number(btn.dataset.rmImg);
+    urls.splice(idx, 1);
+    area.value = urls.join("\n");
+    renderAptPreviews();
+  });
+}
+
 function renderApartments() {
   const wrap = qs("#apartments-table-wrap");
   const pagEl = qs("#apt-pagination");
@@ -178,6 +197,7 @@ function renderApartments() {
     qs("#apt-videos").value = Array.isArray(d.videos)
       ? d.videos.map(v => (typeof v === "string" ? v : v.src)).filter(Boolean).join("\n")
       : "";
+    renderAptPreviews();
     qs("#apt-form-title").textContent = "Edit Apartment";
     qs("#apt-title").focus();
   });
@@ -356,29 +376,35 @@ function bindEvents() {
   };
 
   qs("#apt-search").oninput = () => { state.aptPage = 1; renderApartments(); };
+  qs("#apt-images").oninput = renderAptPreviews;
 
   qs("#apt-photo-upload").onchange = async e => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = [...(e.target.files || [])];
+    if (!files.length) return;
+    const area = qs("#apt-images");
+    let uploadedCount = 0;
     try {
-      const dataBase64 = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const res = String(reader.result || "");
-          resolve(res.includes(",") ? res.split(",")[1] : res);
-        };
-        reader.onerror = () => reject(new Error("Could not read file."));
-        reader.readAsDataURL(file);
-      });
-      const result = await ApiService.uploadFile({
-        fileName: file.name,
-        contentType: file.type || "application/octet-stream",
-        dataBase64,
-      });
-      const area = qs("#apt-images");
-      area.value = (area.value.trim() ? area.value.trim() + "\n" : "") + result.key;
+      for (const file of files) {
+        const dataBase64 = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const res = String(reader.result || "");
+            resolve(res.includes(",") ? res.split(",")[1] : res);
+          };
+          reader.onerror = () => reject(new Error("Could not read file."));
+          reader.readAsDataURL(file);
+        });
+        const result = await ApiService.uploadFile({
+          fileName: file.name,
+          contentType: file.type || "application/octet-stream",
+          dataBase64,
+        });
+        area.value = (area.value.trim() ? area.value.trim() + "\n" : "") + result.key;
+        uploadedCount++;
+        renderAptPreviews();
+      }
       e.target.value = "";
-      toast("Photo uploaded to Neon Storage.");
+      toast(`Uploaded ${uploadedCount} photo(s) to Neon Storage.`);
     } catch (err) {
       toast(err.message || "Photo upload failed.");
     }
@@ -389,6 +415,7 @@ function bindEvents() {
     qs("#apt-id").value = "";
     qs("#apt-available").checked = true;
     qs("#apt-form-title").textContent = "Add Apartment";
+    renderAptPreviews();
   };
 
   qs("#apt-form").onsubmit = async e => {
