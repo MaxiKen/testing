@@ -450,6 +450,7 @@ function bindEvents() {
       await ApiService.saveUser({
         fullName: qs("#usr-name").value.trim(),
         email: qs("#usr-email").value.trim(),
+        password: qs("#usr-password").value || undefined,
         phone: qs("#usr-phone").value.trim(),
         country: qs("#usr-country").value.trim(),
         role: qs("#usr-role").value,

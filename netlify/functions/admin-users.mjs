@@ -1,6 +1,6 @@
 import { neon } from "@neondatabase/serverless";
 import crypto from "node:crypto";
-import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
+import { badRequest, getAuthConfig, getDatabaseUrl, json } from "./_lib/env.mjs";
 import { ensureUserProfilesTable, requireAdmin } from "./_lib/auth.mjs";
 
 export default async (req) => {
@@ -28,12 +28,42 @@ export default async (req) => {
       const body = await req.json().catch(() => null);
       if (!body || !body.email) return badRequest("Email is required.");
       const email = String(body.email).trim().toLowerCase();
+      const fullName = String(body.fullName || "").trim() || email.split("@")[0];
       const role = body.role === "admin" ? "admin" : "guest";
-      const userId = body.userId || crypto.randomUUID();
+      let userId = body.userId || crypto.randomUUID();
+
+      // If password is supplied, create the real Neon Auth login account too
+      if (body.password) {
+        if (String(body.password).length < 8) {
+          return badRequest("Password must be at least 8 characters.");
+        }
+        const { baseUrl } = getAuthConfig();
+        if (!baseUrl) return badRequest("NEON_AUTH_BASE_URL is not configured.", 500);
+
+        const url = new URL(req.url);
+        const origin = req.headers.get("origin") || url.origin;
+        const authRes = await fetch(`${baseUrl}/sign-up/email`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            origin,
+          },
+          body: JSON.stringify({
+            name: fullName,
+            email,
+            password: String(body.password),
+          }),
+        });
+        const authData = await authRes.json().catch(() => ({}));
+        if (!authRes.ok) {
+          return badRequest(authData.message || authData.error || `Could not create auth account (${authRes.status}).`, authRes.status);
+        }
+        if (authData.user?.id) userId = authData.user.id;
+      }
 
       const rows = await sql`
         INSERT INTO user_profiles (user_id, email, full_name, phone, country, role)
-        VALUES (${userId}, ${email}, ${body.fullName || ""}, ${body.phone || ""}, ${body.country || "Nigeria"}, ${role})
+        VALUES (${userId}, ${email}, ${fullName}, ${body.phone || ""}, ${body.country || "Nigeria"}, ${role})
         ON CONFLICT (email) DO UPDATE SET
           full_name = EXCLUDED.full_name,
           phone = EXCLUDED.phone,
@@ -42,7 +72,7 @@ export default async (req) => {
           updated_at = NOW()
         RETURNING user_id, email, full_name, phone, country, role, created_at, updated_at
       `;
-      return json({ ok: true, user: rows[0] }, 201);
+      return json({ ok: true, user: rows[0], authCreated: Boolean(body.password) }, 201);
     }
 
     if (req.method === "PATCH") {
