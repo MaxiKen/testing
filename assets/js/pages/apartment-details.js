@@ -70,14 +70,18 @@ if (!apartment) {
       </div>
     </div>
 
-    <div class="gallery" style="margin-top:1.4rem">
+    <div class="apt-gallery" style="margin-top:1.4rem">
       ${a.images?.length ? `
-        <img class="gallery-main" data-gallery="0" src="${assetUrl(a.images[0].src)}" alt="${escapeHtml(a.images[0].alt)}">
-        <div class="gallery-side">
-          ${a.images.slice(1, 5).map((im, i) =>
-            `<img data-gallery="${i + 1}" src="${assetUrl(im.src)}" alt="${escapeHtml(im.alt)}" loading="lazy">`).join("")}
-        </div>
-        <button class="view-photos" id="view-photos">View all ${a.images.length} photos</button>`
+        <img class="apt-gallery-main" data-gallery="0" src="${assetUrl(a.images[0].src)}" alt="${escapeHtml(a.images[0].alt)}">
+        ${a.images.length > 1 ? `<div class="apt-gallery-thumbs">
+          ${a.images.slice(1, 5).map((im, i) => {
+            const extra = (i === 3 && a.images.length > 5) ? a.images.length - 5 : 0;
+            return `<button type="button" class="apt-gallery-thumb" data-gallery="${i + 1}" aria-label="View photo ${i + 2}">
+              <img src="${assetUrl(im.src)}" alt="${escapeHtml(im.alt)}" loading="lazy">
+              ${extra > 0 ? `<span class="apt-gallery-more">+${extra}</span>` : ""}
+            </button>`;
+          }).join("")}
+        </div>` : ""}`
       : `<div class="empty-state"><h3>Photos coming soon</h3></div>`}
     </div>
 
