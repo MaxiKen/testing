@@ -2,6 +2,7 @@ import { qs, qsa, escapeHtml, getParam, pageUrl, assetUrl, todayISO, nightsBetwe
 import { ApartmentService } from "../services/apartment-service.js";
 import { AvailabilityService } from "../services/availability-service.js";
 import { BookingService } from "../services/booking-service.js";
+import { ApiService } from "../services/api-service.js";
 import { StorageService } from "../services/storage-service.js";
 import { formatPrice, formatDate, plural } from "../utils/formatters.js";
 import { isEmail, isPhone, isRequired, setFieldError } from "../utils/validators.js";
@@ -108,53 +109,125 @@ if (form) {
   });
   qsa("[data-back]").forEach(b => b.onclick = () => showStep(Math.max(step - 1, 1)));
 
-  form.addEventListener("submit", e => {
+  form.addEventListener("submit", async e => {
     e.preventDefault();
     if (!validStep1() || !validStep2()) { showStep(1); return; }
     if (!qs("#agree-terms").checked) { toast("Please agree to the terms to continue."); return; }
     const { a, checkIn, checkOut, nights, q, adults, children } = renderSummary();
-    const booking = BookingService.create({
-      apartmentId: a.id, checkIn, checkOut, adults, children, nights,
-      specialRequests: qs("#special-requests").value.trim(),
-      paymentMethod: qs("[name=payment]:checked")?.value || "Bank transfer",
-      guest: { firstName: qs("#guest-first").value.trim(), lastName: qs("#guest-last").value.trim(),
-               email: qs("#guest-email").value.trim(), phone: qs("#guest-phone").value.trim(),
-               country: qs("#guest-country").value },
-      total: q.total
-    });
-    location.href = `${pageUrl("booking-success.html")}?ref=${encodeURIComponent(booking.reference)}`;
+    const guestName = `${qs("#guest-first").value.trim()} ${qs("#guest-last").value.trim()}`.trim();
+    const guestEmail = qs("#guest-email").value.trim();
+    const guestPhone = qs("#guest-phone").value.trim();
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+
+    try {
+      const localBooking = BookingService.create({
+        apartmentId: a.id, checkIn, checkOut, adults, children, nights,
+        specialRequests: qs("#special-requests").value.trim(),
+        paymentMethod: "Paystack",
+        guest: {
+          firstName: qs("#guest-first").value.trim(),
+          lastName: qs("#guest-last").value.trim(),
+          email: guestEmail, phone: guestPhone,
+          country: qs("#guest-country").value
+        },
+        total: q.total
+      });
+
+      const created = await ApiService.createBooking({
+        reference: localBooking.reference,
+        apartmentId: a.id,
+        guestName,
+        guestEmail,
+        guestPhone,
+        checkIn,
+        checkOut,
+        guests: adults + children,
+        totalAmount: q.total,
+        notes: qs("#special-requests").value.trim(),
+      });
+      const bookingRef = created.booking?.reference || localBooking.reference;
+
+      const payment = await ApiService.paystackInit({
+        email: guestEmail,
+        amount: q.total,
+        reference: bookingRef,
+        bookingReference: bookingRef,
+        metadata: { bookingReference: bookingRef, apartmentId: a.id },
+      });
+
+      if (payment.authorizationUrl) {
+        location.href = payment.authorizationUrl;
+        return;
+      }
+      location.href = `${pageUrl("booking-success.html")}?ref=${encodeURIComponent(bookingRef)}`;
+    } catch (err) {
+      toast(err.message || "Could not start payment. Please try again.");
+      if (submitBtn) submitBtn.disabled = false;
+    }
   });
 }
 
-/* ---------- Confirmation ---------- */
+/* ---------- Confirmation + Server-Side Paystack Verification ---------- */
 const successRoot = qs("#booking-success-root");
 if (successRoot) {
-  const booking = BookingService.getByReference(getParam("ref"));
-  if (!booking) {
-    successRoot.innerHTML = `<div class="empty-state"><h3>Booking not found</h3>
-      <p>Check your reference, or look the booking up with your email.</p>
-      <a class="btn btn-primary" href="${pageUrl("booking-lookup.html")}">Find my booking</a></div>`;
-  } else {
-    const a = ApartmentService.getById(booking.apartmentId);
+  const paystackRef = getParam("reference") || getParam("trxref");
+  const bookingRef = getParam("ref") || paystackRef;
+
+  (async () => {
+    let verification = null;
+    if (paystackRef) {
+      successRoot.innerHTML = `<div class="card info-card" style="text-align:center">
+        <h2>Verifying payment…</h2>
+        <p class="small">Confirming transaction <strong>${escapeHtml(paystackRef)}</strong> with Paystack.</p>
+      </div>`;
+      try {
+        verification = await ApiService.paystackVerify(paystackRef);
+      } catch (err) {
+        verification = { ok: false, paid: false, error: err.message };
+      }
+    }
+
+    let dbBooking = null;
+    if (bookingRef) {
+      try {
+        const res = await ApiService.lookupBooking({ reference: bookingRef });
+        dbBooking = res.bookings?.[0] || null;
+      } catch {}
+    }
+
+    const booking = dbBooking || BookingService.getByReference(bookingRef);
+    if (!booking && !verification) {
+      successRoot.innerHTML = `<div class="empty-state"><h3>Booking not found</h3>
+        <p>Check your reference, or look the booking up with your email.</p>
+        <a class="btn btn-primary" href="${pageUrl("booking-lookup.html")}">Find my booking</a></div>`;
+      return;
+    }
+
+    const paid = verification ? Boolean(verification.paid) : (booking?.status === "confirmed");
+    const statusLabel = paid ? "Confirmed · Paid" : (verification?.error ? "Verification failed" : (booking?.status || "pending"));
+    const badgeClass = paid ? "badge-success" : "badge-warning";
+    const refText = booking?.reference || bookingRef || "—";
+    const totalVal = booking?.total_amount ?? booking?.total ?? verification?.amount ?? 0;
+
     successRoot.innerHTML = `<div class="card info-card" style="text-align:center">
-      <div class="success-icon">✓</div>
-      <h2 style="margin-block:1rem .5rem">Booking request received</h2>
-      <p>This is a <strong>simulated demo booking</strong> — no payment was taken and no
-         reservation has been confirmed with the property yet.</p>
-      <p style="margin-block:1rem">Reference<br><strong style="font-size:1.4rem">${escapeHtml(booking.reference)}</strong></p>
-      <span class="badge badge-warning">Status: ${escapeHtml(booking.status)}</span>
+      <div class="success-icon">${paid ? "✓" : "!"}</div>
+      <h2 style="margin-block:1rem .5rem">${paid ? "Payment confirmed" : "Booking request received"}</h2>
+      <p>${paid
+        ? "Your payment has been verified by our server and your reservation is confirmed."
+        : (verification?.error ? escapeHtml(verification.error) : "Complete payment to confirm your reservation.")}</p>
+      <p style="margin-block:1rem">Reference<br><strong style="font-size:1.4rem">${escapeHtml(refText)}</strong></p>
+      <span class="badge ${badgeClass}">Status: ${escapeHtml(statusLabel)}</span>
       <dl class="kv" style="text-align:left;margin-top:1.6rem">
-        <dt>Apartment</dt><dd>${a ? escapeHtml(a.name) + ", " + escapeHtml(a.neighbourhood) + ", " + escapeHtml(a.city) : "—"}</dd>
-        <dt>Guest</dt><dd>${escapeHtml(booking.guest.firstName)} ${escapeHtml(booking.guest.lastName)} · ${escapeHtml(booking.guest.email)}</dd>
-        <dt>Dates</dt><dd>${formatDate(booking.checkIn)} → ${formatDate(booking.checkOut)} (${plural(booking.nights, "night")})</dd>
-        <dt>Guests</dt><dd>${booking.adults} adult(s)${booking.children ? `, ${booking.children} child(ren)` : ""}</dd>
-        <dt>Total</dt><dd><strong>${formatPrice(booking.total)}</strong></dd>
+        ${booking?.guest_name || booking?.guest ? `<dt>Guest</dt><dd>${escapeHtml(booking.guest_name || `${booking.guest.firstName} ${booking.guest.lastName}`)}</dd>` : ""}
+        ${booking?.check_in || booking?.checkIn ? `<dt>Dates</dt><dd>${formatDate(String(booking.check_in || booking.checkIn).slice(0, 10))} → ${formatDate(String(booking.check_out || booking.checkOut).slice(0, 10))}</dd>` : ""}
+        <dt>Total</dt><dd><strong>${formatPrice(Number(totalVal))}</strong></dd>
       </dl>
       <div style="display:flex;gap:.7rem;justify-content:center;margin-top:1.8rem;flex-wrap:wrap">
         <a class="btn btn-primary" href="${pageUrl("my-bookings.html")}">View my bookings</a>
         <a class="btn btn-outline" href="${pageUrl("contact.html")}">Contact support</a>
       </div></div>`;
-  }
+  })();
 }
 
 /* ---------- Booking lookup ---------- */
