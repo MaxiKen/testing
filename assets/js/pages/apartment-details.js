@@ -177,7 +177,7 @@ if (!apartment) {
           </select></div>
         <div class="price-lines" id="price-lines"></div>
         <button class="btn btn-outline btn-block" id="check-availability">Check availability</button>
-        <button class="btn btn-primary btn-block" id="book-now">Book now</button>
+        <a class="btn btn-primary btn-block" id="book-now" data-no-spa href="${pageUrl("booking.html")}?slug=${encodeURIComponent(a.slug)}">Book now</a>
         <p class="form-note" style="text-align:center">No online payment is charged until your stay is confirmed.</p>
       </aside>
     </div>
@@ -231,15 +231,15 @@ if (!apartment) {
   qs("#check-availability").onclick = () => {
     if (validateDates()) toast(`Good news — ${plural(nightsBetween(inEl.value, outEl.value), "night")} available for these dates.`);
   };
-  qs("#book-now").onclick = () => {
+  qs("#book-now").onclick = (e) => {
     const params = new URLSearchParams({ slug: a.slug, guests: guestsEl?.value || "2" });
     if (inEl?.value && outEl?.value) {
       const check = AvailabilityService.check(a, inEl.value, outEl.value);
-      if (!check.available) { toast(check.reason || "Those dates are unavailable."); return; }
+      if (!check.available) { e.preventDefault(); toast(check.reason || "Those dates are unavailable."); return; }
       params.set("checkIn", inEl.value);
       params.set("checkOut", outEl.value);
     }
-    location.href = `${pageUrl("booking.html")}?${params}`;
+    qs("#book-now").href = `${pageUrl("booking.html")}?${params}`;
   };
 
   /* Mobile booking bar */
@@ -247,7 +247,6 @@ if (!apartment) {
   const bar = document.createElement("div");
   bar.className = "mobile-booking-bar";
   bar.innerHTML = `<span class="price">${formatPrice(a.pricePerNight)} <span>/ night</span></span>
-    <button class="btn btn-primary" id="mobile-book">Book now</button>`;
+    <a class="btn btn-primary" id="mobile-book" data-no-spa href="${pageUrl("booking.html")}?slug=${encodeURIComponent(a.slug)}">Book now</a>`;
   document.body.append(bar);
-  bar.querySelector("#mobile-book").onclick = () => qs("#book-now").click();
 }
