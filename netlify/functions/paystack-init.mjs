@@ -14,19 +14,27 @@ export default async (req) => {
   }
 
   const dbUrl = getDatabaseUrl();
-  let chargeAmount = Number(body.amount || 0);
-  if (dbUrl && body.bookingReference) {
-    try {
-      const sql = neon(dbUrl);
-      const rows = await sql`
-        SELECT total_amount FROM bookings
-        WHERE UPPER(reference) = UPPER(${body.bookingReference})
-        LIMIT 1
-      `;
-      if (rows.length && rows[0].total_amount != null && Number(rows[0].total_amount) > 0) {
-        chargeAmount = Number(rows[0].total_amount);
-      }
-    } catch {}
+  if (!dbUrl) return badRequest("DATABASE_URL is not configured.", 500);
+  if (!body.bookingReference) {
+    return badRequest("bookingReference is required to initialize payment.");
+  }
+
+  let chargeAmount = 0;
+  try {
+    const sql = neon(dbUrl);
+    const rows = await sql`
+      SELECT total_amount FROM bookings
+      WHERE UPPER(reference) = UPPER(${body.bookingReference})
+      LIMIT 1
+    `;
+    if (!rows.length) {
+      return badRequest("Booking reference not found.", 404);
+    }
+    if (rows[0].total_amount != null && Number(rows[0].total_amount) > 0) {
+      chargeAmount = Number(rows[0].total_amount);
+    }
+  } catch (err) {
+    return badRequest(err.message || "Could not verify booking amount.", 500);
   }
 
   const amountKobo = Math.round(chargeAmount * 100);
