@@ -66,6 +66,19 @@ export default async (req) => {
         return badRequest("Missing required booking fields.");
       }
 
+      // Prevent double-booking against confirmed / checked-in bookings
+      const overlap = await sql`
+        SELECT reference FROM bookings
+        WHERE apartment_id = ${apartmentId}
+          AND status IN ('confirmed', 'checked_in')
+          AND check_in < ${checkOut}::date
+          AND check_out > ${checkIn}::date
+        LIMIT 1
+      `;
+      if (overlap.length) {
+        return badRequest("Sorry, this apartment is already booked for those dates. Please pick different dates.", 409);
+      }
+
       const id = crypto.randomUUID();
       const reference = body.reference || makeReference();
 
