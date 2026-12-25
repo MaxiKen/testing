@@ -399,7 +399,7 @@ function bindEvents() {
           contentType: file.type || "application/octet-stream",
           dataBase64,
         });
-        area.value = (area.value.trim() ? area.value.trim() + "\n" : "") + result.key;
+        area.value = (area.value.trim() ? area.value.trim() + "\n" : "") + (result.url || result.key);
         uploadedCount++;
         renderAptPreviews();
       }

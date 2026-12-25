@@ -48,6 +48,7 @@ export default async (req) => {
       ok: true,
       bucket: storage.bucket,
       key,
+      url: `/api/media?key=${encodeURIComponent(key)}`,
       size: buffer.length,
       contentType,
     }, 201);

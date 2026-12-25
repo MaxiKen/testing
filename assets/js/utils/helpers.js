@@ -9,7 +9,7 @@ export function escapeHtml(str = "") {
 export const basePath = () => location.pathname.includes("/pages/") ? "../" : "./";
 export const pageUrl = page => basePath() + "pages/" + page;
 export const homeUrl = () => basePath() + "index.html";
-export const assetUrl = path => /^https?:\/\//.test(path) ? path : basePath() + path.replace(/^\.\//, "");
+export const assetUrl = path => /^(https?:\/\/|\/|data:)/.test(path) ? path : basePath() + path.replace(/^\.\//, "");
 export const debounce = (fn, ms = 250) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 export const todayISO = () => toISO(new Date());
 export function toISO(d) {
