@@ -8,6 +8,7 @@ import { renderFooter } from "./components/footer.js";
 import { renderSocialDock } from "./components/social-dock.js";
 import { initSearchForms } from "./components/search.js";
 import { initRouter } from "./components/router.js";
+import { ApiService } from "./services/api-service.js";
 import { StorageService } from "./services/storage-service.js";
 import { toast } from "./components/notifications.js";
 import { confirmModal } from "./components/modal.js";
@@ -19,6 +20,46 @@ renderSocialDock();
 renderNotice();
 initRouter();
 import "./components/polish.js";
+
+/* Load live site settings, theme colors & promo bar from Neon Postgres */
+ApiService.getSiteSettings().then(({ settings }) => {
+  if (!settings || typeof settings !== "object") return;
+  const root = document.documentElement;
+  if (settings.colors) {
+    if (settings.colors.primary) root.style.setProperty("--color-primary", settings.colors.primary);
+    if (settings.colors.primaryDark) root.style.setProperty("--color-primary-dark", settings.colors.primaryDark);
+    if (settings.colors.accent) root.style.setProperty("--color-accent", settings.colors.accent);
+    if (settings.colors.bg) root.style.setProperty("--color-bg", settings.colors.bg);
+    if (settings.colors.text) root.style.setProperty("--color-text", settings.colors.text);
+  }
+  if (settings.phone) {
+    qsa("[data-config-phone]").forEach(el => { el.textContent = settings.phone; el.href = `tel:${settings.phone.replace(/\s+/g, "")}`; });
+  }
+  if (settings.whatsapp) {
+    qsa("[data-config-whatsapp]").forEach(el => { el.textContent = `Chat on WhatsApp — ${settings.phone || settings.whatsapp}`; el.href = `https://wa.me/${settings.whatsapp}?text=${encodeURIComponent(CONFIG.whatsappMessage)}`; });
+  }
+  if (settings.email) {
+    qsa("[data-config-email]").forEach(el => { el.textContent = settings.email; el.href = `mailto:${settings.email}`; });
+  }
+  if (settings.address) {
+    qsa("[data-config-address]").forEach(el => { el.textContent = settings.address; });
+  }
+  if (settings.instagramHandle) {
+    qsa("[data-config-instagram]").forEach(el => { el.textContent = settings.instagramHandle; });
+  }
+  if (settings.mapsUrl) {
+    qsa("[data-config-maps]").forEach(el => { el.href = settings.mapsUrl; });
+  }
+  if (settings.promo) {
+    const existing = qs(".notice-bar, #notice-bar");
+    if (settings.promo.enabled && settings.promo.text && existing) {
+      existing.innerHTML = `<div class="notice-track">${settings.promo.text} ${settings.promo.linkUrl ? `<a href="${settings.promo.linkUrl}" class="text-link">${settings.promo.linkText || "Learn more"}</a>` : ""}</div>`;
+      existing.hidden = false;
+    } else if (settings.promo.enabled === false && existing) {
+      existing.hidden = true;
+    }
+  }
+}).catch(() => {});
 qsa("[data-config-phone]").forEach(el => { el.textContent = CONFIG.phone; el.href = `tel:${CONFIG.phoneHref}`; });
 qsa("[data-config-whatsapp]").forEach(el => { el.textContent = `Chat on WhatsApp — ${CONFIG.phone}`; el.href = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(CONFIG.whatsappMessage)}`; });
 qsa("[data-config-email]").forEach(el => { el.textContent = CONFIG.email; el.href = `mailto:${CONFIG.email}`; });

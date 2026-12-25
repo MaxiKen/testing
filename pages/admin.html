@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Admin Dashboard — Mosphat Luxury Apartment</title>
+  <title>Admin Control Panel — Mosphat Luxury Apartment</title>
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#14110f">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -37,11 +37,12 @@
   <div id="admin-app" hidden>
     <div class="admin-header">
       <div>
-        <span class="eyebrow">Operations &amp; Analytics</span>
-        <h1>Admin Dashboard</h1>
+        <span class="eyebrow">Full Site Control</span>
+        <h1>Admin Control Panel</h1>
       </div>
       <div class="admin-header-meta">
         <span id="admin-user-label" class="small"></span>
+        <a class="btn btn-outline btn-sm" href="../index.html">View Live Site</a>
         <button class="btn btn-outline btn-sm" id="admin-refresh-btn" type="button">Refresh data</button>
         <button class="btn btn-outline btn-sm" id="admin-logout-btn" type="button">Log out</button>
       </div>
@@ -51,8 +52,11 @@
       <button class="admin-tab active" data-tab="analytics" type="button">Overview &amp; Analytics</button>
       <button class="admin-tab" data-tab="apartments" type="button">Apartments</button>
       <button class="admin-tab" data-tab="bookings" type="button">Bookings</button>
-      <button class="admin-tab" data-tab="uploads" type="button">Media Uploads</button>
+      <button class="admin-tab" data-tab="locations" type="button">Locations</button>
+      <button class="admin-tab" data-tab="reviews" type="button">Reviews</button>
       <button class="admin-tab" data-tab="users" type="button">Users</button>
+      <button class="admin-tab" data-tab="settings" type="button">Site, Colors &amp; Promo</button>
+      <button class="admin-tab" data-tab="uploads" type="button">Media Uploads</button>
     </div>
 
     <section class="admin-panel" data-panel="analytics">
@@ -117,6 +121,117 @@
       </div>
     </section>
 
+    <section class="admin-panel" data-panel="locations" hidden>
+      <div class="admin-card">
+        <h2>Add / Edit Location</h2>
+        <form id="loc-form" class="admin-form-grid">
+          <input type="hidden" id="loc-id">
+          <label>Name <input type="text" id="loc-name" required placeholder="Mabushi"></label>
+          <label>City <input type="text" id="loc-city" value="Abuja" placeholder="Abuja"></label>
+          <label class="full">Description <textarea id="loc-desc" rows="2" placeholder="Close to Wuse II and Maitama"></textarea></label>
+          <div class="full" style="display:flex;gap:.65rem;flex-wrap:wrap">
+            <button class="btn btn-primary" type="submit" id="loc-save-btn">Save Location</button>
+            <button class="btn btn-outline" type="button" id="loc-reset-btn">Clear</button>
+          </div>
+        </form>
+      </div>
+      <div class="admin-card">
+        <h3>Saved Locations</h3>
+        <div class="table-wrap" id="locations-table-wrap"></div>
+      </div>
+    </section>
+
+    <section class="admin-panel" data-panel="reviews" hidden>
+      <div class="admin-card">
+        <h2>Write a Review (as any user)</h2>
+        <form id="rev-form" class="admin-form-grid">
+          <label>Author Name <input type="text" id="rev-author" required placeholder="Adaeze O."></label>
+          <label>Apartment ID (optional) <input type="text" id="rev-apt" placeholder="Leave blank for general review"></label>
+          <label>Rating
+            <select id="rev-rating">
+              <option value="5" selected>5 Stars</option>
+              <option value="4">4 Stars</option>
+              <option value="3">3 Stars</option>
+              <option value="2">2 Stars</option>
+              <option value="1">1 Star</option>
+            </select>
+          </label>
+          <label class="full">Review Comment <textarea id="rev-comment" rows="3" required placeholder="Spotless apartment and great hospitality!"></textarea></label>
+          <div class="full">
+            <button class="btn btn-primary" type="submit" id="rev-save-btn">Post Review</button>
+          </div>
+        </form>
+      </div>
+      <div class="admin-card">
+        <h3>All Reviews</h3>
+        <div class="table-wrap" id="reviews-table-wrap"></div>
+      </div>
+    </section>
+
+    <section class="admin-panel" data-panel="users" hidden>
+      <div class="admin-card">
+        <h2>Add / Update User</h2>
+        <form id="user-form" class="admin-form-grid">
+          <label>Full Name <input type="text" id="usr-name" placeholder="Chidi Okoro"></label>
+          <label>Email <input type="email" id="usr-email" required placeholder="guest@example.com"></label>
+          <label>Phone <input type="tel" id="usr-phone" placeholder="+234 ..."></label>
+          <label>Country <input type="text" id="usr-country" value="Nigeria"></label>
+          <label>Role
+            <select id="usr-role">
+              <option value="guest" selected>Guest</option>
+              <option value="admin">Admin</option>
+            </select>
+          </label>
+          <div class="full">
+            <button class="btn btn-primary" type="submit" id="usr-save-btn">Save User</button>
+          </div>
+        </form>
+      </div>
+      <div class="admin-card">
+        <h3>All Users</h3>
+        <div class="table-wrap" id="users-table-wrap"></div>
+      </div>
+    </section>
+
+    <section class="admin-panel" data-panel="settings" hidden>
+      <form id="settings-form">
+        <div class="admin-card">
+          <h2>Site Contact &amp; Branding</h2>
+          <div class="admin-form-grid">
+            <label>Phone <input type="text" id="set-phone" placeholder="+234 ..."></label>
+            <label>WhatsApp (digits only) <input type="text" id="set-whatsapp" placeholder="234..."></label>
+            <label>Email <input type="email" id="set-email" placeholder="info@example.com"></label>
+            <label>Address <input type="text" id="set-address" placeholder="Mabushi, Abuja"></label>
+            <label>Instagram Handle <input type="text" id="set-ig" placeholder="@mosphat..."></label>
+            <label>Google Maps URL <input type="url" id="set-maps" placeholder="https://maps.google.com/..."></label>
+          </div>
+        </div>
+        <div class="admin-card">
+          <h2>Site Theme Colors</h2>
+          <p class="small" style="margin-bottom:1rem">Changes apply live across the entire website via CSS variables.</p>
+          <div class="admin-form-grid">
+            <label>Primary Color <input type="color" id="col-primary" value="#6b3410"></label>
+            <label>Primary Dark <input type="color" id="col-primary-dark" value="#2b1710"></label>
+            <label>Accent Color <input type="color" id="col-accent" value="#c89b3c"></label>
+            <label>Background <input type="color" id="col-bg" value="#faf8f5"></label>
+            <label>Text Color <input type="color" id="col-text" value="#1c1917"></label>
+          </div>
+        </div>
+        <div class="admin-card">
+          <h2>Promo Notice Bar</h2>
+          <div class="admin-form-grid">
+            <label style="display:flex;align-items:center;gap:.5rem;font-weight:600">
+              <input type="checkbox" id="promo-enabled"> Enable promo notice bar
+            </label>
+            <label class="full">Promo Message <input type="text" id="promo-text" placeholder="Book 3+ nights and get 10% off!"></label>
+            <label>Link Label <input type="text" id="promo-link-text" placeholder="Book now"></label>
+            <label>Link URL <input type="text" id="promo-link-url" placeholder="/pages/apartments.html"></label>
+          </div>
+        </div>
+        <button class="btn btn-primary" type="submit" id="settings-save-btn">Save Site Settings</button>
+      </form>
+    </section>
+
     <section class="admin-panel" data-panel="uploads" hidden>
       <div class="admin-card">
         <h2>Upload Media to Neon Object Storage</h2>
@@ -130,13 +245,6 @@
           </div>
         </form>
         <div class="upload-list" id="upload-list"></div>
-      </div>
-    </section>
-
-    <section class="admin-panel" data-panel="users" hidden>
-      <div class="admin-card">
-        <h2>Registered Users (Recent)</h2>
-        <div class="table-wrap" id="users-table-wrap"></div>
       </div>
     </section>
   </div>
