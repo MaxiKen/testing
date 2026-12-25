@@ -23,10 +23,11 @@ export default async (req) => {
     return badRequest("Invalid JSON payload.");
   }
 
-  if (event.event === "charge.success" && event.data) {
+  if ((event.event === "charge.success" || event.event === "charge.failed") && event.data) {
     const tx = event.data;
     const reference = tx.reference;
     const bookingRef = tx.metadata?.bookingReference || reference;
+    const nextStatus = event.event === "charge.success" ? "confirmed" : "cancelled";
 
     const dbUrl = getDatabaseUrl();
     if (dbUrl) {
@@ -34,7 +35,7 @@ export default async (req) => {
         const sql = neon(dbUrl);
         await sql`
           UPDATE bookings
-          SET status = 'confirmed'
+          SET status = ${nextStatus}
           WHERE UPPER(reference) = UPPER(${bookingRef}) OR notes LIKE ${"%[paystack_ref:" + reference + "]%"}
         `;
       } catch {}

@@ -22,16 +22,18 @@ export default async (req) => {
 
     const tx = data.data;
     const paid = tx.status === "success";
+    const failed = tx.status === "failed";
 
-    if (paid) {
+    if (paid || failed) {
       const dbUrl = getDatabaseUrl();
       if (dbUrl) {
         try {
           const sql = neon(dbUrl);
           const bookingRef = tx.metadata?.bookingReference || reference;
+          const nextStatus = paid ? "confirmed" : "cancelled";
           await sql`
             UPDATE bookings
-            SET status = 'confirmed'
+            SET status = ${nextStatus}
             WHERE UPPER(reference) = UPPER(${bookingRef}) OR notes LIKE ${"%[paystack_ref:" + reference + "]%"}
           `;
         } catch {}

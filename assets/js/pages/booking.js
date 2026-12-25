@@ -216,6 +216,17 @@ if (successRoot) {
     const badgeClass = paid ? "badge-success" : "badge-warning";
     const refText = booking?.reference || bookingRef || "—";
     const totalVal = booking?.total_amount ?? booking?.total ?? verification?.amount ?? 0;
+    const guestText = booking?.guest_name || (booking?.guest ? `${booking.guest.firstName} ${booking.guest.lastName}` : "");
+    const checkInText = booking?.check_in || booking?.checkIn ? formatDate(String(booking.check_in || booking.checkIn).slice(0, 10)) : "";
+    const checkOutText = booking?.check_out || booking?.checkOut ? formatDate(String(booking.check_out || booking.checkOut).slice(0, 10)) : "";
+    const datesText = checkInText && checkOutText ? `${checkInText} → ${checkOutText}` : "";
+    const paystackRef = verification?.reference || "";
+    const paidAtText = verification?.paidAt ? new Date(verification.paidAt).toLocaleString() : new Date().toLocaleString();
+    const totalFormatted = formatPrice(Number(totalVal));
+    const waText = paid
+      ? `Hello ${CONFIG.businessName}, I just completed payment for my booking.\nReference: ${refText}${paystackRef ? `\nPaystack Ref: ${paystackRef}` : ""}${guestText ? `\nGuest: ${guestText}` : ""}${datesText ? `\nDates: ${datesText}` : ""}\nAmount Paid: ${totalFormatted}`
+      : `Hello ${CONFIG.businessName}, I need help with my booking.\nReference: ${refText}${guestText ? `\nGuest: ${guestText}` : ""}`;
+    const waUrl = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(waText)}`;
 
     successRoot.innerHTML = `<div class="card info-card" style="text-align:center">
       <div class="success-icon">${paid ? "✓" : "!"}</div>
@@ -226,14 +237,95 @@ if (successRoot) {
       <p style="margin-block:1rem">Reference<br><strong style="font-size:1.4rem">${escapeHtml(refText)}</strong></p>
       <span class="badge ${badgeClass}">Status: ${escapeHtml(statusLabel)}</span>
       <dl class="kv" style="text-align:left;margin-top:1.6rem">
-        ${booking?.guest_name || booking?.guest ? `<dt>Guest</dt><dd>${escapeHtml(booking.guest_name || `${booking.guest.firstName} ${booking.guest.lastName}`)}</dd>` : ""}
-        ${booking?.check_in || booking?.checkIn ? `<dt>Dates</dt><dd>${formatDate(String(booking.check_in || booking.checkIn).slice(0, 10))} → ${formatDate(String(booking.check_out || booking.checkOut).slice(0, 10))}</dd>` : ""}
-        <dt>Total</dt><dd><strong>${formatPrice(Number(totalVal))}</strong></dd>
+        ${guestText ? `<dt>Guest</dt><dd>${escapeHtml(guestText)}</dd>` : ""}
+        ${datesText ? `<dt>Dates</dt><dd>${escapeHtml(datesText)}</dd>` : ""}
+        ${paystackRef ? `<dt>Payment Ref</dt><dd>${escapeHtml(paystackRef)}</dd>` : ""}
+        <dt>Total</dt><dd><strong>${totalFormatted}</strong></dd>
       </dl>
-      <div style="display:flex;gap:.7rem;justify-content:center;margin-top:1.8rem;flex-wrap:wrap">
-        <a class="btn btn-primary" href="${pageUrl("my-bookings.html")}">View my bookings</a>
+      ${paid ? `<div style="display:flex;gap:.6rem;justify-content:center;margin-top:1.4rem;flex-wrap:wrap">
+        <button class="btn btn-primary" type="button" id="btn-receipt-pdf">View / Save PDF Receipt</button>
+        <button class="btn btn-outline" type="button" id="btn-receipt-png">Download Image (PNG)</button>
+        <button class="btn btn-outline" type="button" id="btn-receipt-copy">Copy Receipt</button>
+      </div>` : ""}
+      <div style="display:flex;gap:.7rem;justify-content:center;margin-top:1.2rem;flex-wrap:wrap">
+        <a class="btn ${paid ? "btn-outline" : "btn-primary"}" href="${waUrl}" target="_blank" rel="noopener">Quick notify on WhatsApp</a>
+        <a class="btn btn-outline" href="${pageUrl("my-bookings.html")}">View my bookings</a>
         <a class="btn btn-outline" href="${pageUrl("contact.html")}">Contact support</a>
       </div></div>`;
+
+    if (paid) {
+      const receiptLines = [
+        ["Business", CONFIG.businessName || "Mosphat Luxury Apartment"],
+        ["Receipt Status", "PAID · CONFIRMED"],
+        ["Booking Reference", refText],
+        ...(paystackRef ? [["Paystack Reference", paystackRef]] : []),
+        ...(guestText ? [["Guest", guestText]] : []),
+        ...(datesText ? [["Stay Dates", datesText]] : []),
+        ["Amount Paid", totalFormatted],
+        ["Date", paidAtText],
+        ...(CONFIG.phone ? [["Phone", CONFIG.phone]] : []),
+        ...(CONFIG.email ? [["Email", CONFIG.email]] : []),
+      ];
+
+      qs("#btn-receipt-pdf")?.addEventListener("click", () => {
+        const w = window.open("", "_blank", "width=720,height=840");
+        if (!w) { toast("Allow pop-ups to open your printable receipt."); return; }
+        const rowsHtml = receiptLines.map(([k, v]) =>
+          `<tr><td style="padding:10px 0;color:#6b7280;border-bottom:1px solid #eee">${escapeHtml(k)}</td>
+           <td style="padding:10px 0;text-align:right;font-weight:600;border-bottom:1px solid #eee">${escapeHtml(v)}</td></tr>`
+        ).join("");
+        w.document.write(`<!doctype html><html><head><title>Receipt ${escapeHtml(refText)}</title>
+          <style>body{font-family:system-ui,-apple-system,sans-serif;padding:40px;color:#111;max-width:600px;margin:auto}
+          .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;border-bottom:2px solid #111;padding-bottom:16px}
+          .btn{margin-top:24px;padding:10px 18px;background:#111;color:#fff;border:0;border-radius:8px;cursor:pointer;font-size:14px}
+          @media print{.no-print{display:none}}</style></head><body>
+          <div class="head"><div><h1 style="margin:0;font-size:22px">${escapeHtml(CONFIG.businessName)}</h1>
+          <p style="margin:4px 0 0;color:#6b7280;font-size:13px">${escapeHtml(CONFIG.address || "")}</p></div>
+          <div style="text-align:right"><strong>PAYMENT RECEIPT</strong><br><span style="color:#16a34a;font-size:13px">PAID</span></div></div>
+          <table style="width:100%;border-collapse:collapse;font-size:14px">${rowsHtml}</table>
+          <p style="margin-top:24px;font-size:12px;color:#6b7280;text-align:center">Thank you for booking with ${escapeHtml(CONFIG.businessName)}.</p>
+          <button class="btn no-print" onclick="window.print()">Print / Save as PDF</button></body></html>`);
+        w.document.close();
+      });
+
+      qs("#btn-receipt-png")?.addEventListener("click", () => {
+        const c = document.createElement("canvas");
+        c.width = 800; c.height = 520 + receiptLines.length * 42;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, c.width, c.height);
+        ctx.fillStyle = "#111827"; ctx.fillRect(0, 0, c.width, 110);
+        ctx.fillStyle = "#ffffff"; ctx.font = "bold 28px system-ui,sans-serif";
+        ctx.fillText(CONFIG.businessName || "Mosphat Luxury Apartment", 48, 56);
+        ctx.font = "16px system-ui,sans-serif"; ctx.fillStyle = "#d1d5db";
+        ctx.fillText("OFFICIAL PAYMENT RECEIPT", 48, 86);
+        let y = 165;
+        for (const [k, v] of receiptLines) {
+          ctx.font = "18px system-ui,sans-serif"; ctx.fillStyle = "#6b7280";
+          ctx.fillText(k, 48, y);
+          ctx.font = "bold 18px system-ui,sans-serif"; ctx.fillStyle = "#111827";
+          ctx.textAlign = "right"; ctx.fillText(String(v), c.width - 48, y); ctx.textAlign = "left";
+          ctx.strokeStyle = "#e5e7eb"; ctx.beginPath(); ctx.moveTo(48, y + 14); ctx.lineTo(c.width - 48, y + 14); ctx.stroke();
+          y += 42;
+        }
+        ctx.font = "15px system-ui,sans-serif"; ctx.fillStyle = "#6b7280"; ctx.textAlign = "center";
+        ctx.fillText("Thank you for your reservation.", c.width / 2, y + 40);
+        const a = document.createElement("a");
+        a.download = `receipt-${refText}.png`;
+        a.href = c.toDataURL("image/png");
+        a.click();
+        toast("Receipt image downloaded.");
+      });
+
+      qs("#btn-receipt-copy")?.addEventListener("click", async () => {
+        const text = receiptLines.map(([k, v]) => `${k}: ${v}`).join("\n");
+        try {
+          await navigator.clipboard.writeText(text);
+          toast("Receipt copied to clipboard.");
+        } catch {
+          toast("Could not copy receipt.");
+        }
+      });
+    }
   })();
 }
 

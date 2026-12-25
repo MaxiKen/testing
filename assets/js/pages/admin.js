@@ -384,12 +384,12 @@ function bindEvents() {
     if (!files.length) return;
     const area = qs("#apt-images");
     let uploadedCount = 0;
-    try {
-      for (const file of files) {
-        if (file.size > 3 * 1024 * 1024) {
-          toast(`Skipped "${file.name}" — max image size is 3 MB.`);
-          continue;
-        }
+
+    async function compressImage(file) {
+      const MAX_DIM = 1600;
+      const QUALITY = 0.8;
+      const bitmap = await createImageBitmap(file).catch(() => null);
+      if (!bitmap) {
         const dataBase64 = await new Promise((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => {
@@ -399,17 +399,70 @@ function bindEvents() {
           reader.onerror = () => reject(new Error("Could not read file."));
           reader.readAsDataURL(file);
         });
+        return { fileName: file.name, contentType: file.type || "image/jpeg", dataBase64, bytes: file.size };
+      }
+
+      let { width, height } = bitmap;
+      if (width > MAX_DIM || height > MAX_DIM) {
+        const ratio = Math.min(MAX_DIM / width, MAX_DIM / height);
+        width = Math.round(width * ratio);
+        height = Math.round(height * ratio);
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      canvas.getContext("2d").drawImage(bitmap, 0, 0, width, height);
+      bitmap.close?.();
+
+      let blob = await new Promise(r => canvas.toBlob(r, "image/webp", QUALITY));
+      let contentType = "image/webp";
+      let ext = ".webp";
+      if (!blob || blob.type !== "image/webp") {
+        blob = await new Promise(r => canvas.toBlob(r, "image/jpeg", QUALITY));
+        contentType = "image/jpeg";
+        ext = ".jpg";
+      }
+
+      const dataBase64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const res = String(reader.result || "");
+          resolve(res.includes(",") ? res.split(",")[1] : res);
+        };
+        reader.onerror = () => reject(new Error("Could not encode compressed image."));
+        reader.readAsDataURL(blob);
+      });
+      const baseName = file.name.replace(/\.[^.]+$/, "");
+      return { fileName: `${baseName}${ext}`, contentType, dataBase64, bytes: blob.size };
+    }
+
+    try {
+      let totalBefore = 0;
+      let totalAfter = 0;
+      for (const file of files) {
+        totalBefore += file.size;
+        const compressed = await compressImage(file);
+        if (compressed.bytes > 3 * 1024 * 1024) {
+          toast(`Skipped "${file.name}" — still over 3 MB after compression.`);
+          continue;
+        }
         const result = await ApiService.uploadFile({
-          fileName: file.name,
-          contentType: file.type || "application/octet-stream",
-          dataBase64,
+          fileName: compressed.fileName,
+          contentType: compressed.contentType,
+          dataBase64: compressed.dataBase64,
         });
+        totalAfter += compressed.bytes;
         area.value = (area.value.trim() ? area.value.trim() + "\n" : "") + (result.url || result.key);
         uploadedCount++;
         renderAptPreviews();
       }
       e.target.value = "";
-      toast(`Uploaded ${uploadedCount} photo(s) to Neon Storage.`);
+      if (uploadedCount) {
+        const beforeKB = Math.round(totalBefore / 1024);
+        const afterKB = Math.round(totalAfter / 1024);
+        toast(`Uploaded ${uploadedCount} photo(s) (${beforeKB} KB → ${afterKB} KB).`);
+      }
     } catch (err) {
       toast(err.message || "Photo upload failed.");
     }
