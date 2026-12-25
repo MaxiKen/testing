@@ -188,4 +188,15 @@ export const ApiService = {
       method: "DELETE",
     });
   },
+
+  paystackInit(payload) {
+    return request("/api/paystack-init", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  paystackVerify(reference) {
+    return request(`/api/paystack-verify?reference=${encodeURIComponent(reference)}`);
+  },
 };

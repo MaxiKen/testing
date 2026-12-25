@@ -1,0 +1,45 @@
+import { neon } from "@neondatabase/serverless";
+import crypto from "node:crypto";
+import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
+
+export default async (req) => {
+  if (req.method !== "POST") return badRequest("Method not allowed.", 405);
+
+  const secretKey = process.env.PAYSTACK_SECRET_KEY || "";
+  if (!secretKey) return badRequest("PAYSTACK_SECRET_KEY is not configured.", 500);
+
+  const rawBody = await req.text();
+  const signature = req.headers.get("x-paystack-signature") || "";
+  const expected = crypto.createHmac("sha512", secretKey).update(rawBody).digest("hex");
+
+  if (!signature || signature !== expected) {
+    return badRequest("Invalid Paystack signature.", 401);
+  }
+
+  let event;
+  try {
+    event = JSON.parse(rawBody);
+  } catch {
+    return badRequest("Invalid JSON payload.");
+  }
+
+  if (event.event === "charge.success" && event.data) {
+    const tx = event.data;
+    const reference = tx.reference;
+    const bookingRef = tx.metadata?.bookingReference || reference;
+
+    const dbUrl = getDatabaseUrl();
+    if (dbUrl) {
+      try {
+        const sql = neon(dbUrl);
+        await sql`
+          UPDATE bookings
+          SET status = 'confirmed'
+          WHERE UPPER(reference) = UPPER(${bookingRef}) OR notes LIKE ${"%[paystack_ref:" + reference + "]%"}
+        `;
+      } catch {}
+    }
+  }
+
+  return json({ ok: true, received: true });
+};

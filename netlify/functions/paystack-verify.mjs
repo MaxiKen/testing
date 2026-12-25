@@ -1,0 +1,53 @@
+import { neon } from "@neondatabase/serverless";
+import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
+
+export default async (req) => {
+  if (req.method !== "GET") return badRequest("Method not allowed.", 405);
+
+  const secretKey = process.env.PAYSTACK_SECRET_KEY || "";
+  if (!secretKey) return badRequest("PAYSTACK_SECRET_KEY is not configured.", 500);
+
+  const url = new URL(req.url);
+  const reference = url.searchParams.get("reference");
+  if (!reference) return badRequest("Provide ?reference=... to verify payment.");
+
+  try {
+    const res = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
+      headers: { Authorization: `Bearer ${secretKey}` },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.status) {
+      return badRequest(data.message || "Could not verify Paystack transaction.", res.status || 502);
+    }
+
+    const tx = data.data;
+    const paid = tx.status === "success";
+
+    if (paid) {
+      const dbUrl = getDatabaseUrl();
+      if (dbUrl) {
+        try {
+          const sql = neon(dbUrl);
+          const bookingRef = tx.metadata?.bookingReference || reference;
+          await sql`
+            UPDATE bookings
+            SET status = 'confirmed'
+            WHERE UPPER(reference) = UPPER(${bookingRef}) OR notes LIKE ${"%[paystack_ref:" + reference + "]%"}
+          `;
+        } catch {}
+      }
+    }
+
+    return json({
+      ok: true,
+      paid,
+      status: tx.status,
+      reference: tx.reference,
+      amount: (tx.amount || 0) / 100,
+      currency: tx.currency,
+      paidAt: tx.paid_at,
+    });
+  } catch (err) {
+    return badRequest(err.message || "Paystack verification failed.", 502);
+  }
+};
