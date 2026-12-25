@@ -63,6 +63,8 @@ function normalizeApartment(row) {
     houseRules: Array.isArray(extra.houseRules) ? extra.houseRules : [],
     blockedDates: Array.isArray(extra.blockedDates) ? extra.blockedDates : [],
     unavailableDates: Array.isArray(extra.unavailableDates) ? extra.unavailableDates : [],
+    lat: extra.lat != null && extra.lat !== "" ? Number(extra.lat) : null,
+    lng: extra.lng != null && extra.lng !== "" ? Number(extra.lng) : null,
   };
 }
 

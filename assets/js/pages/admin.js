@@ -2,6 +2,7 @@ import { qs, qsa, escapeHtml, pageUrl } from "../utils/helpers.js";
 import { ApiService } from "../services/api-service.js";
 import { StorageService } from "../services/storage-service.js";
 import { toast } from "../components/notifications.js";
+import { confirmModal } from "../components/modal.js";
 
 const gateEl = qs("#admin-gate");
 const appEl = qs("#admin-app");
@@ -215,7 +216,7 @@ function renderApartments() {
   });
 
   qsa("[data-del-apt]", wrap).forEach(btn => btn.onclick = async () => {
-    if (!confirm("Delete this apartment?")) return;
+    if (!(await confirmModal({ title: "Delete apartment?", message: "This apartment will be permanently removed.", confirmText: "Delete" }))) return;
     try { await ApiService.deleteApartment(btn.dataset.delApt); toast("Apartment deleted."); await loadAllData(); }
     catch (err) { toast(err.message || "Delete failed."); }
   });
@@ -366,7 +367,7 @@ function renderBookings() {
   });
 
   qsa("[data-del-booking]", wrap).forEach(btn => btn.onclick = async () => {
-    if (!confirm("Delete this booking?")) return;
+    if (!(await confirmModal({ title: "Delete booking?", message: "This booking record will be permanently removed.", confirmText: "Delete" }))) return;
     try { await ApiService.deleteBooking(btn.dataset.delBooking); toast("Booking deleted."); await loadAllData(); }
     catch (err) { toast(err.message || "Delete failed."); }
   });
@@ -389,7 +390,7 @@ function renderReviews() {
   </table>`;
 
   qsa("[data-del-rev]", wrap).forEach(btn => btn.onclick = async () => {
-    if (!confirm("Delete this review?")) return;
+    if (!(await confirmModal({ title: "Delete review?", message: "This review will be permanently removed.", confirmText: "Delete" }))) return;
     try { await ApiService.deleteReview(btn.dataset.delRev); toast("Review deleted."); await loadAllData(); }
     catch (err) { toast(err.message || "Delete failed."); }
   });
@@ -423,7 +424,7 @@ function renderUsers() {
   });
 
   qsa("[data-del-user]", wrap).forEach(btn => btn.onclick = async () => {
-    if (!confirm("Delete this user?")) return;
+    if (!(await confirmModal({ title: "Delete user?", message: "This user account will be permanently removed.", confirmText: "Delete" }))) return;
     try { await ApiService.deleteUser(btn.dataset.delUser); toast("User deleted."); await loadAllData(); }
     catch (err) { toast(err.message || "Delete failed."); }
   });
