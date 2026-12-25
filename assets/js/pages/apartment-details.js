@@ -141,8 +141,8 @@ if (!apartment) {
             </div>` : ""}
         </section>
 
-        <section class="details-section">
-          <h2>House rules</h2>
+        <details class="details-collapsible">
+          <summary>House rules</summary>
           <dl class="kv">
             <dt>Check-in</dt><dd>From ${escapeHtml(a.checkInTime)}</dd>
             <dt>Check-out</dt><dd>By ${escapeHtml(a.checkOutTime)}</dd>
@@ -154,10 +154,10 @@ if (!apartment) {
             <dt>Identification</dt><dd>${escapeHtml(a.houseRules.idRequired)}</dd>
             <dt>Cancellation</dt><dd>${escapeHtml(a.cancellationPolicy)}</dd>
           </dl>
-        </section>
+        </details>
 
-        <section class="details-section">
-          <h2>Guest reviews</h2>
+        <details class="details-collapsible" ${aptReviews.length ? "open" : ""}>
+          <summary>Guest reviews (${aptReviews.length})</summary>
           ${aptReviews.length ? aptReviews.map(r => `
             <article class="card review-card" style="margin-bottom:1rem">
               <p class="rating">${r.rating} / 5</p>
@@ -166,7 +166,7 @@ if (!apartment) {
             </article>`).join("")
           : `<div class="empty-state"><h3>No reviews yet</h3>
              <p>Reviews from genuine completed stays will appear here.</p></div>`}
-        </section>
+        </details>
       </div>
 
       <aside class="booking-card" aria-label="Booking panel">
