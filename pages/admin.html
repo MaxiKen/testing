@@ -52,11 +52,9 @@
       <button class="admin-tab active" data-tab="analytics" type="button">Overview &amp; Analytics</button>
       <button class="admin-tab" data-tab="apartments" type="button">Apartments</button>
       <button class="admin-tab" data-tab="bookings" type="button">Bookings</button>
-      <button class="admin-tab" data-tab="locations" type="button">Locations</button>
       <button class="admin-tab" data-tab="reviews" type="button">Reviews</button>
       <button class="admin-tab" data-tab="users" type="button">Users</button>
       <button class="admin-tab" data-tab="settings" type="button">Site, Colors &amp; Promo</button>
-      <button class="admin-tab" data-tab="uploads" type="button">Media Uploads</button>
     </div>
 
     <section class="admin-panel" data-panel="analytics">
@@ -83,12 +81,33 @@
         <form id="apt-form" class="admin-form-grid">
           <input type="hidden" id="apt-id">
           <label>Title <input type="text" id="apt-title" required placeholder="Executive 2-Bed Suite"></label>
-          <label>Location <input type="text" id="apt-location" placeholder="Mabushi, Abuja"></label>
+          <label>Location / Neighbourhood <input type="text" id="apt-location" required placeholder="Mabushi"></label>
+          <label>City <input type="text" id="apt-city" value="Abuja" placeholder="Abuja"></label>
           <label>Price / Night (NGN) <input type="number" id="apt-price" min="0" step="1000" placeholder="120000"></label>
+          <label>Cleaning Fee (NGN) <input type="number" id="apt-cleaning" min="0" step="500" placeholder="0"></label>
+          <label>Refundable Deposit (NGN) <input type="number" id="apt-deposit" min="0" step="1000" placeholder="0"></label>
+          <label>Discount (%) <input type="number" id="apt-discount" min="0" max="100" placeholder="0"></label>
           <label>Bedrooms <input type="number" id="apt-bedrooms" min="0" placeholder="2"></label>
           <label>Bathrooms <input type="number" id="apt-bathrooms" min="0" placeholder="2"></label>
           <label>Max Guests <input type="number" id="apt-guests" min="1" placeholder="4"></label>
-          <label class="full">Description <textarea id="apt-desc" rows="3" placeholder="Short description of the apartment"></textarea></label>
+          <label style="display:flex;align-items:center;gap:.5rem;font-weight:600">
+            <input type="checkbox" id="apt-featured"> Featured on homepage
+          </label>
+          <label style="display:flex;align-items:center;gap:.5rem;font-weight:600">
+            <input type="checkbox" id="apt-available" checked> Available for booking
+          </label>
+          <label class="full">Description <textarea id="apt-desc" rows="3" placeholder="Full description of the apartment"></textarea></label>
+          <label class="full">Highlights (comma-separated) <input type="text" id="apt-highlights" placeholder="Fast Wi-Fi, 24/7 Power, Self Check-in"></label>
+          <label class="full">Amenities (comma-separated IDs/names) <input type="text" id="apt-amenities" placeholder="wifi, ac, kitchen, parking, smartTv"></label>
+          <label class="full">Photos (one URL per line)
+            <textarea id="apt-images" rows="3" placeholder="https://...&#10;https://..."></textarea>
+          </label>
+          <label class="full">Upload Photo directly to Neon Storage
+            <input type="file" id="apt-photo-upload" accept="image/*">
+          </label>
+          <label class="full">Videos (one URL per line)
+            <textarea id="apt-videos" rows="2" placeholder="https://..."></textarea>
+          </label>
           <div class="full" style="display:flex;gap:.65rem;flex-wrap:wrap">
             <button class="btn btn-primary" type="submit" id="apt-save-btn">Save Apartment</button>
             <button class="btn btn-outline" type="button" id="apt-reset-btn">Clear</button>
@@ -96,8 +115,12 @@
         </form>
       </div>
       <div class="admin-card">
-        <h3>Saved Apartments</h3>
+        <div class="admin-toolbar">
+          <h3 style="margin:0">Apartments List</h3>
+          <input type="search" id="apt-search" placeholder="Search title or location…">
+        </div>
         <div class="table-wrap" id="apartments-table-wrap"></div>
+        <div id="apt-pagination" style="display:flex;gap:.6rem;align-items:center;justify-content:flex-end;margin-top:1rem"></div>
       </div>
     </section>
 
@@ -118,26 +141,6 @@
           </div>
         </div>
         <div class="table-wrap" id="bookings-table-wrap"></div>
-      </div>
-    </section>
-
-    <section class="admin-panel" data-panel="locations" hidden>
-      <div class="admin-card">
-        <h2>Add / Edit Location</h2>
-        <form id="loc-form" class="admin-form-grid">
-          <input type="hidden" id="loc-id">
-          <label>Name <input type="text" id="loc-name" required placeholder="Mabushi"></label>
-          <label>City <input type="text" id="loc-city" value="Abuja" placeholder="Abuja"></label>
-          <label class="full">Description <textarea id="loc-desc" rows="2" placeholder="Close to Wuse II and Maitama"></textarea></label>
-          <div class="full" style="display:flex;gap:.65rem;flex-wrap:wrap">
-            <button class="btn btn-primary" type="submit" id="loc-save-btn">Save Location</button>
-            <button class="btn btn-outline" type="button" id="loc-reset-btn">Clear</button>
-          </div>
-        </form>
-      </div>
-      <div class="admin-card">
-        <h3>Saved Locations</h3>
-        <div class="table-wrap" id="locations-table-wrap"></div>
       </div>
     </section>
 
@@ -239,22 +242,6 @@
         </div>
         <button class="btn btn-primary" type="submit" id="settings-save-btn">Save Site Settings</button>
       </form>
-    </section>
-
-    <section class="admin-panel" data-panel="uploads" hidden>
-      <div class="admin-card">
-        <h2>Upload Media to Neon Object Storage</h2>
-        <p class="small" style="margin-bottom:1rem">Files are uploaded securely through <code>/api/upload</code> to your private <strong>uploads</strong> bucket.</p>
-        <form id="upload-form" class="admin-form-grid">
-          <label class="full">Select Image or File
-            <input type="file" id="upload-file" accept="image/*,video/*,.pdf" required>
-          </label>
-          <div class="full">
-            <button class="btn btn-primary" type="submit" id="upload-btn">Upload File</button>
-          </div>
-        </form>
-        <div class="upload-list" id="upload-list"></div>
-      </div>
     </section>
   </div>
 </main>

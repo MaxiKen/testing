@@ -5,16 +5,16 @@ import { toast } from "../components/notifications.js";
 
 const gateEl = qs("#admin-gate");
 const appEl = qs("#admin-app");
+const APT_PAGE_SIZE = 6;
 
 let state = {
   stats: null,
   apartments: [],
   bookings: [],
-  locations: [],
   reviews: [],
   users: [],
   settings: {},
-  uploads: [],
+  aptPage: 1,
 };
 
 function fmtMoney(n) {
@@ -23,6 +23,15 @@ function fmtMoney(n) {
 
 function fmtDate(d) {
   return d ? String(d).slice(0, 10) : "—";
+}
+
+function deriveLocations() {
+  const set = new Set();
+  state.apartments.forEach(a => {
+    const loc = String(a.location || "").trim();
+    if (loc) set.add(loc);
+  });
+  return [...set].sort();
 }
 
 function switchTab(name) {
@@ -35,10 +44,10 @@ function renderAnalytics() {
   const kpis = [
     { label: "Total Revenue", value: fmtMoney(t.total_revenue), sub: `Avg ${fmtMoney(t.avg_booking_value)} / booking` },
     { label: "Total Bookings", value: String(t.total_bookings || 0), sub: `${t.confirmed_bookings || 0} confirmed · ${t.pending_bookings || 0} pending` },
-    { label: "Apartments", value: String(t.total_apartments || 0), sub: "Managed in Postgres" },
-    { label: "Registered Users", value: String(t.total_users || 0), sub: "Guests & admins" },
+    { label: "Apartments", value: String(state.apartments.length), sub: "Managed in Postgres" },
+    { label: "Locations", value: String(deriveLocations().length), sub: "Auto-derived from apartments" },
+    { label: "Registered Users", value: String(state.users.length), sub: "Guests & admins" },
     { label: "Reviews", value: String(state.reviews.length), sub: "Live database reviews" },
-    { label: "Locations", value: String(state.locations.length), sub: "Neighborhoods managed" },
   ];
 
   qs("#kpi-grid").innerHTML = kpis.map(k => `
@@ -92,39 +101,85 @@ function renderAnalytics() {
 
 function renderApartments() {
   const wrap = qs("#apartments-table-wrap");
-  if (!state.apartments.length) {
-    wrap.innerHTML = `<p class="small">No apartments in Postgres yet. Use the form above to add one.</p>`;
+  const pagEl = qs("#apt-pagination");
+  const q = (qs("#apt-search")?.value || "").trim().toLowerCase();
+
+  const filtered = state.apartments.filter(a => {
+    if (!q) return true;
+    return [a.title, a.location, a.data?.city].some(v => String(v || "").toLowerCase().includes(q));
+  });
+
+  if (!filtered.length) {
+    wrap.innerHTML = `<p class="small">No apartments found.</p>`;
+    pagEl.innerHTML = "";
     return;
   }
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / APT_PAGE_SIZE));
+  state.aptPage = Math.min(Math.max(1, state.aptPage), totalPages);
+  const start = (state.aptPage - 1) * APT_PAGE_SIZE;
+  const pageItems = filtered.slice(start, start + APT_PAGE_SIZE);
+
   wrap.innerHTML = `<table class="admin-table">
-    <thead><tr><th>Title</th><th>Location</th><th>Price/Night</th><th>Beds/Baths</th><th>Guests</th><th>Actions</th></tr></thead>
+    <thead><tr><th>Title</th><th>Location</th><th>Price/Night</th><th>Beds/Baths</th><th>Media</th><th>Status</th><th>Actions</th></tr></thead>
     <tbody>
-      ${state.apartments.map(a => `<tr>
-        <td><strong>${escapeHtml(a.title)}</strong></td>
-        <td>${escapeHtml(a.location || "—")}</td>
-        <td>${a.price_per_night != null ? escapeHtml(fmtMoney(a.price_per_night)) : "—"}</td>
-        <td>${a.bedrooms ?? "—"} / ${a.bathrooms ?? "—"}</td>
-        <td>${a.max_guests ?? "—"}</td>
-        <td style="white-space:nowrap">
-          <button class="btn btn-outline btn-sm" data-edit-apt="${escapeHtml(a.id)}" type="button">Edit</button>
-          <button class="btn btn-outline btn-sm" data-del-apt="${escapeHtml(a.id)}" type="button">Delete</button>
-        </td>
-      </tr>`).join("")}
+      ${pageItems.map(a => {
+        const imgs = Array.isArray(a.data?.images) ? a.data.images.length : 0;
+        const vids = Array.isArray(a.data?.videos) ? a.data.videos.length : 0;
+        const avail = a.data?.available !== false;
+        return `<tr>
+          <td><strong>${escapeHtml(a.title)}</strong>${a.data?.featured ? ` <span class="admin-status-pill admin">Featured</span>` : ""}</td>
+          <td>${escapeHtml(a.location || "—")}</td>
+          <td>${a.price_per_night != null ? escapeHtml(fmtMoney(a.price_per_night)) : "—"}</td>
+          <td>${a.bedrooms ?? "—"} / ${a.bathrooms ?? "—"} (${a.max_guests ?? "—"}g)</td>
+          <td>${imgs} photo(s) · ${vids} video(s)</td>
+          <td><span class="admin-status-pill ${avail ? "confirmed" : "cancelled"}">${avail ? "Available" : "Hidden"}</span></td>
+          <td style="white-space:nowrap">
+            <button class="btn btn-outline btn-sm" data-edit-apt="${escapeHtml(a.id)}" type="button">Edit</button>
+            <button class="btn btn-outline btn-sm" data-del-apt="${escapeHtml(a.id)}" type="button">Delete</button>
+          </td>
+        </tr>`;
+      }).join("")}
     </tbody>
   </table>`;
+
+  pagEl.innerHTML = `
+    <span class="small" style="margin-right:auto">Showing ${start + 1}–${Math.min(start + APT_PAGE_SIZE, filtered.length)} of ${filtered.length}</span>
+    <button class="btn btn-outline btn-sm" type="button" id="apt-prev" ${state.aptPage <= 1 ? "disabled" : ""}>Previous</button>
+    <span class="small">Page ${state.aptPage} / ${totalPages}</span>
+    <button class="btn btn-outline btn-sm" type="button" id="apt-next" ${state.aptPage >= totalPages ? "disabled" : ""}>Next</button>
+  `;
+  qs("#apt-prev").onclick = () => { state.aptPage--; renderApartments(); };
+  qs("#apt-next").onclick = () => { state.aptPage++; renderApartments(); };
 
   qsa("[data-edit-apt]", wrap).forEach(btn => btn.onclick = () => {
     const a = state.apartments.find(x => x.id === btn.dataset.editApt);
     if (!a) return;
+    const d = a.data || {};
     qs("#apt-id").value = a.id;
     qs("#apt-title").value = a.title || "";
     qs("#apt-location").value = a.location || "";
+    qs("#apt-city").value = d.city || "Abuja";
     qs("#apt-price").value = a.price_per_night ?? "";
+    qs("#apt-cleaning").value = d.cleaningFee ?? "";
+    qs("#apt-deposit").value = d.deposit ?? "";
+    qs("#apt-discount").value = d.discountPercent ?? "";
     qs("#apt-bedrooms").value = a.bedrooms ?? "";
     qs("#apt-bathrooms").value = a.bathrooms ?? "";
     qs("#apt-guests").value = a.max_guests ?? "";
-    qs("#apt-desc").value = a.data?.description || "";
+    qs("#apt-featured").checked = Boolean(d.featured);
+    qs("#apt-available").checked = d.available !== false;
+    qs("#apt-desc").value = d.description || "";
+    qs("#apt-highlights").value = Array.isArray(d.highlights) ? d.highlights.join(", ") : "";
+    qs("#apt-amenities").value = Array.isArray(d.amenities) ? d.amenities.join(", ") : "";
+    qs("#apt-images").value = Array.isArray(d.images)
+      ? d.images.map(i => (typeof i === "string" ? i : i.src)).filter(Boolean).join("\n")
+      : "";
+    qs("#apt-videos").value = Array.isArray(d.videos)
+      ? d.videos.map(v => (typeof v === "string" ? v : v.src)).filter(Boolean).join("\n")
+      : "";
     qs("#apt-form-title").textContent = "Edit Apartment";
+    qs("#apt-title").focus();
   });
 
   qsa("[data-del-apt]", wrap).forEach(btn => btn.onclick = async () => {
@@ -176,40 +231,6 @@ function renderBookings() {
   qsa("[data-del-booking]", wrap).forEach(btn => btn.onclick = async () => {
     if (!confirm("Delete this booking?")) return;
     try { await ApiService.deleteBooking(btn.dataset.delBooking); toast("Booking deleted."); await loadAllData(); }
-    catch (err) { toast(err.message || "Delete failed."); }
-  });
-}
-
-function renderLocations() {
-  const wrap = qs("#locations-table-wrap");
-  if (!state.locations.length) { wrap.innerHTML = `<p class="small">No locations yet.</p>`; return; }
-  wrap.innerHTML = `<table class="admin-table">
-    <thead><tr><th>Name</th><th>City</th><th>Description</th><th>Actions</th></tr></thead>
-    <tbody>
-      ${state.locations.map(l => `<tr>
-        <td><strong>${escapeHtml(l.name)}</strong></td>
-        <td>${escapeHtml(l.city || "—")}</td>
-        <td>${escapeHtml(l.description || "—")}</td>
-        <td style="white-space:nowrap">
-          <button class="btn btn-outline btn-sm" data-edit-loc="${escapeHtml(l.id)}" type="button">Edit</button>
-          <button class="btn btn-outline btn-sm" data-del-loc="${escapeHtml(l.id)}" type="button">Delete</button>
-        </td>
-      </tr>`).join("")}
-    </tbody>
-  </table>`;
-
-  qsa("[data-edit-loc]", wrap).forEach(btn => btn.onclick = () => {
-    const l = state.locations.find(x => x.id === btn.dataset.editLoc);
-    if (!l) return;
-    qs("#loc-id").value = l.id;
-    qs("#loc-name").value = l.name || "";
-    qs("#loc-city").value = l.city || "";
-    qs("#loc-desc").value = l.description || "";
-  });
-
-  qsa("[data-del-loc]", wrap).forEach(btn => btn.onclick = async () => {
-    if (!confirm("Delete this location?")) return;
-    try { await ApiService.deleteLocation(btn.dataset.delLoc); toast("Location deleted."); await loadAllData(); }
     catch (err) { toast(err.message || "Delete failed."); }
   });
 }
@@ -293,49 +314,33 @@ function renderSettings() {
   qs("#hero-bottom").value = s.heroImages?.bottom || "";
 }
 
-function renderUploads() {
-  qs("#upload-list").innerHTML = state.uploads.map(u => `
-    <div class="upload-item">
-      <span><strong>${escapeHtml(u.key)}</strong> (${Math.round(u.size / 1024)} KB · ${escapeHtml(u.contentType)})</span>
-      <span class="admin-status-pill confirmed">Uploaded</span>
-    </div>
-  `).join("");
-}
-
 async function loadAllData() {
   const results = await Promise.allSettled([
     ApiService.adminStats(),
     ApiService.listApartments(),
     ApiService.listAllBookings(),
-    ApiService.listLocations(),
     ApiService.listReviews(),
     ApiService.listUsers(),
     ApiService.getSiteSettings(),
   ]);
 
   const val = (i, fallback) => results[i].status === "fulfilled" ? results[i].value : fallback;
-  const failed = results.filter(r => r.status === "rejected");
-
   state.stats = val(0, {});
   state.apartments = val(1, {}).apartments || [];
   state.bookings = val(2, {}).bookings || [];
-  state.locations = val(3, {}).locations || [];
-  state.reviews = val(4, {}).reviews || [];
-  state.users = val(5, {}).users || [];
-  state.settings = val(6, {}).settings || {};
+  state.reviews = val(3, {}).reviews || [];
+  state.users = val(4, {}).users || [];
+  state.settings = val(5, {}).settings || {};
 
   renderAnalytics();
   renderApartments();
   renderBookings();
-  renderLocations();
   renderReviews();
   renderUsers();
   renderSettings();
 
-  if (failed.length) {
-    console.warn("Some admin endpoints failed:", failed.map(f => f.reason?.message));
-    toast(`Loaded with ${failed.length} warning(s). Check console for details.`);
-  }
+  const failed = results.filter(r => r.status === "rejected");
+  if (failed.length) toast(`Loaded with ${failed.length} warning(s).`);
 }
 
 function bindEvents() {
@@ -350,13 +355,48 @@ function bindEvents() {
     location.href = "../index.html";
   };
 
+  qs("#apt-search").oninput = () => { state.aptPage = 1; renderApartments(); };
+
+  qs("#apt-photo-upload").onchange = async e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataBase64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const res = String(reader.result || "");
+          resolve(res.includes(",") ? res.split(",")[1] : res);
+        };
+        reader.onerror = () => reject(new Error("Could not read file."));
+        reader.readAsDataURL(file);
+      });
+      const result = await ApiService.uploadFile({
+        fileName: file.name,
+        contentType: file.type || "application/octet-stream",
+        dataBase64,
+      });
+      const area = qs("#apt-images");
+      area.value = (area.value.trim() ? area.value.trim() + "\n" : "") + result.key;
+      e.target.value = "";
+      toast("Photo uploaded to Neon Storage.");
+    } catch (err) {
+      toast(err.message || "Photo upload failed.");
+    }
+  };
+
   qs("#apt-reset-btn").onclick = () => {
     qs("#apt-form").reset();
     qs("#apt-id").value = "";
+    qs("#apt-available").checked = true;
     qs("#apt-form-title").textContent = "Add Apartment";
   };
+
   qs("#apt-form").onsubmit = async e => {
     e.preventDefault();
+    const images = qs("#apt-images").value.split(/\n+/).map(s => s.trim()).filter(Boolean).map(src => ({ src, alt: qs("#apt-title").value.trim() }));
+    const videos = qs("#apt-videos").value.split(/\n+/).map(s => s.trim()).filter(Boolean);
+    const highlights = qs("#apt-highlights").value.split(",").map(s => s.trim()).filter(Boolean);
+    const amenities = qs("#apt-amenities").value.split(",").map(s => s.trim()).filter(Boolean);
     try {
       await ApiService.saveApartment({
         id: qs("#apt-id").value || undefined,
@@ -366,7 +406,19 @@ function bindEvents() {
         bedrooms: qs("#apt-bedrooms").value,
         bathrooms: qs("#apt-bathrooms").value,
         maxGuests: qs("#apt-guests").value,
-        data: { description: qs("#apt-desc").value.trim() },
+        data: {
+          city: qs("#apt-city").value.trim() || "Abuja",
+          cleaningFee: Number(qs("#apt-cleaning").value || 0),
+          deposit: Number(qs("#apt-deposit").value || 0),
+          discountPercent: Number(qs("#apt-discount").value || 0),
+          featured: qs("#apt-featured").checked,
+          available: qs("#apt-available").checked,
+          description: qs("#apt-desc").value.trim(),
+          highlights,
+          amenities,
+          images,
+          videos,
+        },
       });
       toast("Apartment saved.");
       qs("#apt-reset-btn").click();
@@ -376,25 +428,6 @@ function bindEvents() {
 
   qs("#booking-search").oninput = renderBookings;
   qs("#booking-status-filter").onchange = renderBookings;
-
-  qs("#loc-reset-btn").onclick = () => {
-    qs("#loc-form").reset();
-    qs("#loc-id").value = "";
-  };
-  qs("#loc-form").onsubmit = async e => {
-    e.preventDefault();
-    try {
-      await ApiService.saveLocation({
-        id: qs("#loc-id").value || undefined,
-        name: qs("#loc-name").value.trim(),
-        city: qs("#loc-city").value.trim(),
-        description: qs("#loc-desc").value.trim(),
-      });
-      toast("Location saved.");
-      qs("#loc-reset-btn").click();
-      await loadAllData();
-    } catch (err) { toast(err.message || "Could not save location."); }
-  };
 
   qs("#rev-form").onsubmit = async e => {
     e.preventDefault();
@@ -459,39 +492,6 @@ function bindEvents() {
       toast("Site settings, colors & promo saved.");
       await loadAllData();
     } catch (err) { toast(err.message || "Could not save settings."); }
-  };
-
-  qs("#upload-form").onsubmit = async e => {
-    e.preventDefault();
-    const input = qs("#upload-file");
-    const file = input.files?.[0];
-    if (!file) return;
-    const btn = qs("#upload-btn");
-    btn.disabled = true;
-    try {
-      const dataBase64 = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const res = String(reader.result || "");
-          resolve(res.includes(",") ? res.split(",")[1] : res);
-        };
-        reader.onerror = () => reject(new Error("Could not read file."));
-        reader.readAsDataURL(file);
-      });
-      const result = await ApiService.uploadFile({
-        fileName: file.name,
-        contentType: file.type || "application/octet-stream",
-        dataBase64,
-      });
-      state.uploads.unshift(result);
-      renderUploads();
-      input.value = "";
-      toast("Uploaded to Neon Object Storage.");
-    } catch (err) {
-      toast(err.message || "Upload failed.");
-    } finally {
-      btn.disabled = false;
-    }
   };
 }
 
