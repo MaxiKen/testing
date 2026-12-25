@@ -6,9 +6,27 @@ function slugify(str) {
     .replace(/^-|-$/g, "");
 }
 
+function normalizeMediaUrl(src) {
+  if (!src) return "";
+  const s = String(src).trim();
+  if (s.startsWith("uploads/")) return `/api/media?key=${encodeURIComponent(s)}`;
+  return s;
+}
+
 function normalizeApartment(row) {
   const extra = row.data && typeof row.data === "object" ? row.data : {};
   const title = row.title || extra.name || "Apartment";
+  const rawImages = Array.isArray(extra.images) ? extra.images : [];
+  const images = rawImages.map(img => {
+    if (typeof img === "string") return { src: normalizeMediaUrl(img), alt: title };
+    return { src: normalizeMediaUrl(img.src), alt: img.alt || title };
+  }).filter(i => i.src);
+  const rawVideos = Array.isArray(extra.videos) ? extra.videos : [];
+  const videos = rawVideos.map(v => {
+    if (typeof v === "string") return { src: normalizeMediaUrl(v), title };
+    return { ...v, src: normalizeMediaUrl(v.src) };
+  }).filter(v => v.src);
+
   return {
     id: row.id,
     slug: extra.slug || slugify(title),
@@ -31,8 +49,8 @@ function normalizeApartment(row) {
     maxGuests: Number(row.max_guests ?? extra.maxGuests ?? 1),
     beds: Array.isArray(extra.beds) ? extra.beds : [],
     amenities: Array.isArray(extra.amenities) ? extra.amenities : [],
-    images: Array.isArray(extra.images) ? extra.images : [],
-    videos: Array.isArray(extra.videos) ? extra.videos : [],
+    images,
+    videos,
     rating: Number(extra.rating ?? 0),
     reviewCount: Number(extra.reviewCount ?? 0),
     featured: Boolean(extra.featured),
@@ -40,7 +58,11 @@ function normalizeApartment(row) {
     status: extra.available === false ? "hidden" : "active",
     verified: true,
     createdAt: row.created_at || new Date().toISOString(),
+    checkInTime: extra.checkInTime || "2:00 PM",
+    checkOutTime: extra.checkOutTime || "12:00 PM",
+    houseRules: Array.isArray(extra.houseRules) ? extra.houseRules : [],
     blockedDates: Array.isArray(extra.blockedDates) ? extra.blockedDates : [],
+    unavailableDates: Array.isArray(extra.unavailableDates) ? extra.unavailableDates : [],
   };
 }
 
