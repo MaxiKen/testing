@@ -1,5 +1,24 @@
-/* Genuine guest reviews only. This list is intentionally empty:
-   add real reviews here as { id, apartmentId, guestName, rating (1-5),
-   date, comment } and the homepage/reviews page will show them.
-   Apartment rating/reviewCount in apartments.js should match. */
-export const REVIEWS = [];
+/* Live guest reviews loaded from Neon Postgres via /api/reviews. */
+function normalizeReview(row) {
+  return {
+    id: row.id,
+    apartmentId: row.apartment_id || "",
+    guestName: row.author_name || "Guest",
+    rating: Number(row.rating || 5),
+    date: row.created_at ? String(row.created_at).slice(0, 10) : "",
+    comment: row.comment || "",
+  };
+}
+
+async function fetchReviews() {
+  try {
+    const res = await fetch("/api/reviews", { cache: "no-store" });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data.reviews) ? data.reviews.map(normalizeReview) : [];
+  } catch {
+    return [];
+  }
+}
+
+export const REVIEWS = await fetchReviews();
