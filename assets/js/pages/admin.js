@@ -288,6 +288,9 @@ function renderSettings() {
   qs("#promo-text").value = s.promo?.text || "";
   qs("#promo-link-text").value = s.promo?.linkText || "";
   qs("#promo-link-url").value = s.promo?.linkUrl || "";
+  qs("#hero-main").value = s.heroImages?.main || "";
+  qs("#hero-top").value = s.heroImages?.top || "";
+  qs("#hero-bottom").value = s.heroImages?.bottom || "";
 }
 
 function renderUploads() {
@@ -446,6 +449,11 @@ function bindEvents() {
           text: qs("#promo-text").value.trim(),
           linkText: qs("#promo-link-text").value.trim(),
           linkUrl: qs("#promo-link-url").value.trim(),
+        },
+        heroImages: {
+          main: qs("#hero-main").value.trim(),
+          top: qs("#hero-top").value.trim(),
+          bottom: qs("#hero-bottom").value.trim(),
         },
       });
       toast("Site settings, colors & promo saved.");

@@ -50,6 +50,11 @@ ApiService.getSiteSettings().then(({ settings }) => {
   if (settings.mapsUrl) {
     qsa("[data-config-maps]").forEach(el => { el.href = settings.mapsUrl; });
   }
+  if (settings.heroImages) {
+    if (settings.heroImages.main) qsa(".collage-main").forEach(img => { img.src = settings.heroImages.main; });
+    if (settings.heroImages.top) qsa(".collage-top").forEach(img => { img.src = settings.heroImages.top; });
+    if (settings.heroImages.bottom) qsa(".collage-bottom").forEach(img => { img.src = settings.heroImages.bottom; });
+  }
   if (settings.promo) {
     const existing = qs(".notice-bar, #notice-bar");
     if (settings.promo.enabled && settings.promo.text && existing) {

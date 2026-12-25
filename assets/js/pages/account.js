@@ -115,7 +115,7 @@ if (profileRoot) {
         <dt>Bookings</dt><dd>${plural(BookingService.getGuestBookings().length, "booking")}</dd>
       </dl>
       <div style="display:flex;gap:.7rem;margin-top:1.8rem;flex-wrap:wrap">
-        ${isAdmin ? `<a class="btn btn-primary" href="${pageUrl("admin.html")}">Admin Dashboard</a>` : ""}
+        ${isAdmin ? `<a class="btn btn-primary" data-no-spa href="${pageUrl("admin.html")}">Admin Dashboard</a>` : ""}
         <a class="btn ${isAdmin ? "btn-outline" : "btn-primary"}" href="${pageUrl("edit-profile.html")}">Edit profile</a>
         <a class="btn btn-outline" href="${pageUrl("my-bookings.html")}">My bookings</a>
         <a class="btn btn-outline" href="${pageUrl("wishlist.html")}">Wishlist</a>
