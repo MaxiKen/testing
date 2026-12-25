@@ -249,7 +249,9 @@ if (successRoot) {
         <button class="btn btn-outline" type="button" id="btn-receipt-copy">Copy Receipt</button>
       </div>` : ""}
       <div style="display:flex;gap:.7rem;justify-content:center;margin-top:1.2rem;flex-wrap:wrap">
-        <a class="btn ${paid ? "btn-outline" : "btn-primary"}" href="${waUrl}" target="_blank" rel="noopener">Quick notify on WhatsApp</a>
+        ${paid
+          ? `<button class="btn btn-outline" type="button" id="btn-wa-share">Quick notify on WhatsApp</button>`
+          : `<a class="btn btn-primary" href="${waUrl}" target="_blank" rel="noopener">Quick notify on WhatsApp</a>`}
         <a class="btn btn-outline" href="${pageUrl("my-bookings.html")}">View my bookings</a>
         <a class="btn btn-outline" href="${pageUrl("contact.html")}">Contact support</a>
       </div></div>`;
@@ -325,6 +327,51 @@ if (successRoot) {
         } catch {
           toast("Could not copy receipt.");
         }
+      });
+
+      qs("#btn-wa-share")?.addEventListener("click", async () => {
+        // Build PNG blob for sharing or auto-downloading
+        const c = document.createElement("canvas");
+        c.width = 800; c.height = 520 + receiptLines.length * 42;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, c.width, c.height);
+        ctx.fillStyle = "#111827"; ctx.fillRect(0, 0, c.width, 110);
+        ctx.fillStyle = "#ffffff"; ctx.font = "bold 28px system-ui,sans-serif";
+        ctx.fillText(CONFIG.businessName || "Mosphat Luxury Apartment", 48, 56);
+        ctx.font = "16px system-ui,sans-serif"; ctx.fillStyle = "#d1d5db";
+        ctx.fillText("OFFICIAL PAYMENT RECEIPT", 48, 86);
+        let y = 165;
+        for (const [k, v] of receiptLines) {
+          ctx.font = "18px system-ui,sans-serif"; ctx.fillStyle = "#6b7280";
+          ctx.fillText(k, 48, y);
+          ctx.font = "bold 18px system-ui,sans-serif"; ctx.fillStyle = "#111827";
+          ctx.textAlign = "right"; ctx.fillText(String(v), c.width - 48, y); ctx.textAlign = "left";
+          ctx.strokeStyle = "#e5e7eb"; ctx.beginPath(); ctx.moveTo(48, y + 14); ctx.lineTo(c.width - 48, y + 14); ctx.stroke();
+          y += 42;
+        }
+        ctx.font = "15px system-ui,sans-serif"; ctx.fillStyle = "#6b7280"; ctx.textAlign = "center";
+        ctx.fillText("Thank you for your reservation.", c.width / 2, y + 40);
+
+        const blob = await new Promise(resolve => c.toBlob(resolve, "image/png"));
+        if (blob && navigator.canShare) {
+          const file = new File([blob], `receipt-${refText}.png`, { type: "image/png" });
+          if (navigator.canShare({ files: [file] })) {
+            try {
+              await navigator.share({ files: [file], title: `Receipt ${refText}`, text: waText });
+              return;
+            } catch {}
+          }
+        }
+        // Fallback: download PNG and open WhatsApp with pre-filled text
+        if (blob) {
+          const a = document.createElement("a");
+          a.download = `receipt-${refText}.png`;
+          a.href = URL.createObjectURL(blob);
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        }
+        toast("Receipt image downloaded — attach it in WhatsApp.");
+        window.open(waUrl, "_blank", "noopener");
       });
     }
   })();
