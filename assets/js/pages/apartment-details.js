@@ -232,8 +232,13 @@ if (!apartment) {
     if (validateDates()) toast(`Good news — ${plural(nightsBetween(inEl.value, outEl.value), "night")} available for these dates.`);
   };
   qs("#book-now").onclick = () => {
-    if (!validateDates()) return;
-    const params = new URLSearchParams({ slug: a.slug, checkIn: inEl.value, checkOut: outEl.value, guests: guestsEl.value });
+    const params = new URLSearchParams({ slug: a.slug, guests: guestsEl?.value || "2" });
+    if (inEl?.value && outEl?.value) {
+      const check = AvailabilityService.check(a, inEl.value, outEl.value);
+      if (!check.available) { toast(check.reason || "Those dates are unavailable."); return; }
+      params.set("checkIn", inEl.value);
+      params.set("checkOut", outEl.value);
+    }
     location.href = `${pageUrl("booking.html")}?${params}`;
   };
 
