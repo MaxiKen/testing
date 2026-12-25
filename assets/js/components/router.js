@@ -181,6 +181,10 @@ async function performNavigation(url, { push = true } = {}) {
       rebindMainHooks(newMain);
       loadPageScript(newDoc, url, seq);
 
+      // Remove page-scoped fixed bars (e.g. apartment mobile booking bar)
+      qsa(".mobile-booking-bar").forEach(el => el.remove());
+      document.body.classList.remove("has-mobile-bar");
+
       // Close mobile nav menu if open
       qsa(".masthead-nav.open, .app-mobile-nav.open").forEach(el => el.classList.remove("open"));
 
