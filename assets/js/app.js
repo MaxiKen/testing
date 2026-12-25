@@ -51,7 +51,8 @@ initPasswordToggles();
 document.addEventListener("spa:navigated", () => initPasswordToggles());
 
 /* Load live site settings, theme colors & promo bar from Neon Postgres */
-ApiService.getSiteSettings().then(({ settings }) => {
+let cachedLiveSettings = null;
+function applyLiveSettings(settings) {
   if (!settings || typeof settings !== "object") return;
   const root = document.documentElement;
   if (settings.colors) {
@@ -74,7 +75,11 @@ ApiService.getSiteSettings().then(({ settings }) => {
     qsa("[data-config-address]").forEach(el => { el.textContent = settings.address; });
   }
   if (settings.instagramHandle) {
-    qsa("[data-config-instagram]").forEach(el => { el.textContent = settings.instagramHandle; });
+    const igHandle = settings.instagramHandle.trim().replace(/^@/, "");
+    qsa("[data-config-instagram]").forEach(el => {
+      el.textContent = settings.instagramHandle;
+      if (el.tagName === "A") el.href = `https://www.instagram.com/${igHandle}/`;
+    });
   }
   if (settings.mapsUrl) {
     qsa("[data-config-maps]").forEach(el => { el.href = settings.mapsUrl; });
@@ -86,14 +91,25 @@ ApiService.getSiteSettings().then(({ settings }) => {
   }
   if (settings.promo) {
     const existing = qs(".notice-bar, #notice-bar");
-    if (settings.promo.enabled && settings.promo.text && existing) {
-      existing.innerHTML = `<div class="notice-track">${settings.promo.text} ${settings.promo.linkUrl ? `<a href="${settings.promo.linkUrl}" class="text-link">${settings.promo.linkText || "Learn more"}</a>` : ""}</div>`;
-      existing.hidden = false;
-    } else if (settings.promo.enabled === false && existing) {
-      existing.hidden = true;
+    if (existing) {
+      if (settings.promo.enabled && settings.promo.text) {
+        existing.hidden = false;
+        existing.innerHTML = `<div class="notice-track">${settings.promo.text} ${settings.promo.linkUrl ? `<a href="${settings.promo.linkUrl}" class="text-link">${settings.promo.linkText || "Learn more"}</a>` : ""}</div>`;
+      } else if (settings.promo.enabled === false) {
+        existing.hidden = true;
+      }
     }
   }
+}
+
+ApiService.getSiteSettings().then(({ settings }) => {
+  cachedLiveSettings = settings || null;
+  applyLiveSettings(cachedLiveSettings);
 }).catch(() => {});
+
+document.addEventListener("spa:navigated", () => {
+  if (cachedLiveSettings) applyLiveSettings(cachedLiveSettings);
+});
 qsa("[data-config-phone]").forEach(el => { el.textContent = CONFIG.phone; el.href = `tel:${CONFIG.phoneHref}`; });
 qsa("[data-config-whatsapp]").forEach(el => { el.textContent = `Chat on WhatsApp — ${CONFIG.phone}`; el.href = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(CONFIG.whatsappMessage)}`; });
 qsa("[data-config-email]").forEach(el => { el.textContent = CONFIG.email; el.href = `mailto:${CONFIG.email}`; });
