@@ -1,4 +1,5 @@
 import { qs, qsa, escapeHtml, getParam, pageUrl, assetUrl, todayISO, nightsBetween } from "../utils/helpers.js";
+import { CONFIG } from "../config.js";
 import { ApartmentService } from "../services/apartment-service.js";
 import { AvailabilityService } from "../services/availability-service.js";
 import { BookingService } from "../services/booking-service.js";

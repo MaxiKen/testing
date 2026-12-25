@@ -213,7 +213,7 @@ if (bookingsRoot) {
           <p class="price">${formatPrice(b.total)}</p>
         </div>
         <div style="display:grid;gap:.5rem">
-          ${tab !== "cancelled" ? `<a class="btn btn-primary btn-sm" href="${pageUrl("booking-confirmation.html")}?ref=${encodeURIComponent(b.reference)}">View receipt</a>` : ""}
+          ${tab !== "cancelled" ? `<a class="btn btn-primary btn-sm" href="${pageUrl("booking-success.html")}?ref=${encodeURIComponent(b.reference)}">View receipt</a>` : ""}
           ${a ? `<a class="btn btn-outline btn-sm" href="${pageUrl("apartment-details.html")}?slug=${a.slug}">View apartment</a>` : ""}
           ${tab === "upcoming" && isStored ? `<button class="btn btn-outline btn-sm" data-cancel="${escapeHtml(b.reference)}">Cancel booking</button>` : ""}
         </div>
