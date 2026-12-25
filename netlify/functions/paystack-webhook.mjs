@@ -33,11 +33,21 @@ export default async (req) => {
     if (dbUrl) {
       try {
         const sql = neon(dbUrl);
-        await sql`
-          UPDATE bookings
-          SET status = ${nextStatus}
-          WHERE UPPER(reference) = UPPER(${bookingRef}) OR notes LIKE ${"%[paystack_ref:" + reference + "]%"}
-        `;
+        if (event.event === "charge.success") {
+          const paidAmountNaira = Number(tx.amount || 0) / 100;
+          await sql`
+            UPDATE bookings
+            SET status = 'confirmed'
+            WHERE (UPPER(reference) = UPPER(${bookingRef}) OR notes LIKE ${"%[paystack_ref:" + reference + "]%"})
+              AND (total_amount IS NULL OR ${paidAmountNaira} >= total_amount)
+          `;
+        } else {
+          await sql`
+            UPDATE bookings
+            SET status = 'cancelled'
+            WHERE UPPER(reference) = UPPER(${bookingRef}) OR notes LIKE ${"%[paystack_ref:" + reference + "]%"}
+          `;
+        }
       } catch {}
     }
   }

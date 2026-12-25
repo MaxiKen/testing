@@ -4,11 +4,10 @@ export const getParam = name => new URLSearchParams(location.search).get(name) |
 export function escapeHtml(str = "") {
   return String(str).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 }
-/* Pages live in /pages/, homepage at root. basePath() makes every
-   generated link correct from either place. */
-export const basePath = () => location.pathname.includes("/pages/") ? "../" : "./";
-export const pageUrl = page => basePath() + "pages/" + page;
-export const homeUrl = () => basePath() + "index.html";
+/* Use root-relative URLs so links work reliably from every page and clean URL path. */
+export const basePath = () => "/";
+export const pageUrl = page => "/pages/" + page.replace(/^\/+/, "");
+export const homeUrl = () => "/";
 export const assetUrl = path => /^(https?:\/\/|\/|data:)/.test(path) ? path : basePath() + path.replace(/^\.\//, "");
 export const debounce = (fn, ms = 250) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 export const todayISO = () => toISO(new Date());
