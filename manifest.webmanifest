@@ -1,0 +1,18 @@
+{
+  "name": "Mosphat Luxury Apartment",
+  "short_name": "Mosphat",
+  "description": "Luxury shortlet stays in Mabushi, Abuja.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2b1710",
+  "icons": [
+    {
+      "src": "/assets/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
