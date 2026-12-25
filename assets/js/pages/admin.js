@@ -754,60 +754,61 @@ async function init() {
 let aptMap = null;
 let aptMarker = null;
 
-function setAptMapPin(lat, lng, zoom = 15) {
+function renderAptMapPreview(lat, lng) {
+  const el = qs("#apt-map-picker");
+  if (!el) return;
+  const nLat = Number(lat);
+  const nLng = Number(lng);
+  if (!Number.isFinite(nLat) || !Number.isFinite(nLng)) {
+    el.innerHTML = `<iframe title="Map preview" width="100%" height="260" style="border:0;display:block;border-radius:8px" loading="lazy"
+      src="https://www.openstreetmap.org/export/embed.html?bbox=7.30,8.98,7.50,9.16&layer=mapnik"></iframe>`;
+    return;
+  }
+  el.innerHTML = `<iframe title="Apartment pin preview" width="100%" height="260" style="border:0;display:block;border-radius:8px" loading="lazy"
+    src="https://www.openstreetmap.org/export/embed.html?bbox=${nLng - 0.01},${nLat - 0.008},${nLng + 0.01},${nLat + 0.008}&layer=mapnik&marker=${nLat},${nLng}"></iframe>`;
+}
+
+function setAptMapPin(lat, lng) {
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
   qs("#apt-lat").value = lat.toFixed(6);
   qs("#apt-lng").value = lng.toFixed(6);
   qs("#apt-map-status").textContent = `Pin set (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
-  if (!aptMap) return;
-  aptMap.setView([lat, lng], zoom);
-  if (aptMarker) {
-    aptMarker.setLatLng([lat, lng]);
-  } else if (window.L) {
-    aptMarker = window.L.marker([lat, lng], { draggable: true }).addTo(aptMap);
-    aptMarker.on("dragend", () => {
-      const pos = aptMarker.getLatLng();
-      setAptMapPin(pos.lat, pos.lng, aptMap.getZoom());
-    });
-  }
+  renderAptMapPreview(lat, lng);
 }
 
 function clearAptMapPin() {
   if (qs("#apt-lat")) qs("#apt-lat").value = "";
   if (qs("#apt-lng")) qs("#apt-lng").value = "";
   if (qs("#apt-map-status")) qs("#apt-map-status").textContent = "No pin set";
-  if (aptMarker && aptMap) { aptMap.removeLayer(aptMarker); aptMarker = null; }
+  renderAptMapPreview(null, null);
 }
 
 function initAptMapPicker() {
   const el = qs("#apt-map-picker");
-  if (!el) return;
-  if (aptMap) {
-    setTimeout(() => aptMap?.invalidateSize(), 150);
-    return;
-  }
-  if (!window.L) {
-    setTimeout(initAptMapPicker, 250);
-    return;
-  }
-  // Default view: Abuja, Nigeria
-  aptMap = window.L.map(el).setView([9.0765, 7.3986], 12);
-  window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 19,
-    attribution: "© OpenStreetMap",
-  }).addTo(aptMap);
-  setTimeout(() => aptMap?.invalidateSize(), 250);
-  aptMap.on("click", e => setAptMapPin(e.latlng.lat, e.latlng.lng, aptMap.getZoom()));
+  if (!el || el.dataset.bound === "true") return;
+  el.dataset.bound = "true";
+  const curLat = qs("#apt-lat")?.value;
+  const curLng = qs("#apt-lng")?.value;
+  renderAptMapPreview(curLat ? Number(curLat) : null, curLng ? Number(curLng) : null);
 
   qs("#apt-map-search-btn")?.addEventListener("click", async () => {
     const q = qs("#apt-map-search").value.trim();
     if (!q) return;
     try {
-      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`);
-      const rows = await res.json();
-      if (!rows.length) { toast("Place not found. Try a more specific street or area."); return; }
-      setAptMapPin(Number(rows[0].lat), Number(rows[0].lon), 16);
-      toast(`Found: ${rows[0].display_name.split(",").slice(0, 2).join(", ")}`);
+      // Photon (Komoot) — free, CORS-friendly OpenStreetMap geocoder
+      const res = await fetch(`https://photon.komoot.io/api/?limit=1&q=${encodeURIComponent(q)}`);
+      if (res.ok) {
+        const data = await res.json();
+        const f = data?.features?.[0];
+        if (f?.geometry?.coordinates?.length >= 2) {
+          const [lon, lat] = f.geometry.coordinates;
+          setAptMapPin(Number(lat), Number(lon));
+          const p = f.properties || {};
+          toast(`Found: ${[p.name, p.city || p.state].filter(Boolean).join(", ") || q}`);
+          return;
+        }
+      }
+      toast("Place not found. Try a more specific street or area.");
     } catch {
       toast("Could not search location right now.");
     }
@@ -818,7 +819,7 @@ function initAptMapPicker() {
     toast("Getting your current location…");
     navigator.geolocation.getCurrentPosition(
       pos => {
-        setAptMapPin(pos.coords.latitude, pos.coords.longitude, 17);
+        setAptMapPin(pos.coords.latitude, pos.coords.longitude);
         toast("Pin set to your current location.");
       },
       () => toast("Could not access GPS. Check browser location permissions."),
