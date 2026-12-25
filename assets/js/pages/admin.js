@@ -300,7 +300,7 @@ function renderUploads() {
 }
 
 async function loadAllData() {
-  const [statsRes, aptRes, bkgRes, locRes, revRes, usrRes, setRes] = await Promise.all([
+  const results = await Promise.allSettled([
     ApiService.adminStats(),
     ApiService.listApartments(),
     ApiService.listAllBookings(),
@@ -309,13 +309,17 @@ async function loadAllData() {
     ApiService.listUsers(),
     ApiService.getSiteSettings(),
   ]);
-  state.stats = statsRes;
-  state.apartments = aptRes.apartments || [];
-  state.bookings = bkgRes.bookings || [];
-  state.locations = locRes.locations || [];
-  state.reviews = revRes.reviews || [];
-  state.users = usrRes.users || [];
-  state.settings = setRes.settings || {};
+
+  const val = (i, fallback) => results[i].status === "fulfilled" ? results[i].value : fallback;
+  const failed = results.filter(r => r.status === "rejected");
+
+  state.stats = val(0, {});
+  state.apartments = val(1, {}).apartments || [];
+  state.bookings = val(2, {}).bookings || [];
+  state.locations = val(3, {}).locations || [];
+  state.reviews = val(4, {}).reviews || [];
+  state.users = val(5, {}).users || [];
+  state.settings = val(6, {}).settings || {};
 
   renderAnalytics();
   renderApartments();
@@ -324,6 +328,11 @@ async function loadAllData() {
   renderReviews();
   renderUsers();
   renderSettings();
+
+  if (failed.length) {
+    console.warn("Some admin endpoints failed:", failed.map(f => f.reason?.message));
+    toast(`Loaded with ${failed.length} warning(s). Check console for details.`);
+  }
 }
 
 function bindEvents() {
