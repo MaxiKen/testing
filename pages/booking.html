@@ -85,20 +85,18 @@
         <div id="review-slot"></div>
         <h3 style="font-size:1.1rem;margin-block:1.6rem .8rem">Payment method</h3>
         <div class="stack">
-          <label class="radio-card"><input type="radio" name="payment" value="Bank transfer" checked>
-            <span><strong>Bank transfer</strong><br><span class="muted small">Account details are shared after your request is confirmed.</span></span></label>
-          <label class="radio-card"><input type="radio" name="payment" value="Card (coming soon)">
-            <span><strong>Debit / credit card</strong><br><span class="muted small">Coming soon via Paystack / Flutterwave. We never collect card details on this site.</span></span></label>
+          <label class="radio-card"><input type="radio" name="payment" value="Paystack" checked>
+            <span><strong>Pay with Paystack</strong><br><span class="muted small">Secure checkout via Card, Bank Transfer, or USSD. Instant booking confirmation.</span></span></label>
         </div>
         <label class="check-row" style="margin-top:1.4rem">
           <input type="checkbox" id="agree-terms">
           <span>I agree to the <a class="text-link" href="terms.html" target="_blank">terms</a> and
           <a class="text-link" href="cancellation-policy.html" target="_blank">cancellation policy</a>.</span>
         </label>
-        <p class="form-note" style="margin-top:1.2rem">Your booking request will be confirmed by our team.</p>
+        <p class="form-note" style="margin-top:1.2rem">You will be redirected to Paystack to complete payment securely.</p>
         <div style="display:flex;gap:.7rem;margin-top:1.4rem;flex-wrap:wrap">
           <button type="button" class="btn btn-outline" data-back>Back</button>
-          <button type="submit" class="btn btn-primary">Submit booking request</button>
+          <button type="submit" class="btn btn-primary" id="bk-submit-btn">Pay with Paystack</button>
         </div>
       </section>
     </form>
