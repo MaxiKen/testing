@@ -23,6 +23,13 @@ for (const key of ["businessName", "phone", "email", "whatsapp", "address", "map
   }
 }
 
+// Keep whatsapp digits-only for valid https://wa.me/... links everywhere
+if (typeof liveSettings.whatsapp === "string" && liveSettings.whatsapp.trim()) {
+  let digits = liveSettings.whatsapp.replace(/\D/g, "");
+  if (digits.startsWith("0") && digits.length === 11) digits = "234" + digits.slice(1);
+  if (digits) merged.whatsapp = digits;
+}
+
 // Keep phoneHref aligned with admin phone number
 if (typeof liveSettings.phone === "string" && liveSettings.phone.trim()) {
   const digits = liveSettings.phone.replace(/[^\d+]/g, "");
