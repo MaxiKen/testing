@@ -257,61 +257,148 @@ if (successRoot) {
       </div></div>`;
 
     if (paid) {
+      const bizName = CONFIG.businessName || "Mosphat Luxury Apartment";
       const receiptLines = [
-        ["Business", CONFIG.businessName || "Mosphat Luxury Apartment"],
-        ["Receipt Status", "PAID · CONFIRMED"],
         ["Booking Reference", refText],
         ...(verifiedRef ? [["Paystack Reference", verifiedRef]] : []),
-        ...(guestText ? [["Guest", guestText]] : []),
+        ...(guestText ? [["Guest Name", guestText]] : []),
         ...(datesText ? [["Stay Dates", datesText]] : []),
-        ["Amount Paid", totalFormatted],
-        ["Date", paidAtText],
-        ...(CONFIG.phone ? [["Phone", CONFIG.phone]] : []),
-        ...(CONFIG.email ? [["Email", CONFIG.email]] : []),
+        ["Payment Date", paidAtText],
+        ...(CONFIG.phone ? [["Contact Phone", CONFIG.phone]] : []),
+        ...(CONFIG.email ? [["Contact Email", CONFIG.email]] : []),
       ];
 
+      function buildReceiptCanvas() {
+        const c = document.createElement("canvas");
+        c.width = 900;
+        c.height = 440 + receiptLines.length * 52 + 120;
+        const ctx = c.getContext("2d");
+
+        // Soft outer background + white rounded card
+        ctx.fillStyle = "#f4f1ee";
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(36, 36, c.width - 72, c.height - 72);
+
+        // Luxury espresso header
+        ctx.fillStyle = "#2b1710";
+        ctx.fillRect(36, 36, c.width - 72, 150);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 32px Georgia, serif";
+        ctx.fillText(bizName, 76, 102);
+        ctx.fillStyle = "#d6c5bc";
+        ctx.font = "16px system-ui, sans-serif";
+        ctx.fillText(CONFIG.address || "Luxury Shortlet Stays · Abuja", 76, 134);
+
+        // PAID pill badge
+        ctx.fillStyle = "#16a34a";
+        ctx.fillRect(c.width - 246, 86, 170, 42);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 15px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("✓ PAID · CONFIRMED", c.width - 161, 113);
+        ctx.textAlign = "left";
+
+        // Highlighted Total Band
+        ctx.fillStyle = "#faf7f5";
+        ctx.fillRect(76, 224, c.width - 152, 92);
+        ctx.strokeStyle = "#e6ddd7";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(76, 224, c.width - 152, 92);
+        ctx.fillStyle = "#6b7280";
+        ctx.font = "15px system-ui, sans-serif";
+        ctx.fillText("AMOUNT PAID", 104, 258);
+        ctx.fillStyle = "#2b1710";
+        ctx.font = "bold 34px system-ui, sans-serif";
+        ctx.fillText(totalFormatted, 104, 298);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#6b7280";
+        ctx.font = "14px system-ui, sans-serif";
+        ctx.fillText("BOOKING REF", c.width - 104, 258);
+        ctx.fillStyle = "#111827";
+        ctx.font = "bold 24px system-ui, sans-serif";
+        ctx.fillText(refText, c.width - 104, 294);
+        ctx.textAlign = "left";
+
+        // Detail rows
+        let y = 370;
+        for (const [k, v] of receiptLines) {
+          ctx.fillStyle = "#6b7280";
+          ctx.font = "17px system-ui, sans-serif";
+          ctx.fillText(k, 76, y);
+          ctx.fillStyle = "#111827";
+          ctx.font = "600 17px system-ui, sans-serif";
+          ctx.textAlign = "right";
+          ctx.fillText(String(v), c.width - 76, y);
+          ctx.textAlign = "left";
+          ctx.strokeStyle = "#ede8e4";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(76, y + 18);
+          ctx.lineTo(c.width - 76, y + 18);
+          ctx.stroke();
+          y += 52;
+        }
+
+        // Footer
+        ctx.fillStyle = "#6b7280";
+        ctx.font = "15px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`Thank you for staying with ${bizName}.`, c.width / 2, y + 36);
+        ctx.font = "13px system-ui, sans-serif";
+        ctx.fillStyle = "#9ca3af";
+        ctx.fillText("Official electronic receipt · Verified via Paystack", c.width / 2, y + 62);
+        return c;
+      }
+
       qs("#btn-receipt-pdf")?.addEventListener("click", () => {
-        const w = window.open("", "_blank", "width=720,height=840");
+        const w = window.open("", "_blank", "width=760,height=900");
         if (!w) { toast("Allow pop-ups to open your printable receipt."); return; }
         const rowsHtml = receiptLines.map(([k, v]) =>
-          `<tr><td style="padding:10px 0;color:#6b7280;border-bottom:1px solid #eee">${escapeHtml(k)}</td>
-           <td style="padding:10px 0;text-align:right;font-weight:600;border-bottom:1px solid #eee">${escapeHtml(v)}</td></tr>`
+          `<tr><td>${escapeHtml(k)}</td><td class="val">${escapeHtml(v)}</td></tr>`
         ).join("");
-        w.document.write(`<!doctype html><html><head><title>Receipt ${escapeHtml(refText)}</title>
-          <style>body{font-family:system-ui,-apple-system,sans-serif;padding:40px;color:#111;max-width:600px;margin:auto}
-          .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;border-bottom:2px solid #111;padding-bottom:16px}
-          .btn{margin-top:24px;padding:10px 18px;background:#111;color:#fff;border:0;border-radius:8px;cursor:pointer;font-size:14px}
-          @media print{.no-print{display:none}}</style></head><body>
-          <div class="head"><div><h1 style="margin:0;font-size:22px">${escapeHtml(CONFIG.businessName)}</h1>
-          <p style="margin:4px 0 0;color:#6b7280;font-size:13px">${escapeHtml(CONFIG.address || "")}</p></div>
-          <div style="text-align:right"><strong>PAYMENT RECEIPT</strong><br><span style="color:#16a34a;font-size:13px">PAID</span></div></div>
-          <table style="width:100%;border-collapse:collapse;font-size:14px">${rowsHtml}</table>
-          <p style="margin-top:24px;font-size:12px;color:#6b7280;text-align:center">Thank you for booking with ${escapeHtml(CONFIG.businessName)}.</p>
-          <button class="btn no-print" onclick="window.print()">Print / Save as PDF</button></body></html>`);
+        w.document.write(`<!doctype html><html><head><title>Receipt ${escapeHtml(refText)} — ${escapeHtml(bizName)}</title>
+          <style>
+            *{box-sizing:border-box}
+            body{font-family:system-ui,-apple-system,sans-serif;background:#f4f1ee;margin:0;padding:36px 20px;color:#111827}
+            .sheet{max-width:640px;margin:auto;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 16px 40px rgba(43,23,16,.12)}
+            .top{background:#2b1710;color:#fff;padding:28px 32px;display:flex;justify-content:space-between;align-items:center;gap:16px}
+            .top h1{font-family:Georgia,serif;font-size:22px;margin:0}
+            .top p{margin:4px 0 0;color:#d6c5bc;font-size:12px}
+            .pill{background:#16a34a;color:#fff;font-weight:700;font-size:12px;padding:7px 14px;border-radius:999px;white-space:nowrap}
+            .body{padding:28px 32px}
+            .summary{background:#faf7f5;border:1px solid #e6ddd7;border-radius:10px;padding:18px 20px;display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}
+            .summary .lbl{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#6b7280;margin-bottom:4px}
+            .summary .amt{font-size:26px;font-weight:800;color:#2b1710}
+            .summary .ref{font-size:18px;font-weight:700;color:#111827;text-align:right}
+            table{width:100%;border-collapse:collapse;font-size:14px}
+            td{padding:12px 0;color:#6b7280;border-bottom:1px solid #ede8e4}
+            td.val{text-align:right;font-weight:600;color:#111827}
+            .foot{text-align:center;margin-top:24px;font-size:12px;color:#6b7280}
+            .foot small{display:block;margin-top:4px;color:#9ca3af}
+            .btn{display:block;margin:22px auto 0;padding:11px 22px;background:#2b1710;color:#fff;border:0;border-radius:10px;cursor:pointer;font-size:14px;font-weight:600}
+            @media print{body{background:#fff;padding:0}.sheet{box-shadow:none;border-radius:0}.no-print{display:none}}
+          </style></head><body>
+          <div class="sheet">
+            <div class="top">
+              <div><h1>${escapeHtml(bizName)}</h1><p>${escapeHtml(CONFIG.address || "Luxury Shortlet Stays · Abuja")}</p></div>
+              <span class="pill">✓ PAID · CONFIRMED</span>
+            </div>
+            <div class="body">
+              <div class="summary">
+                <div><div class="lbl">Amount Paid</div><div class="amt">${escapeHtml(totalFormatted)}</div></div>
+                <div><div class="lbl" style="text-align:right">Booking Ref</div><div class="ref">${escapeHtml(refText)}</div></div>
+              </div>
+              <table>${rowsHtml}</table>
+              <div class="foot">Thank you for staying with ${escapeHtml(bizName)}.<small>Official electronic receipt · Verified via Paystack</small></div>
+              <button class="btn no-print" onclick="window.print()">Print / Save as PDF</button>
+            </div>
+          </div></body></html>`);
         w.document.close();
       });
 
       qs("#btn-receipt-png")?.addEventListener("click", () => {
-        const c = document.createElement("canvas");
-        c.width = 800; c.height = 520 + receiptLines.length * 42;
-        const ctx = c.getContext("2d");
-        ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, c.width, c.height);
-        ctx.fillStyle = "#111827"; ctx.fillRect(0, 0, c.width, 110);
-        ctx.fillStyle = "#ffffff"; ctx.font = "bold 28px system-ui,sans-serif";
-        ctx.fillText(CONFIG.businessName || "Mosphat Luxury Apartment", 48, 56);
-        ctx.font = "16px system-ui,sans-serif"; ctx.fillStyle = "#d1d5db";
-        ctx.fillText("OFFICIAL PAYMENT RECEIPT", 48, 86);
-        let y = 165;
-        for (const [k, v] of receiptLines) {
-          ctx.font = "18px system-ui,sans-serif"; ctx.fillStyle = "#6b7280";
-          ctx.fillText(k, 48, y);
-          ctx.font = "bold 18px system-ui,sans-serif"; ctx.fillStyle = "#111827";
-          ctx.textAlign = "right"; ctx.fillText(String(v), c.width - 48, y); ctx.textAlign = "left";
-          ctx.strokeStyle = "#e5e7eb"; ctx.beginPath(); ctx.moveTo(48, y + 14); ctx.lineTo(c.width - 48, y + 14); ctx.stroke();
-          y += 42;
-        }
-        ctx.font = "15px system-ui,sans-serif"; ctx.fillStyle = "#6b7280"; ctx.textAlign = "center";
-        ctx.fillText("Thank you for your reservation.", c.width / 2, y + 40);
+        const c = buildReceiptCanvas();
         const a = document.createElement("a");
         a.download = `receipt-${refText}.png`;
         a.href = c.toDataURL("image/png");
@@ -320,7 +407,7 @@ if (successRoot) {
       });
 
       qs("#btn-receipt-copy")?.addEventListener("click", async () => {
-        const text = receiptLines.map(([k, v]) => `${k}: ${v}`).join("\n");
+        const text = [`${bizName} — OFFICIAL PAYMENT RECEIPT`, `Status: PAID · CONFIRMED`, `Amount Paid: ${totalFormatted}`, ...receiptLines.map(([k, v]) => `${k}: ${v}`)].join("\n");
         try {
           await navigator.clipboard.writeText(text);
           toast("Receipt copied to clipboard.");
@@ -330,28 +417,7 @@ if (successRoot) {
       });
 
       qs("#btn-wa-share")?.addEventListener("click", async () => {
-        // Build PNG blob for sharing or auto-downloading
-        const c = document.createElement("canvas");
-        c.width = 800; c.height = 520 + receiptLines.length * 42;
-        const ctx = c.getContext("2d");
-        ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, c.width, c.height);
-        ctx.fillStyle = "#111827"; ctx.fillRect(0, 0, c.width, 110);
-        ctx.fillStyle = "#ffffff"; ctx.font = "bold 28px system-ui,sans-serif";
-        ctx.fillText(CONFIG.businessName || "Mosphat Luxury Apartment", 48, 56);
-        ctx.font = "16px system-ui,sans-serif"; ctx.fillStyle = "#d1d5db";
-        ctx.fillText("OFFICIAL PAYMENT RECEIPT", 48, 86);
-        let y = 165;
-        for (const [k, v] of receiptLines) {
-          ctx.font = "18px system-ui,sans-serif"; ctx.fillStyle = "#6b7280";
-          ctx.fillText(k, 48, y);
-          ctx.font = "bold 18px system-ui,sans-serif"; ctx.fillStyle = "#111827";
-          ctx.textAlign = "right"; ctx.fillText(String(v), c.width - 48, y); ctx.textAlign = "left";
-          ctx.strokeStyle = "#e5e7eb"; ctx.beginPath(); ctx.moveTo(48, y + 14); ctx.lineTo(c.width - 48, y + 14); ctx.stroke();
-          y += 42;
-        }
-        ctx.font = "15px system-ui,sans-serif"; ctx.fillStyle = "#6b7280"; ctx.textAlign = "center";
-        ctx.fillText("Thank you for your reservation.", c.width / 2, y + 40);
-
+        const c = buildReceiptCanvas();
         const blob = await new Promise(resolve => c.toBlob(resolve, "image/png"));
         if (blob && navigator.canShare) {
           const file = new File([blob], `receipt-${refText}.png`, { type: "image/png" });
