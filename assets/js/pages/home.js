@@ -2,15 +2,9 @@ import { qs, escapeHtml, pageUrl, assetUrl } from "../utils/helpers.js";
 import { ApartmentService } from "../services/apartment-service.js";
 import { LocationService } from "../services/location-service.js";
 import { propertyGridHTML } from "../components/property-card.js";
-import { APARTMENTS_STATUS, APARTMENTS_READY } from "../data/apartments.js";
-import { loadErrorHTML } from "../components/load-error.js";
 import { searchBarHTML, initSearchForms } from "../components/search.js";
 import { REVIEWS } from "../data/reviews.js";
 import { StorageService } from "../services/storage-service.js";
-
-/* Wait for the live list (never longer than the data layer allows) so this
-   page renders exactly once, with real data. */
-await APARTMENTS_READY;
 
 /* Search */
 const searchSlot = qs("#home-search");
@@ -27,12 +21,9 @@ qs("[data-stat-locations]") && (qs("[data-stat-locations]").textContent = unique
 const featured = ApartmentService.getFeatured();
 const featuredGrid = qs("#featured-grid");
 if (featuredGrid) {
-  featuredGrid.classList.remove("page-loading");   // filled: not a stuck page
   const list = (featured.length ? featured : all).slice(0, 6);
   featuredGrid.innerHTML = list.length ? propertyGridHTML(list)
-    : (APARTMENTS_STATUS.failed
-        ? loadErrorHTML({ title: "We couldn't load our stays", message: "Our listings did not arrive in time — this is usually a slow connection. Try again in a moment.", inline: true })
-        : `<div class="empty-state"><h3>Apartments coming soon</h3><p>We are preparing our first stays.</p></div>`);
+    : `<div class="empty-state"><h3>Apartments coming soon</h3><p>We are preparing our first stays.</p></div>`;
 }
 
 /* Explore locations — derived live from Postgres apartments */

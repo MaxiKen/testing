@@ -11,27 +11,16 @@ import { renderCalendar } from "../components/calendar.js";
 import { formatPrice, formatDate, plural } from "../utils/formatters.js";
 import { toast } from "../components/notifications.js";
 import { CONFIG } from "../config.js";
-import { APARTMENTS_STATUS, APARTMENTS_READY } from "../data/apartments.js";
-import { loadErrorHTML } from "../components/load-error.js";
-
-/* Wait for the live list (never longer than the data layer allows) so this
-   page renders exactly once, with real data. */
-await APARTMENTS_READY;
 
 const root = qs("#details-root");
 const apartment = ApartmentService.getBySlug(getParam("slug")) || ApartmentService.getById(getParam("id"));
 
 if (!apartment) {
-  root.innerHTML = `<div class="container section">${APARTMENTS_STATUS.failed
-    ? loadErrorHTML({
-        title: "We couldn't load this apartment",
-        message: "Our listings did not arrive in time. Nothing is wrong with the apartment itself — this is usually a slow connection, so try again in a moment.",
-      })
-    : `<div class="empty-state">
-        <h3>Apartment not found</h3>
-        <p>This apartment may have been removed, or the link is incorrect.</p>
-        <a class="btn btn-primary" href="${pageUrl("apartments.html")}">Browse all apartments</a>
-      </div>`}</div>`;
+  root.innerHTML = `<div class="container section"><div class="empty-state">
+    <h3>Apartment not found</h3>
+    <p>This apartment may have been removed, or the link is incorrect.</p>
+    <a class="btn btn-primary" href="${pageUrl("apartments.html")}">Browse all apartments</a>
+  </div></div>`;
 } else {
   const a = apartment;
   const location = LocationService.getById(a.locationId);
