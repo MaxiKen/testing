@@ -12,6 +12,7 @@ import { ApiService } from "./services/api-service.js";
 import { StorageService } from "./services/storage-service.js";
 import { toast } from "./components/notifications.js";
 import { confirmModal } from "./components/modal.js";
+import { onApartmentsReady } from "./data/apartments.js";
 import { APP_VERSION } from "./version.js";
 import { isStandalone, canPromptInstall, promptInstall, platform } from "./components/install-app.js";
 
@@ -20,12 +21,23 @@ document.documentElement.setAttribute("data-app-version", APP_VERSION);
 window.MOSPHAT_VERSION = APP_VERSION;
 console.info(`Mosphat build ${APP_VERSION}`);
 
+/* The shell paints from static config, so a slow apartment list can never hold
+   up the header, footer or promo bar. */
 renderHeader(qs("#site-header"));
 renderFooter(qs("#site-footer"));
 initSearchForms();
 renderSocialDock();
 renderNotice();
 initRouter();
+
+/* When the live list finally arrives, refresh the parts of the shell that use
+   it (footer location links, search suggestions) without re-running the page. */
+onApartmentsReady(() => {
+  try {
+    renderFooter(qs("#site-footer"));
+    initSearchForms();
+  } catch (err) { console.warn("Shell refresh skipped:", err); }
+});
 import "./components/polish.js";
 
 if ("serviceWorker" in navigator) {
@@ -55,6 +67,7 @@ if ("serviceWorker" in navigator) {
 const pageLoadStartedAt = Date.now();
 
 function rescueStalledPage(reason, { minWait = 0 } = {}) {
+  if (dataStillLoading()) return;          // it is loading, not stuck
   const placeholder = qs(".page-loading");
   if (!placeholder || !placeholder.isConnected) return;
   if (minWait && Date.now() - pageLoadStartedAt < minWait) return; // harmless early error
@@ -81,9 +94,20 @@ document.addEventListener("click", e => {
 });
 
 let pageWatchdog = 0;
+/* While the live apartment list is still on its way, a placeholder is expected
+   — not broken. Wait for the data layer to settle (it caps itself at ~25s)
+   before deciding the page is stuck. */
+function dataStillLoading() {
+  return window.MOSPHAT_DATA_STATE === "loading" && Date.now() - pageLoadStartedAt < 45000;
+}
+
 function armPageWatchdog(delay = 12000) {
   clearTimeout(pageWatchdog);
-  pageWatchdog = setTimeout(() => rescueStalledPage("timed out"), delay);
+  const tick = () => {
+    if (dataStillLoading()) { pageWatchdog = setTimeout(tick, 1000); return; }
+    rescueStalledPage("timed out");
+  };
+  pageWatchdog = setTimeout(tick, delay);
 }
 armPageWatchdog();
 document.addEventListener("spa:navigated", () => armPageWatchdog(10000));

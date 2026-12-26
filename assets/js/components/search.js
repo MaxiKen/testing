@@ -4,9 +4,14 @@ import { StorageService } from "../services/storage-service.js";
 import { toast } from "./notifications.js";
 /* Wires every [data-search-form] on the page: dynamic location
    autocomplete + date validation + redirect with query params. */
+/* Safe to call again: the second call only refreshes the location suggestions
+   (used when the live apartment list arrives after the header has painted). */
+let suggestions = [];
 export function initSearchForms() {
-  const suggestions = LocationService.suggestions();
+  suggestions = LocationService.suggestions();
   qsa("[data-search-form]").forEach(form => {
+    if (form.dataset.searchInit === "1") return;   // already wired — don't duplicate
+    form.dataset.searchInit = "1";
     const locInput = form.querySelector("[name=location]");
     const checkIn = form.querySelector("[name=checkIn]");
     const checkOut = form.querySelector("[name=checkOut]");

@@ -8,7 +8,8 @@
 (function () {
   var START = Date.now();
   var FIRED = false;
-  var TIMEOUT = 12000;
+  var FIRST_LOOK = 12000;   // how long a normal page gets before we look
+  var MAX_WAIT = 45000;     // hard ceiling, even if the data keeps saying "loading"
 
   function card() {
     return '<div class="container section"><div class="empty-state load-error">' +
@@ -56,12 +57,32 @@
   window.addEventListener("error", onError);
   window.addEventListener("unhandledrejection", onError);
 
-  setTimeout(function () { rescue("timed out"); }, TIMEOUT);
+  /* A page that is genuinely still fetching its data is not broken — the data
+     layer sets window.MOSPHAT_DATA_STATE to "loading" while it retries. Keep
+     looking instead of replacing a page that is about to fill itself in. */
+  var timer = 0;
+  function schedule(delay) {
+    clearTimeout(timer);
+    timer = setTimeout(look, delay);
+  }
+
+  function look() {
+    if (FIRED) return;
+    var state = window.MOSPHAT_DATA_STATE;
+    var elapsed = Date.now() - START;
+    if (state === "loading" && elapsed < MAX_WAIT) {
+      schedule(1000);
+      return;
+    }
+    rescue(state === "loading" ? "data never arrived" : "timed out");
+  }
+
+  schedule(FIRST_LOOK);
 
   /* Navigating inside the app starts a fresh page: re-arm. */
   document.addEventListener("spa:navigated", function () {
     FIRED = false;
     START = Date.now();
-    setTimeout(function () { rescue("timed out after navigation"); }, TIMEOUT);
+    schedule(FIRST_LOOK);
   });
 })();

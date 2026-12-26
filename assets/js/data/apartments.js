@@ -68,25 +68,51 @@ function normalizeApartment(row) {
   };
 }
 
-/* Bounded: a stalled request must never leave a page stuck on its skeleton. */
-async function fetchApartmentRows() {
-  try {
-    const signal = typeof AbortSignal?.timeout === "function" ? AbortSignal.timeout(9000) : undefined;
-    const res = await fetch("/api/apartments", { cache: "no-store", signal });
-    if (!res.ok) return null;
-    const data = await res.json();
-    return Array.isArray(data.apartments) ? data.apartments : null;
-  } catch {
-    return null;
-  }
-}
 
-/* Every page — header, footer, search and page scripts — waits on this one
-   request, so it is cached briefly and refreshed in place. A repeat visit paints
-   immediately, and a slow API can only cost the first load. Prices shown from
-   the cache can never be underpaid: bookings are priced again on the server. */
+/* ---------------------------------------------------------------------------
+   Loading strategy
+
+   The old code awaited one unbounded request, so a slow database froze the
+   whole page. A hard 9s cap then fixed the freeze but called a *slow* database
+   a failure, so pages showed "we couldn't load this" while the data was still
+   on its way. This does neither:
+
+   - nothing blocks the page shell: the header, footer and promo paint from
+     static config, and page content waits on APARTMENTS_READY;
+   - a slow answer is given time: two attempts, 15s then 10s, roughly 25s in
+     total, which covers a cold database with room to spare;
+   - "couldn't load" is only reported when both attempts really failed, and a
+     cached copy from the last 3 minutes always wins over both.
+--------------------------------------------------------------------------- */
 const CACHE_KEY = "mosphat_apartments_cache_v1";
 const CACHE_TTL_MS = 3 * 60 * 1000;
+const ATTEMPT_TIMEOUTS = [15000, 10000];  // ms per attempt, in order (~25s total)
+const RETRY_GAP = 600;
+
+export const APARTMENTS = [];
+/* Pages ask this before saying "not found": a failed request is not the same as
+   an apartment that does not exist, and must never be reported as one. */
+export const APARTMENTS_STATUS = { failed: false };
+
+let state = "loading";                    // loading | ready | failed
+const listeners = new Set();
+let resolveReady;
+export const APARTMENTS_READY = new Promise(resolve => { resolveReady = resolve; });
+
+/* The plain boot-guard script watches this so it never replaces a placeholder
+   while the data is still on its way. */
+function publishState(next) {
+  state = next;
+  APARTMENTS_STATUS.failed = next === "failed";
+  try { window.MOSPHAT_DATA_STATE = next; } catch {}
+}
+
+/* Runs the callback now if the data already settled, otherwise as soon as it does. */
+export function onApartmentsReady(fn) {
+  if (state !== "loading") { try { fn(); } catch {} return () => {}; }
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
 
 function readCache() {
   try {
@@ -103,26 +129,67 @@ function writeCache(rows) {
   try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), rows })); } catch {}
 }
 
-/* Pages ask this before saying "not found" — a failed request is not the same
-   as an apartment that does not exist, and must never be reported as one. */
-export const APARTMENTS_STATUS = { failed: false };
+/* One attempt, hard-capped so a dead connection cannot hang the page. */
+async function attempt(timeoutMs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch("/api/apartments", { cache: "no-store", signal: controller.signal });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return Array.isArray(data.apartments) ? data.apartments : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchApartmentRows() {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return null;
+  for (let i = 0; i < ATTEMPT_TIMEOUTS.length; i++) {
+    const rows = await attempt(ATTEMPT_TIMEOUTS[i]);
+    if (rows) return rows;
+    if (i < ATTEMPT_TIMEOUTS.length - 1) await new Promise(r => setTimeout(r, RETRY_GAP));
+  }
+  return null;
+}
+
+/* Fill the exported array in place: every service and page already holds a
+   reference to it, so callers see fresh data without re-importing anything. */
+function applyRows(rows) {
+  const next = rows.map(normalizeApartment);
+  APARTMENTS.length = 0;
+  APARTMENTS.push(...next);
+}
+
+function settle(next) {
+  publishState(next);
+  resolveReady();
+  listeners.forEach(fn => { try { fn(); } catch {} });
+  listeners.clear();
+}
 
 const cachedRows = readCache();
-const fetchedRows = cachedRows ? null : await fetchApartmentRows();
-const initialRows = cachedRows || fetchedRows || [];
-if (!cachedRows && fetchedRows === null) APARTMENTS_STATUS.failed = true;
-
-export const APARTMENTS = initialRows.map(normalizeApartment);
-
 if (cachedRows) {
-  /* Refresh quietly behind the cached paint. */
-  fetchApartmentRows().then(rows => {
+  applyRows(cachedRows);          // instant paint from the last few minutes
+  settle("ready");
+  /* Then quietly confirm with the server. Failure here is invisible: the cached
+     content is already on screen and is at most 3 minutes old. */
+  attempt(ATTEMPT_TIMEOUTS[0]).then(rows => {
     if (!rows || !rows.length) return;
     writeCache(rows);
-    const next = rows.map(normalizeApartment);
-    APARTMENTS.length = 0;
-    APARTMENTS.push(...next);
+    applyRows(rows);
   }).catch(() => {});
-} else if (initialRows.length) {
-  writeCache(initialRows);
+} else {
+  publishState("loading");
+  fetchApartmentRows().then(rows => {
+    if (rows) {
+      writeCache(rows);
+      applyRows(rows);
+      settle("ready");
+    } else {
+      settle("failed");
+    }
+  }).catch(() => settle("failed"));
 }

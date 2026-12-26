@@ -350,6 +350,130 @@ uploaded file can never run as page content on our domain.
 
 ## When the network is slow (and what the page does about it)
 
+The apartment list comes from the database, and a cold database can take several
+seconds to answer. The site is built so that slowness can never look like a
+broken page, and a broken request can never look like an empty catalogue.
+
+| Rule | Where | What it means for a guest |
+|---|---|---|
+| **The shell never waits** | `assets/js/app.js` | Header, footer, search bar and promo bar paint immediately from static config. Only the page's own content waits for the list. |
+| **One request, cached for 3 minutes** | `assets/js/data/apartments.js` | Every page view asks `/api/apartments` once; locations, filters and cards all derive from that answer. The answer is kept in the browser for 3 minutes, so a repeat visit — or a second page — paints instantly. |
+| **A slow answer is given time** | same file | Two attempts (15s then 10s, ~25s in total) before anything is called a failure. A 12-second cold start now simply renders, it is not reported as an error. |
+| **A dead answer ends clearly** | same file + `components/load-error.js` | If both attempts fail, the page shows *"Our listings did not arrive in time — this is usually a slow connection"* with **Try again** and a WhatsApp link. |
+| **"Not found" means not found** | `loadErrorHTML` vs. page empty states | An apartment that really is not there still says "Apartment not found". A failed request is never dressed up as an empty catalogue. |
+| **Last line of defence** | `assets/js/boot-guard.js` | A plain script in every page. If the page is still stuck it shows the retry card — but while the data layer reports `loading` it keeps waiting instead of replacing a page that is about to fill itself in. |
+| **CDN assist** | `netlify/functions/apartments.mjs` | The public list is cached at Netlify's edge for 20s (stale-while-revalidate 60s), so a cold database is paid for once, not by every visitor. Only successful reads are cached. |
+
+The promo/announcement bar has a single renderer (`assets/js/components/notice.js`).
+It is painted from the browser's copy on the first frame (so it never pops in and
+pushes the page down), sits outside `<main>` so it survives in-app navigation, is
+always exactly one line tall (long messages scroll, they never wrap), and a
+dismissal is remembered for that exact message — publish new text in **Admin →
+Site Settings** and it appears again. Saving the promo in Admin also previews it
+immediately.
+
+Listeners a page adds to `document` (Escape key, `wishlist-changed`) are attached
+with the page's abort signal (`pageSignal()`), so moving between pages releases
+the old ones instead of stacking a new copy on every navigation.
+
+### Booking lookup rate limit
+
+`GET /api/bookings` and the guest "cancel my booking" action allow **10 failed
+attempts per IP per 10 minutes**; successes are never counted, and a database
+problem fails open (guests are never locked out by our own outage). Over the
+limit the answer is HTTP 429 with: *"Too many attempts. Please wait a few
+minutes and try again, or message us on WhatsApp."* Attempts live in the
+`lookup_attempts` table, which is pruned as it is written.
+
+## Payment records and the owner notification
+
+A payment is never recorded or shown as a bare date — it always carries the
+date **and** the time (Abuja time, e.g. `24 Dec 2026 · 4:42 PM (WAT)`),
+formatted by `formatDateTime()` in `assets/js/utils/formatters.js`.
+
+| Where | What shows |
+|---|---|
+| `booking-success.html` (guest receipt card, PDF, PNG, Copy Receipt) | Payment date & time, plus when the booking was made |
+| My Bookings (`assets/js/pages/account.js`) | Payment date & time on every paid booking — merged from Neon (`paid_at`) so it matches Admin |
+| Admin → Bookings | A `Booked` column and a `Payment Date & Time` column (`paid_at`, or "Not paid yet") |
+| WhatsApp message to the owner | Text only: reference, Paystack ref, guest, stay dates, amount, payment date & time, status |
+
+The owner is notified **by message only — no receipt pictures**. `booking.js`
+opens `https://wa.me/<CONFIG.whatsapp>?text=…`, where `CONFIG.whatsapp` is the
+number saved in Admin → Site Settings (`/api/site-settings`), falling back to
+`data/site.json`. The PNG/PDF receipt buttons stay available to the guest for
+their own copy; they never auto-share an image.
+
+`paid_at` and `paystack_ref` live on the `bookings` table and are written by
+both `netlify/functions/paystack-verify.mjs` and `paystack-webhook.mjs` from
+Paystack's `tx.paid_at`, so the timestamp is the real payment moment even if
+the guest closes the browser before returning.
+
+## Install-as-app note (profile page)
+
+`pages/profile.html` shows a calm, optional card below the account details
+("Keep Mosphat one tap away"): plain-language steps per device (iPhone/iPad,
+Android, Computer), a note when the page is opened inside WhatsApp/Facebook/
+Instagram, and an "Add to home screen" button when the browser supports the
+one-tap install prompt. It is not a pop-up and never covers content.
+
+- It hides itself when the site is already running as an installed app.
+- "Hide tip" remembers the choice for 90 days (`mosphat_install_note_hidden_until`).
+- The bottom-left pill in `app.js` and this card share one install state via
+  `assets/js/components/install-app.js`, so the prompt is never requested twice.
+
+Styling lives in `assets/css/fixes.css` (`.install-note`), using the editorial
+style: serif heading, small-caps labels, numbered steps, one column on phones.
+## Booking rules that live on the server
+
+Anything a guest could tamper with is decided in `netlify/functions/bookings.mjs`:
+
+- dates must be `YYYY-MM-DD`, in the future (Abuja time), and check-out after check-in;
+- stays longer than 90 nights are refused and asked to contact us;
+- nights the admin blocked (`blockedDates`, single days or `start:end` ranges) are refused;
+- the apartment must exist, be bookable (`data.available`), and sleep the number of guests asked for;
+- the price is **recomputed** from the apartment row (nightly × nights − discount + cleaning), so the
+  browser's `totalAmount` can never lower what Paystack charges. `paystack-init` then charges the stored
+  amount, and `paystack-verify` only confirms when the payment covers it.
+
+## Cancelling and editing
+
+- Guests cancel with `POST /api/bookings` and `{ action: "cancel", reference, email }`. Both must match
+  the booking, the stay must not have started, and cancelling twice is harmless (it returns the row).
+  The dates are released the moment the row becomes `cancelled`.
+- A guest's My Bookings page shows the cancel button for their own server bookings as well as the local
+  copy, calls the API first, and only then updates the browser — so a failure is visible instead of
+  pretending the booking was cancelled.
+- A booking is mirrored into the browser only **after** the server accepts it, so a rejected request
+  cannot leave a phantom booking behind.
+- `PATCH /api/me` saves name, phone and country for the signed-in guest. The sign-in email stays owned
+  by the auth provider and is read-only in the form.
+
+## Who can see a booking
+
+Bookings hold a guest's name, email, phone and stay dates, so `GET /api/bookings`
+answers differently depending on who is asking:
+
+- **`?reference=…&email=…`** — the guest-facing lookup used by "Find my booking".
+  Both must match or the answer is a 403. This works from any device.
+- **`?reference=…` alone** — a public receipt: status, apartment, dates, total and
+  the guest's name, but **never** their email, phone or notes (`redactBooking`).
+  The receipt page fills those back in from the copy saved in the guest's browser.
+- **`?email=…` alone** — private. Requires a signed-in session and only returns
+  that session's own bookings, otherwise 401/403.
+- **`?all=1`** — admin only.
+
+Booking references are now 8 hex characters (4+ billion combinations) instead of 6,
+so a reference cannot realistically be guessed by someone looking for a receipt.
+
+Serverless functions log the real error and return a plain message — database and
+provider errors no longer reach the browser. `/api/health` reports only whether a
+service is reachable. Uploaded media is served with a strict media content-type
+(anything else is forced to download) plus `nosniff` and a sandboxing CSP, so an
+uploaded file can never run as page content on our domain.
+
+## When the network is slow (and what the page does about it)
+
 Four reliability rules are now built in. They are the reason a page can no longer
 sit on "Loading…" forever.
 
