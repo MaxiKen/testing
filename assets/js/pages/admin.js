@@ -3,6 +3,7 @@ import { ApiService } from "../services/api-service.js";
 import { StorageService } from "../services/storage-service.js";
 import { toast } from "../components/notifications.js";
 import { confirmModal } from "../components/modal.js";
+import { formatDateTime } from "../utils/formatters.js";
 
 const gateEl = qs("#admin-gate");
 const appEl = qs("#admin-app");
@@ -342,14 +343,20 @@ function renderBookings() {
 
   if (!filtered.length) { wrap.innerHTML = `<p class="small">No bookings match your filter.</p>`; return; }
   wrap.innerHTML = `<table class="admin-table">
-    <thead><tr><th>Ref</th><th>Guest</th><th>Apartment</th><th>Dates</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead>
+    <thead><tr><th>Ref</th><th>Guest</th><th>Apartment</th><th>Dates</th><th>Total</th><th>Booked</th><th>Payment Date &amp; Time</th><th>Status</th><th>Actions</th></tr></thead>
     <tbody>
       ${filtered.map(b => `<tr>
-        <td><strong>${escapeHtml(b.reference)}</strong></td>
+        <td><strong>${escapeHtml(b.reference)}</strong>${b.paystack_ref ? `<br><small>${escapeHtml(b.paystack_ref)}</small>` : ""}</td>
         <td>${escapeHtml(b.guest_name)}<br><small>${escapeHtml(b.guest_email)}</small></td>
         <td>${escapeHtml(b.apartment_id)}</td>
         <td>${escapeHtml(fmtDate(b.check_in))} → ${escapeHtml(fmtDate(b.check_out))}</td>
         <td>${b.total_amount != null ? escapeHtml(fmtMoney(b.total_amount)) : "—"}</td>
+        <td>${escapeHtml(formatDateTime(b.created_at))}</td>
+        <td>${b.paid_at
+          ? `<strong>${escapeHtml(formatDateTime(b.paid_at))}</strong>`
+          : ["confirmed", "checked_in", "completed"].includes(b.status)
+            ? `<small>Paid — time not recorded</small>`
+            : `<small>Not paid yet</small>`}</td>
         <td>
           <select data-booking-status="${escapeHtml(b.id)}">
             ${["pending", "confirmed", "checked_in", "completed", "cancelled"].map(s =>

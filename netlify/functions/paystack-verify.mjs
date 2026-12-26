@@ -31,11 +31,19 @@ export default async (req) => {
           const sql = neon(dbUrl);
           const bookingRef = tx.metadata?.bookingReference || reference;
           const paidAmountNaira = Number(tx.amount || 0) / 100;
+          // Safe on older databases: create the timestamp columns if missing.
+          try {
+            await sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS paystack_ref TEXT`;
+            await sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ`;
+          } catch {}
+          const paidAt = tx.paid_at ? new Date(tx.paid_at).toISOString() : new Date().toISOString();
           if (paid) {
             // Only confirm if the Paystack-verified amount covers the booking total
             await sql`
               UPDATE bookings
-              SET status = 'confirmed'
+              SET status = 'confirmed',
+                  paid_at = COALESCE(paid_at, ${paidAt}::timestamptz),
+                  paystack_ref = COALESCE(paystack_ref, ${reference})
               WHERE (UPPER(reference) = UPPER(${bookingRef}) OR notes LIKE ${"%[paystack_ref:" + reference + "]%"})
                 AND (total_amount IS NULL OR ${paidAmountNaira} >= total_amount)
             `;

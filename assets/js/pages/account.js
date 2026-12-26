@@ -4,7 +4,7 @@ import { ApiService } from "../services/api-service.js";
 import { BookingService } from "../services/booking-service.js";
 import { ApartmentService } from "../services/apartment-service.js";
 import { propertyGridHTML } from "../components/property-card.js";
-import { formatPrice, formatDate, plural } from "../utils/formatters.js";
+import { formatPrice, formatDate, formatDateTime, plural } from "../utils/formatters.js";
 import { isEmail, isPhone, isRequired, setFieldError } from "../utils/validators.js";
 import { toast } from "../components/notifications.js";
 import { confirmModal } from "../components/modal.js";
@@ -187,9 +187,42 @@ if (editForm) {
 const bookingsRoot = qs("#my-bookings-root");
 if (bookingsRoot) {
   let tab = "upcoming";
+  let serverBookings = [];
+
+  /* Pull confirmed bookings (and their payment timestamps) from Neon so the
+     guest sees the same payment date + time as Admin and the receipt. */
+  const normalizeServerBooking = (b) => {
+    const name = String(b.guest_name || "").trim();
+    const [firstName, ...rest] = name.split(" ");
+    return {
+      reference: b.reference,
+      apartmentId: b.apartment_id,
+      checkIn: String(b.check_in || "").slice(0, 10),
+      checkOut: String(b.check_out || "").slice(0, 10),
+      status: b.status,
+      total: b.total_amount != null ? Number(b.total_amount) : 0,
+      guest: { firstName, lastName: rest.join(" "), email: b.guest_email, phone: b.guest_phone },
+      paidAt: b.paid_at || null,
+      createdAt: b.created_at || null,
+      fromServer: true,
+    };
+  };
+
+  async function loadServerBookings() {
+    const profile = StorageService.getProfile();
+    if (!StorageService.isLoggedIn() || !profile?.email) return [];
+    try {
+      const res = await ApiService.lookupBooking({ email: profile.email });
+      return (res.bookings || []).map(normalizeServerBooking);
+    } catch { return []; }
+  }
+
   function render() {
     const today = todayISO();
-    const all = BookingService.getGuestBookings();
+    const local = BookingService.getGuestBookings();
+    // Server rows win (they hold the real paid_at), local rows fill the gaps.
+    const seen = new Set(serverBookings.map(b => String(b.reference).toUpperCase()));
+    const all = [...serverBookings, ...local.filter(b => !seen.has(String(b.reference).toUpperCase()))];
     const groups = {
       upcoming: all.filter(b => b.status !== "cancelled" && b.checkOut >= today),
       past: all.filter(b => b.status !== "cancelled" && b.checkOut < today),
@@ -209,7 +242,12 @@ if (bookingsRoot) {
           <div class="flex-between"><h3 style="font-size:1.1rem">${a ? escapeHtml(a.name) : "Apartment"}</h3>
           <span class="badge ${b.status === "cancelled" ? "" : "badge-success"}">${escapeHtml(b.status)}</span></div>
           <p class="small">Reference <strong>${escapeHtml(b.reference)}</strong> ·
-            ${formatDate(b.checkIn)} → ${formatDate(b.checkOut)} · ${plural(b.nights, "night")}</p>
+            ${formatDate(b.checkIn)} → ${formatDate(b.checkOut)}${b.nights ? ` · ${plural(b.nights, "night")}` : ""}</p>
+          ${b.paidAt
+            ? `<p class="small">Payment <strong>${escapeHtml(formatDateTime(b.paidAt))}</strong> · ${escapeHtml(formatPrice(b.total))}</p>`
+            : b.status === "pending"
+              ? `<p class="small">Payment <em>not completed yet</em></p>`
+              : ""}
           <p class="price">${formatPrice(b.total)}</p>
         </div>
         <div style="display:grid;gap:.5rem">
@@ -231,6 +269,11 @@ if (bookingsRoot) {
   }
   qsa("[data-booking-tab]").forEach(b => b.onclick = () => { tab = b.dataset.bookingTab; render(); });
   render();
+  loadServerBookings().then(rows => {
+    if (!rows.length) return;
+    serverBookings = rows;
+    render();
+  });
 }
 
 /* Wishlist */
