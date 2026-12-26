@@ -130,7 +130,7 @@ Paths are resolved from the site root. Recommended: JPG/WebP,
 Add to the apartment's `videos` array:
 `{ title: "Full tour", src: "assets/videos/apartments/tour.mp4", poster: "assets/images/…/cover.jpg" }`.
 Hosted MP4 URLs also work. Empty array = no video section, no badge.
-The homepage automatically features the first apartment that has a video.
+The video plays on the apartment's own page; the homepage no longer features one.
 
 ## 10. Edit prices
 
@@ -197,7 +197,7 @@ Dynamic listings & counts, location autocomplete search, all filters
 guests, amenities, featured/verified/family/pet/offers, date
 availability), sorting, filter chips + clear-all, pagination,
 apartment details with gallery + lightbox (keyboard/swipe), video
-playback, availability calendar with min-stay and price calculation,
+playback on the apartment page, availability calendar with min-stay and price calculation,
 3-step booking with validation and price breakdown, booking lookup,
 wishlist, profile editing, booking history with
 tabs and cancellation, FAQ accordion, share/copy link, toasts,
@@ -357,7 +357,6 @@ something real to show — so nothing on the page reserves empty space.
 | Feature | Where it comes from | When it appears |
 |---|---|---|
 | **Hero photo collage** | Admin → Site Settings → *Home page hero photos* | Only when "Show the photo collage" is ticked **and** at least one photo is set. One photo uses the full width; three make the collage. |
-| **Video tour** | The first apartment with a video | Only when an apartment has a video. YouTube and Vimeo links play as embeds; an uploaded file keeps the normal player with a play/pause button. |
 | **Guest reviews** | Real reviews in the database | Only when there is at least one review. |
 
 **Videos:** the Admin video box accepts YouTube and Vimeo links, which cannot
