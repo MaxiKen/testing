@@ -354,7 +354,9 @@ function renderBookings() {
         <td>${escapeHtml(formatDateTime(b.created_at))}</td>
         <td>${b.paid_at
           ? `<strong>${escapeHtml(formatDateTime(b.paid_at))}</strong>`
-          : `<small>Not paid yet</small>`}</td>
+          : ["confirmed", "checked_in", "completed"].includes(b.status)
+            ? `<small>Paid — time not recorded</small>`
+            : `<small>Not paid yet</small>`}</td>
         <td>
           <select data-booking-status="${escapeHtml(b.id)}">
             ${["pending", "confirmed", "checked_in", "completed", "cancelled"].map(s =>
