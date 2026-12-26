@@ -231,7 +231,12 @@
             <label>Email <input type="email" id="set-email" placeholder="info@example.com"></label>
             <label>Address <input type="text" id="set-address" placeholder="Mabushi, Abuja"></label>
             <label>Instagram Handle <input type="text" id="set-ig" placeholder="@mosphat..."></label>
-            <label>Google Maps URL <input type="url" id="set-maps" placeholder="https://maps.google.com/..."></label>
+            <label>Google Maps URL
+              <div style="display:flex;gap:.45rem;flex-wrap:wrap">
+                <input type="url" id="set-maps" placeholder="https://maps.google.com/..." style="flex:1;min-width:160px">
+                <button class="btn btn-outline btn-sm" type="button" id="set-maps-gps-btn">Use my GPS</button>
+              </div>
+            </label>
           </div>
         </div>
         <div class="admin-card">

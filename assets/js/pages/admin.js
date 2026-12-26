@@ -761,11 +761,11 @@ function renderAptMapPreview(lat, lng) {
   const nLng = Number(lng);
   if (!Number.isFinite(nLat) || !Number.isFinite(nLng)) {
     el.innerHTML = `<iframe title="Map preview" width="100%" height="260" style="border:0;display:block;border-radius:8px" loading="lazy"
-      src="https://www.openstreetmap.org/export/embed.html?bbox=7.30,8.98,7.50,9.16&layer=mapnik"></iframe>`;
+      src="https://maps.google.com/maps?q=Mabushi,Abuja,Nigeria&z=13&output=embed"></iframe>`;
     return;
   }
   el.innerHTML = `<iframe title="Apartment pin preview" width="100%" height="260" style="border:0;display:block;border-radius:8px" loading="lazy"
-    src="https://www.openstreetmap.org/export/embed.html?bbox=${nLng - 0.01},${nLat - 0.008},${nLng + 0.01},${nLat + 0.008}&layer=mapnik&marker=${nLat},${nLng}"></iframe>`;
+    src="https://maps.google.com/maps?q=${nLat},${nLng}&z=16&output=embed"></iframe>`;
 }
 
 function setAptMapPin(lat, lng) {
@@ -829,6 +829,20 @@ function initAptMapPicker() {
 
   qs("#apt-map-clear-btn")?.addEventListener("click", clearAptMapPin);
 }
+
+qs("#set-maps-gps-btn")?.addEventListener("click", () => {
+  if (!navigator.geolocation) { toast("GPS is not supported in this browser."); return; }
+  toast("Getting your current location…");
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      const url = `https://www.google.com/maps/search/?api=1&query=${pos.coords.latitude.toFixed(6)},${pos.coords.longitude.toFixed(6)}`;
+      if (qs("#set-maps")) qs("#set-maps").value = url;
+      toast("Google Maps URL set to your current location.");
+    },
+    () => toast("Could not access GPS. Check browser location permissions."),
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+});
 
     initAptMapPicker();
     await loadAllData();
