@@ -4,4 +4,5 @@ Allow: /
 Disallow: /pages/profile.html
 Disallow: /pages/my-bookings.html
 Disallow: /pages/wishlist.html
+Disallow: /pages/reset-password.html
 Sitemap: https://mosphatluxuryapartment.com/sitemap.xml

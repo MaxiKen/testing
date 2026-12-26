@@ -27,7 +27,6 @@ function normalise(promo) {
     message: String(promo.text ?? promo.message ?? "").trim(),
     linkText: String(promo.linkText || "").trim(),
     linkUrl: String(promo.linkUrl || "").trim(),
-    scroll: promo.scroll !== false,
     startDate: promo.startDate || "",
     endDate: promo.endDate || "",
   };
@@ -94,10 +93,10 @@ export async function renderNotice(livePromo) {
     bar.remove();
   };
 
+  /* The bar sizes itself to the text and wraps when the message needs more room,
+     so a one-line promo stays a small pill. There is no marquee: text sliding
+     out of the bar left an empty coloured band behind, which read as a big
+     empty banner. */
   const main = document.querySelector("main");
   if (main) main.before(bar); else document.body.prepend(bar);
-
-  const track = bar.querySelector(".notice-track");
-  const span = track.firstElementChild;
-  if (n.scroll && span && span.textContent.length * 8 > track.clientWidth) bar.classList.add("notice-scroll");
 }

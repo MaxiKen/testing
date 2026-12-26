@@ -64,6 +64,87 @@ if (form) {
   form.addEventListener("input", renderSummary);
   renderSummary();
 
+  /* ---------- account: required before any booking or payment ---------- */
+  let account = null;
+  const accountSlot = qs("#account-slot");
+
+  const readSessionUser = async () => {
+    try {
+      const session = await ApiService.authSession();
+      const user = session?.user || session?.session?.user || null;
+      return user?.email ? user : null;
+    } catch {
+      return null;
+    }
+  };
+
+  function renderAccount() {
+    if (!accountSlot) return;
+    if (account) {
+      const emailField = qs("#guest-email");
+      if (emailField) {
+        emailField.value = account.email;
+        emailField.readOnly = true;
+        emailField.title = "Bookings always use your account email.";
+      }
+      accountSlot.innerHTML = `<p class="form-note">Paying as <strong>${escapeHtml(account.email)}</strong>. This booking, its receipt and any refund stay in this account. <a class="text-link" href="${pageUrl("login.html")}">Use a different account</a></p>`;
+      renderSummary();
+      return;
+    }
+    /* Keep whatever they have already typed if this runs twice. */
+    if (accountSlot.dataset.ready === "true") return;
+    accountSlot.dataset.ready = "true";
+    accountSlot.innerHTML = `
+      <p class="form-note">You need an account to pay — that is how your booking, receipt and any refund stay yours. It takes about 15 seconds and reuses the details you just entered.</p>
+      <div class="form-grid">
+        <div class="field"><label>Choose a password</label><input id="acct-password" type="password" autocomplete="new-password"><p class="field-note small muted">At least 8 characters.</p><p class="field-error"></p></div>
+        <div class="field"><label>Repeat password</label><input id="acct-confirm" type="password" autocomplete="new-password"><p class="field-error"></p></div>
+      </div>
+      <p class="small">Already have an account? <a class="text-link" href="${pageUrl("login.html")}">Log in first</a>, then come back here — your dates and details are kept while you do.</p>`;
+  }
+
+  /* Creates the account (or signs the guest in with the password they typed) and
+     returns it. Throws with a message the caller can show as-is. */
+  async function ensureAccount(guestName, guestEmail) {
+    if (account) return account;
+    const password = qs("#acct-password")?.value || "";
+    const confirm = qs("#acct-confirm")?.value || "";
+    let ok = setFieldError(qs("#acct-password"), password.length >= 8 ? "" : "Use at least 8 characters");
+    ok = setFieldError(qs("#acct-confirm"), password && confirm === password ? "" : "Passwords do not match") && ok;
+    if (!ok) throw new Error("Choose a password to create your account.");
+
+    try {
+      await ApiService.authSignUp(guestName, guestEmail, password);
+    } catch {
+      /* The email may already have an account: try the password they typed. */
+      try {
+        await ApiService.authSignIn(guestEmail, password);
+      } catch {
+        throw new Error("That email already has an account. Log in first, then come back — this page keeps your dates.");
+      }
+    }
+
+    account = { email: guestEmail, name: guestName };
+    const parts = guestName.split(/\s+/);
+    StorageService.saveProfile({
+      firstName: parts[0] || "",
+      lastName: parts.slice(1).join(" "),
+      email: guestEmail,
+      phone: qs("#guest-phone").value.trim(),
+      country: qs("#guest-country").value,
+      role: "guest",
+    });
+    StorageService.setLoggedIn(true);
+    renderAccount();
+    toast("Account created — you are signed in.");
+    return account;
+  }
+
+  (async () => {
+    account = await readSessionUser();
+    renderAccount();
+  })();
+
   let step = 1;
   function showStep(n) {
     step = n;
@@ -122,11 +203,17 @@ if (form) {
     const origText = submitBtn?.textContent || "Pay with Paystack";
     if (submitBtn) {
       submitBtn.disabled = true;
-      submitBtn.textContent = "Redirecting to Paystack…";
+      submitBtn.textContent = "Preparing your booking…";
     }
 
     try {
       const specialRequests = qs("#special-requests").value.trim();
+
+      /* Account first. The server refuses a booking or a payment that is not
+         attached to a signed-in guest, so this is the one gate, in the open. */
+      if (submitBtn) submitBtn.textContent = account ? "Reserving your stay…" : "Creating your account…";
+      await ensureAccount(guestName, guestEmail);
+      if (submitBtn) submitBtn.textContent = "Reserving your stay…";
 
       /* The server prices and validates the stay. Nothing is stored in this
          browser until it has accepted the booking, so a rejected request can
@@ -159,6 +246,7 @@ if (form) {
         total: Number(created.booking?.total_amount ?? q.total)
       });
 
+      if (submitBtn) submitBtn.textContent = "Opening Paystack…";
       const payment = await ApiService.paystackInit({
         email: guestEmail,
         amount: q.total,

@@ -136,6 +136,11 @@ function initPasswordToggles(root = document) {
 }
 initPasswordToggles();
 document.addEventListener("spa:navigated", () => initPasswordToggles());
+/* Password fields are also added later (the account step on the booking page),
+   so pick those up too. initPasswordToggles skips inputs it has already done. */
+if ("MutationObserver" in window) {
+  new MutationObserver(() => initPasswordToggles()).observe(document.body, { childList: true, subtree: true });
+}
 
 /* Load live site settings, theme colors & promo bar from Neon Postgres */
 let cachedLiveSettings = null;

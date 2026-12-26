@@ -1,7 +1,7 @@
 import { neon } from "@neondatabase/serverless";
 import crypto from "node:crypto";
 import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
-import { getSession, requireAdmin } from "./_lib/auth.mjs";
+import { getSession, requireAdmin, requireUser } from "./_lib/auth.mjs";
 
 const ALLOWED_STATUSES = new Set(["pending", "confirmed", "checked_in", "completed", "cancelled"]);
 
@@ -20,6 +20,7 @@ async function ensureTable(sql) {
       total_amount NUMERIC,
       status TEXT NOT NULL DEFAULT 'pending',
       notes TEXT,
+      user_id TEXT,
       paystack_ref TEXT,
       paid_at TIMESTAMPTZ,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -28,6 +29,8 @@ async function ensureTable(sql) {
   // Existing databases: add the payment timestamp columns in place.
   await sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS paystack_ref TEXT`;
   await sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ`;
+  /* Every booking — and therefore every payment — belongs to a guest account. */
+  await sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS user_id TEXT`;
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -90,6 +93,7 @@ export function redactBooking(row) {
   delete copy.guest_email;
   delete copy.guest_phone;
   delete copy.notes;
+  delete copy.user_id;
   return copy;
 }
 
@@ -183,9 +187,25 @@ export default async (req) => {
         return json({ ok: true, booking: cancelled[0] });
       }
 
+      /* No account, no booking: every stay and every payment is attached to a
+         real guest account, so the receipt always has an owner. */
+      const auth = await requireUser(req);
+      if (auth.error) {
+        return json({ ok: false, error: "Create an account or log in to complete your booking.", code: "account_required" }, 401);
+      }
+      const accountEmail = String(auth.user.email || "").trim().toLowerCase();
+      const accountId = String(auth.profile?.user_id || auth.user.id || accountEmail);
+
       const { apartmentId, guestName, guestEmail, guestPhone, checkIn, checkOut, guests, notes } = body;
       if (!apartmentId || !guestName || !guestEmail || !checkIn || !checkOut) {
         return badRequest("Missing required booking fields.");
+      }
+      if (String(guestEmail).trim().toLowerCase() !== accountEmail) {
+        return json({
+          ok: false,
+          error: `Bookings are tied to your account. Use ${accountEmail} — the email you are signed in with.`,
+          code: "email_mismatch",
+        }, 409);
       }
 
       /* Dates are validated here, not just in the calendar. */
@@ -247,8 +267,8 @@ export default async (req) => {
       const reference = body.reference || makeReference();
 
       const rows = await sql`
-        INSERT INTO bookings (id, reference, apartment_id, guest_name, guest_email, guest_phone, check_in, check_out, guests, total_amount, notes)
-        VALUES (${id}, ${reference}, ${apartmentId}, ${guestName}, ${guestEmail}, ${guestPhone || null}, ${checkIn}, ${checkOut}, ${guestCount}, ${priced.total}, ${notes || null})
+        INSERT INTO bookings (id, reference, apartment_id, guest_name, guest_email, guest_phone, check_in, check_out, guests, total_amount, notes, user_id)
+        VALUES (${id}, ${reference}, ${apartmentId}, ${guestName}, ${guestEmail}, ${guestPhone || null}, ${checkIn}, ${checkOut}, ${guestCount}, ${priced.total}, ${notes || null}, ${accountId})
         RETURNING *
       `;
       return json({ ok: true, booking: rows[0], quoted: priced }, 201);

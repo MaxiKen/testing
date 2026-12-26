@@ -74,6 +74,22 @@ export const ApiService = {
     return request("/api/auth/sign-out", { method: "POST" });
   },
 
+  /* Password reset. Neon Auth owns the tokens and the email; the link it sends
+     points back at our /pages/reset-password.html with ?token=... in the URL. */
+  authRequestPasswordReset(email, redirectTo) {
+    return request("/api/auth/request-password-reset", {
+      method: "POST",
+      body: JSON.stringify({ email, redirectTo }),
+    });
+  },
+
+  authResetPassword(token, newPassword) {
+    return request("/api/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify({ token, newPassword }),
+    });
+  },
+
   me() {
     return request("/api/me");
   },

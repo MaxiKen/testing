@@ -36,3 +36,5 @@ body{background:var(--color-bg)}
 .modal h3{margin-bottom:var(--space-3)}
 .modal-actions{display:flex;gap:var(--space-3);justify-content:flex-end;margin-top:var(--space-5);flex-wrap:wrap}
 .notice{background:#fbf0d7;border:1px solid #ecd9a8;color:#6b4e0e;border-radius:var(--radius);padding:var(--space-4);font-size:var(--fs-sm)}
+.notice-error{background:#fdeceb;border-color:#f0c2be;color:#8a1f1f}
+.notice a{color:inherit}

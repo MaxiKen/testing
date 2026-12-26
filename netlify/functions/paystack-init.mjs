@@ -1,6 +1,7 @@
 import { neon } from "@neondatabase/serverless";
 import crypto from "node:crypto";
 import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
+import { requireUser } from "./_lib/auth.mjs";
 
 export default async (req) => {
   if (req.method !== "POST") return badRequest("Method not allowed.", 405);
@@ -9,9 +10,16 @@ export default async (req) => {
   if (!secretKey) return badRequest("PAYSTACK_SECRET_KEY is not configured.", 500);
 
   const body = await req.json().catch(() => null);
-  if (!body || !body.email) {
-    return badRequest("email is required.");
+  if (!body) return badRequest("Invalid JSON body.");
+
+  /* A payment is only ever started for a signed-in guest, and only for a
+     booking that belongs to that account. */
+  const auth = await requireUser(req);
+  if (auth.error) {
+    return json({ ok: false, error: "Create an account or log in to pay for your booking.", code: "account_required" }, 401);
   }
+  const accountEmail = String(auth.user.email || "").trim().toLowerCase();
+  const accountId = String(auth.profile?.user_id || auth.user.id || accountEmail);
 
   const dbUrl = getDatabaseUrl();
   if (!dbUrl) return badRequest("DATABASE_URL is not configured.", 500);
@@ -23,12 +31,20 @@ export default async (req) => {
   try {
     const sql = neon(dbUrl);
     const rows = await sql`
-      SELECT total_amount FROM bookings
+      SELECT total_amount, guest_email, user_id FROM bookings
       WHERE UPPER(reference) = UPPER(${body.bookingReference})
       LIMIT 1
     `;
     if (!rows.length) {
       return badRequest("Booking reference not found.", 404);
+    }
+    /* Bookings written before accounts existed have no user_id: those fall back
+       to the email on the booking, which must still be the signed-in account. */
+    const ownerId = String(rows[0].user_id || "");
+    const ownerEmail = String(rows[0].guest_email || "").trim().toLowerCase();
+    const owns = ownerId ? ownerId === accountId : ownerEmail === accountEmail;
+    if (!owns) {
+      return json({ ok: false, error: "This booking belongs to a different account. Sign in with the account that made it.", code: "not_your_booking" }, 403);
     }
     if (rows[0].total_amount != null && Number(rows[0].total_amount) > 0) {
       chargeAmount = Number(rows[0].total_amount);
@@ -55,12 +71,12 @@ export default async (req) => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        email: String(body.email).trim(),
+        email: accountEmail,
         amount: amountKobo,
         currency: body.currency || "NGN",
         reference,
         callback_url: callbackUrl,
-        metadata: body.metadata || { bookingReference: reference },
+        metadata: { ...(body.metadata || {}), bookingReference: body.bookingReference, accountId, accountEmail },
       }),
     });
 
