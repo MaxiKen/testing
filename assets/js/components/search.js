@@ -2,11 +2,39 @@ import { qsa, pageUrl, todayISO, escapeHtml } from "../utils/helpers.js";
 import { LocationService } from "../services/location-service.js";
 import { StorageService } from "../services/storage-service.js";
 import { toast } from "./notifications.js";
+
 /* Wires every [data-search-form] on the page: dynamic location
-   autocomplete + date validation + redirect with query params. */
-export function initSearchForms() {
-  const suggestions = LocationService.suggestions();
-  qsa("[data-search-form]").forEach(form => {
+   autocomplete + date validation + redirect with query params.
+
+   Two things used to leak here. Each form added its own `document` click
+   listener to close the suggestion list, and the SPA router re-ran this over
+   the whole document on every navigation — so listeners and the footer's form
+   stacked up. Now one delegated document listener does the closing for every
+   form, each form is wired exactly once, and it can be scoped to a subtree. */
+
+/* Every open suggestion list, so one document listener can close them all. */
+const openLists = new Set();
+let outsideClickBound = false;
+
+function bindOutsideClick() {
+  if (outsideClickBound) return;
+  outsideClickBound = true;
+  document.addEventListener("click", event => {
+    openLists.forEach(entry => {
+      /* Forms from a page the guest has left are dropped, not kept alive. */
+      if (!entry.wrap.isConnected) { openLists.delete(entry); return; }
+      if (!entry.wrap.contains(event.target)) entry.list.classList.remove("open");
+    });
+  });
+}
+
+export function initSearchForms(root = document) {
+  bindOutsideClick();
+
+  qsa("[data-search-form]", root).forEach(form => {
+    if (form.dataset.searchBound === "true") return;
+    form.dataset.searchBound = "true";
+
     const locInput = form.querySelector("[name=location]");
     const checkIn = form.querySelector("[name=checkIn]");
     const checkOut = form.querySelector("[name=checkOut]");
@@ -17,20 +45,30 @@ export function initSearchForms() {
     if (locInput) {
       const wrap = locInput.closest(".autocomplete") || locInput.parentElement;
       const list = document.createElement("div");
-      list.className = "autocomplete-list"; list.setAttribute("role", "listbox");
+      list.className = "autocomplete-list";
+      list.setAttribute("role", "listbox");
       wrap.append(list);
+      const entry = { wrap, list };
+      openLists.add(entry);
+
       const show = () => {
+        /* Asked for now, not at boot: neighbourhoods are derived from the
+           apartment list, which may only just have arrived. */
+        const suggestions = LocationService.suggestions();
         const q = locInput.value.trim().toLowerCase();
-        const matches = suggestions.filter(s => !q || s.label.toLowerCase().includes(q) || s.sub.toLowerCase().includes(q));
+        const matches = suggestions.filter(s =>
+          !q || s.label.toLowerCase().includes(q) || s.sub.toLowerCase().includes(q));
         list.innerHTML = matches.length
           ? matches.map(s => `<button type="button" data-value="${escapeHtml(s.label)}">${escapeHtml(s.label)}<small>${escapeHtml(s.sub)}</small></button>`).join("")
           : `<button type="button" disabled>No matching location yet — try searching all apartments</button>`;
         list.classList.add("open");
-        list.querySelectorAll("[data-value]").forEach(b => b.onclick = () => { locInput.value = b.dataset.value; list.classList.remove("open"); });
+        list.querySelectorAll("[data-value]").forEach(b => b.onclick = () => {
+          locInput.value = b.dataset.value;
+          list.classList.remove("open");
+        });
       };
       locInput.addEventListener("input", show);
       locInput.addEventListener("focus", show);
-      document.addEventListener("click", e => { if (!wrap.contains(e.target)) list.classList.remove("open"); });
     }
 
     form.addEventListener("submit", e => {
@@ -52,6 +90,7 @@ export function initSearchForms() {
     });
   });
 }
+
 export function searchBarHTML({ compact = false, values = {} } = {}) {
   return `<form class="search-bar ${compact ? "compact" : ""}" data-search-form>
     <div class="field autocomplete">

@@ -5,6 +5,7 @@ import { qs, qsa } from "../utils/helpers.js";
 import { CONFIG } from "../config.js";
 import { closeMobileNav } from "./header.js";
 import { initSearchForms } from "./search.js";
+import { beginPageScope, endPageScope } from "../utils/page-scope.js";
 import { initNewsletterForms } from "./newsletter.js";
 
 let navSeq = 0;
@@ -29,14 +30,36 @@ function isInternalHtmlLink(a) {
   return true;
 }
 
+/* A soft navigation must finish too. Without a deadline a hanging request left
+   the guest on the old page with no indication that nothing was coming; the
+   caller treats any failure here as "do a normal page load instead". */
+const NAV_TIMEOUT = 12000;
+
 async function fetchPageHtml(url, signal) {
   // Always fetch fresh HTML (no in-memory reuse) so SPA navigation
   // can never show a stale copy after a deploy. Same file as direct load.
-  const res = await fetch(url.href, { signal, credentials: "same-origin", cache: "no-store" });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const contentType = res.headers.get("content-type") || "";
-  if (!contentType.includes("text/html")) throw new Error("Not HTML");
-  return await res.text();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), NAV_TIMEOUT);
+  const forward = () => controller.abort();
+  if (signal) {
+    if (signal.aborted) controller.abort();
+    else signal.addEventListener("abort", forward, { once: true });
+  }
+  try {
+    const res = await fetch(url.href, { signal: controller.signal, credentials: "same-origin", cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const contentType = res.headers.get("content-type") || "";
+    if (!contentType.includes("text/html")) throw new Error("Not HTML");
+    return await res.text();
+  } catch (err) {
+    /* Distinguish "the guest started another navigation" (silent, the newer
+       one wins) from "this request timed out" (fall back to a real page load). */
+    if (err?.name === "AbortError" && !signal?.aborted) throw new Error("Navigation timed out");
+    throw err;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener?.("abort", forward);
+  }
 }
 
 export function prefetchUrl(rawHref) {
@@ -91,7 +114,10 @@ function updateActiveNavLinks(pathname) {
 }
 
 function rebindMainHooks(main) {
-  initSearchForms();
+  /* Only the forms inside the freshly swapped <main>: the footer's search form
+     is still on screen and was wired at boot. Passing no root here used to
+     re-bind it on every navigation. */
+  initSearchForms(main);
 
   qsa("[data-config-phone]", main).forEach(el => { el.textContent = CONFIG.phone; el.href = `tel:${CONFIG.phoneHref}`; });
   qsa("[data-config-whatsapp]", main).forEach(el => { el.textContent = `Chat on WhatsApp — ${CONFIG.phone}`; el.href = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(CONFIG.whatsappMessage)}`; });
@@ -137,6 +163,9 @@ function loadPageScript(newDoc, targetUrl, seq) {
 async function performNavigation(url, { push = true } = {}) {
   if (currentAbort) currentAbort.abort();
   currentAbort = new AbortController();
+  /* Leaving the page: drop every listener the page script registered, so
+     handlers cannot pile up as the guest browses. */
+  endPageScope();
   const seq = ++navSeq;
 
   try {
@@ -162,6 +191,8 @@ async function performNavigation(url, { push = true } = {}) {
       curMain.replaceWith(newMain);
       if (push) history.pushState({ spaUrl: url.href }, "", url.href);
       updateActiveNavLinks(url.pathname);
+      /* The new page's own lifetime starts here, before any of its script runs. */
+      beginPageScope();
       rebindMainHooks(newMain);
       loadPageScript(newDoc, url, seq);
 

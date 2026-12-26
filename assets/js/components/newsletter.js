@@ -3,6 +3,7 @@
    navigation, so the wiring lives here instead of being duplicated in app.js and
    router.js. Submitting really saves the address (POST /api/newsletter). */
 import { toast } from "./notifications.js";
+import { fetchJSON } from "../utils/net.js";
 
 export function initNewsletterForms(root = document) {
   root.querySelectorAll("[data-newsletter]").forEach(form => {
@@ -19,14 +20,13 @@ export function initNewsletterForms(root = document) {
       const label = button?.textContent;
       if (button) { button.disabled = true; button.textContent = "Joining…"; }
       try {
-        const res = await fetch("/api/newsletter", {
+        /* Bounded, and never retried: one sign-up per press. */
+        const data = await fetchJSON("/api/newsletter", {
           method: "POST",
-          credentials: "same-origin",
+          timeout: 15000,
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ email, source: location.pathname }),
         });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.message || data.error || "Could not join right now.");
         toast(data.alreadySubscribed
           ? "You're already on the list — we'll be in touch."
           : "Thanks for joining! We'll keep you updated with new stays and offers.");

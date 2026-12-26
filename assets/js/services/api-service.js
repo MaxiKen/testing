@@ -1,28 +1,24 @@
 /* Frontend API client for Netlify Functions backed by Neon
    (Postgres, Auth, Object Storage). Uses relative /api/* URLs so
-   zero secret keys ever exist in the browser. */
+   zero secret keys ever exist in the browser.
 
-async function request(path, options = {}) {
-  const { headers: optHeaders, ...rest } = options;
-  const res = await fetch(path, {
-    credentials: "same-origin",
+   Every call goes through utils/net.js, so every call has a deadline: a request
+   that never answers can no longer leave a button saying "Saving…" forever or a
+   page waiting on data that will not come. GETs are retried once; writes are
+   not, so a booking or a payment is never submitted twice. */
+import { fetchJSON } from "../utils/net.js";
+
+function request(path, options = {}) {
+  const { headers: optHeaders, timeout, retry, ...rest } = options;
+  return fetchJSON(path, {
+    timeout: timeout ?? 15000,
+    ...(retry != null ? { retry } : {}),
     headers: {
       ...(rest.body ? { "content-type": "application/json" } : {}),
       ...(optHeaders || {}),
     },
     ...rest,
   });
-  const text = await res.text();
-  let data = {};
-  try {
-    data = text ? JSON.parse(text) : {};
-  } catch {
-    data = text ? { message: text.slice(0, 200) } : {};
-  }
-  if (!res.ok) {
-    throw new Error(data.message || data.error || `Request failed (${res.status})`);
-  }
-  return data;
 }
 
 export const ApiService = {

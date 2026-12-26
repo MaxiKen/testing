@@ -1,10 +1,13 @@
 import { qs, escapeHtml, pageUrl } from "../utils/helpers.js";
-import { REVIEWS } from "../data/reviews.js";
+import { REVIEWS, onReviewsChanged, reviewsReady, refreshReviews } from "../data/reviews.js";
 import { ApartmentService } from "../services/apartment-service.js";
 import { renderPagination, paginate } from "../components/pagination.js";
 import { formatDate } from "../utils/formatters.js";
+import { onApartmentsChanged } from "../data/apartments.js";
 import { isEmail, isRequired, setFieldError } from "../utils/validators.js";
 import { toast } from "../components/notifications.js";
+import { showLoading, showError } from "../components/data-state.js";
+import { friendlyMessage } from "../utils/net.js";
 import { CONFIG } from "../config.js";
 
 /* Contact form — opens WhatsApp directly with name, subject, and message */
@@ -30,19 +33,25 @@ contactForm?.addEventListener("submit", e => {
 
 /* Reviews page */
 const reviewsRoot = qs("#reviews-root");
-if (reviewsRoot) {
-  if (!REVIEWS.length) {
-    reviewsRoot.innerHTML = `<div class="empty-state">
-      <h3>No published reviews yet</h3>
-      <p>We only publish genuine feedback from completed stays. Once guests have stayed
-         with us and shared their experience, their reviews and ratings will appear here.</p>
-      <a class="btn btn-primary" href="${pageUrl("apartments.html")}">Explore apartments</a></div>`;
-  } else {
+if (reviewsRoot) startReviewsPage(reviewsRoot);
+
+function startReviewsPage(root) {
+  function renderList() {
+    if (!REVIEWS.length) {
+      root.innerHTML = `<div class="empty-state">
+        <h3>No published reviews yet</h3>
+        <p>We only publish genuine feedback from completed stays. Once guests have stayed
+           with us and shared their experience, their reviews and ratings will appear here.</p>
+        <a class="btn btn-primary" href="${pageUrl("apartments.html")}">Explore apartments</a></div>`;
+      return;
+    }
+
     let page = 1; const pageSize = 9;
     const avg = (REVIEWS.reduce((s, r) => s + r.rating, 0) / REVIEWS.length).toFixed(1);
+
     function render() {
       const totalPages = Math.ceil(REVIEWS.length / pageSize);
-      reviewsRoot.innerHTML = `
+      root.innerHTML = `
         <div class="card info-card" style="margin-bottom:1.6rem">
           <div class="stat-row">
             <div class="stat"><b>${avg} / 5</b>Average rating</div>
@@ -70,6 +79,30 @@ if (reviewsRoot) {
       renderPagination(qs("#reviews-pagination"), { page, totalPages,
         total: REVIEWS.length, pageSize, onPage: p => { page = p; render(); } });
     }
+
     render();
+    /* Each review names the apartment it is about; that name comes from the
+       live inventory, so redraw once it has arrived (and on a retry). */
+    onApartmentsChanged(render);
+    onReviewsChanged(render);
   }
+
+  /* The review list is a real request (GET /api/reviews), so it gets the same
+     three states as everything else: loading, loaded, or "try again". */
+  async function load() {
+    showLoading(root, "Loading reviews…");
+    const result = await reviewsReady;
+    if (result.ok) { root.removeAttribute("aria-busy"); renderList(); return; }
+    showError(root, {
+      title: "We could not load the reviews",
+      message: friendlyMessage(result.error),
+      onRetry: async () => {
+        showLoading(root, "Loading reviews…");
+        const retry = await refreshReviews();
+        if (retry.ok) renderList();
+        else showError(root, { title: "We could not load the reviews", message: friendlyMessage(retry.error) });
+      },
+    });
+  }
+  load();
 }

@@ -8,266 +8,300 @@ import { StorageService } from "../services/storage-service.js";
 import { formatPrice, formatDate, formatDateTime, plural } from "../utils/formatters.js";
 import { isEmail, isPhone, isRequired, setFieldError } from "../utils/validators.js";
 import { toast } from "../components/notifications.js";
+import { apartmentsReady } from "../data/apartments.js";
+import { showError } from "../components/data-state.js";
+import { friendlyMessage } from "../utils/net.js";
 
 /* ---------- Booking journey ---------- */
 const form = qs("#booking-form");
 if (form) {
-  const apartments = ApartmentService.getAll();
-  const select = qs("#bk-apartment");
-  select.innerHTML = apartments.map(a =>
-    `<option value="${a.slug}">${escapeHtml(a.name)} — ${escapeHtml(a.neighbourhood)}, ${escapeHtml(a.city)}</option>`).join("");
-  if (getParam("slug")) select.value = getParam("slug");
-  qs("#bk-checkin").value = getParam("checkIn");
-  qs("#bk-checkout").value = getParam("checkOut");
-  qs("#bk-checkin").min = todayISO(); qs("#bk-checkout").min = todayISO();
-  const guests = +getParam("guests") || 2;
-  qs("#bk-adults").value = Math.max(1, guests);
+  /* The whole journey reads the live apartment list, so wait for the shared
+     /api/apartments request — bounded — and say so while it is in flight. A
+     failed request gets a real "try again" instead of an empty dropdown. */
+  const loadingNote = document.createElement("p");
+  loadingNote.className = "small muted";
+  loadingNote.setAttribute("role", "status");
+  loadingNote.textContent = "Loading apartments…";
+  const instrument = form.querySelector(".steps");
+  if (instrument) instrument.after(loadingNote); else form.prepend(loadingNote);
 
-  const profile = StorageService.getProfile();
-  if (profile) {
-    qs("#guest-first").value = profile.firstName || "";
-    qs("#guest-last").value = profile.lastName || "";
-    qs("#guest-email").value = profile.email || "";
-    qs("#guest-phone").value = profile.phone || "";
-    qs("#guest-country").value = profile.country || "Nigeria";
-  }
+  const inventory = await apartmentsReady;
+  loadingNote.remove();
 
-  const current = () => ApartmentService.getBySlug(select.value) || apartments[0];
-  function renderSummary() {
-    const a = current(); if (!a) return;
-    const checkIn = qs("#bk-checkin").value, checkOut = qs("#bk-checkout").value;
-    const nights = checkIn && checkOut ? Math.max(nightsBetween(checkIn, checkOut), 0) : 0;
-    const q = ApartmentService.quote(a, nights);
-    const adults = +qs("#bk-adults").value || 0, children = +qs("#bk-children").value || 0;
-    qs("#booking-summary").innerHTML = `
-      ${a.images?.[0] ? `<img src="${assetUrl(a.images[0].src)}" alt="${escapeHtml(a.images[0].alt)}">` : ""}
-      <div class="summary-body">
-        <div><h3 style="font-size:1.15rem">${escapeHtml(a.name)}</h3>
-        <p class="small">${escapeHtml(a.neighbourhood)}, ${escapeHtml(a.city)}</p></div>
-        <dl class="kv" style="grid-template-columns:110px 1fr">
-          <dt>Check-in</dt><dd>${checkIn ? formatDate(checkIn) : "Select date"}</dd>
-          <dt>Check-out</dt><dd>${checkOut ? formatDate(checkOut) : "Select date"}</dd>
-          <dt>Guests</dt><dd>${adults} adult${adults === 1 ? "" : "s"}${children ? `, ${children} child${children === 1 ? "" : "ren"}` : ""}</dd>
-        </dl>
-        <div class="price-lines">
-          ${nights ? `<div><span>${formatPrice(q.nightly)} × ${plural(nights, "night")}</span><span>${formatPrice(q.subtotal)}</span></div>
-            ${q.discount ? `<div><span>Discount</span><span>−${formatPrice(q.discount)}</span></div>` : ""}
-            ${q.cleaning ? `<div><span>Cleaning fee</span><span>${formatPrice(q.cleaning)}</span></div>` : ""}
-            ${q.deposit ? `<div><span>Refundable deposit (separate)</span><span>${formatPrice(q.deposit)}</span></div>` : ""}
-            <div class="price-total"><span>Total</span><span>${formatPrice(q.total)}</span></div>`
-          : `<p class="form-note">Select dates to see pricing.</p>`}
-        </div>
-      </div>`;
-    return { a, checkIn, checkOut, nights, q, adults, children };
-  }
-  form.addEventListener("change", renderSummary);
-  form.addEventListener("input", renderSummary);
-  renderSummary();
-
-  /* ---------- account: required before any booking or payment ---------- */
-  let account = null;
-  const accountSlot = qs("#account-slot");
-
-  const readSessionUser = async () => {
-    try {
-      const session = await ApiService.authSession();
-      const user = session?.user || session?.session?.user || null;
-      return user?.email ? user : null;
-    } catch {
-      return null;
-    }
-  };
-
-  function renderAccount() {
-    if (!accountSlot) return;
-    if (account) {
-      const emailField = qs("#guest-email");
-      if (emailField) {
-        emailField.value = account.email;
-        emailField.readOnly = true;
-        emailField.title = "Bookings always use your account email.";
-      }
-      accountSlot.innerHTML = `<p class="form-note">Paying as <strong>${escapeHtml(account.email)}</strong>. This booking, its receipt and any refund stay in this account. <a class="text-link" href="${pageUrl("login.html")}">Use a different account</a></p>`;
-      renderSummary();
-      return;
-    }
-    /* Keep whatever they have already typed if this runs twice. */
-    if (accountSlot.dataset.ready === "true") return;
-    accountSlot.dataset.ready = "true";
-    accountSlot.innerHTML = `
-      <p class="form-note">You need an account to pay — that is how your booking, receipt and any refund stay yours. It takes about 15 seconds and reuses the details you just entered.</p>
-      <div class="form-grid">
-        <div class="field"><label>Choose a password</label><input id="acct-password" type="password" autocomplete="new-password"><p class="field-note small muted">At least 8 characters.</p><p class="field-error"></p></div>
-        <div class="field"><label>Repeat password</label><input id="acct-confirm" type="password" autocomplete="new-password"><p class="field-error"></p></div>
-      </div>
-      <p class="small">Already have an account? <a class="text-link" href="${pageUrl("login.html")}">Log in first</a>, then come back here — your dates and details are kept while you do.</p>`;
-  }
-
-  /* Creates the account (or signs the guest in with the password they typed) and
-     returns it. Throws with a message the caller can show as-is. */
-  async function ensureAccount(guestName, guestEmail) {
-    if (account) return account;
-    const password = qs("#acct-password")?.value || "";
-    const confirm = qs("#acct-confirm")?.value || "";
-    let ok = setFieldError(qs("#acct-password"), password.length >= 8 ? "" : "Use at least 8 characters");
-    ok = setFieldError(qs("#acct-confirm"), password && confirm === password ? "" : "Passwords do not match") && ok;
-    if (!ok) throw new Error("Choose a password to create your account.");
-
-    try {
-      await ApiService.authSignUp(guestName, guestEmail, password);
-    } catch {
-      /* The email may already have an account: try the password they typed. */
-      try {
-        await ApiService.authSignIn(guestEmail, password);
-      } catch {
-        throw new Error("That email already has an account. Log in first, then come back — this page keeps your dates.");
-      }
-    }
-
-    account = { email: guestEmail, name: guestName };
-    const parts = guestName.split(/\s+/);
-    StorageService.saveProfile({
-      firstName: parts[0] || "",
-      lastName: parts.slice(1).join(" "),
-      email: guestEmail,
-      phone: qs("#guest-phone").value.trim(),
-      country: qs("#guest-country").value,
-      role: "guest",
+  if (!inventory.ok) {
+    /* Offer the same request once more without losing the page; the reload is
+       only the last resort when the retry itself fails. */
+    showError(form, {
+      title: "We could not load the apartments",
+      message: friendlyMessage(inventory.error),
+      retryLabel: "Try again",
+      onRetry: () => location.reload(),
     });
-    StorageService.setLoggedIn(true);
-    renderAccount();
-    toast("Account created — you are signed in.");
-    return account;
-  }
+  } else if (!ApartmentService.getAll().length) {
+    /* An empty list is not a failure — but a form with nothing to book is a
+       dead end, so say so and point at the people who can help. */
+    showError(form, {
+      title: "Nothing is bookable right now",
+      message: "Our apartments are being updated. Message us and we will help you find dates.",
+    });
+  } else {
+    const apartments = ApartmentService.getAll();
+    const select = qs("#bk-apartment");
+    select.innerHTML = apartments.map(a =>
+      `<option value="${a.slug}">${escapeHtml(a.name)} — ${escapeHtml(a.neighbourhood)}, ${escapeHtml(a.city)}</option>`).join("");
+    if (getParam("slug")) select.value = getParam("slug");
+    qs("#bk-checkin").value = getParam("checkIn");
+    qs("#bk-checkout").value = getParam("checkOut");
+    qs("#bk-checkin").min = todayISO(); qs("#bk-checkout").min = todayISO();
+    const guests = +getParam("guests") || 2;
+    qs("#bk-adults").value = Math.max(1, guests);
 
-  (async () => {
-    account = await readSessionUser();
-    renderAccount();
-  })();
-
-  let step = 1;
-  function showStep(n) {
-    step = n;
-    qsa(".booking-step").forEach((el, i) => el.classList.toggle("active", i === n - 1));
-    qsa(".step-pill").forEach((el, i) => el.classList.toggle("active", i === n - 1));
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-  function validStep1() {
-    const { a, checkIn, checkOut, adults, children } = renderSummary();
-    let ok = true;
-    ok = setFieldError(qs("#bk-checkin"), checkIn ? "" : "Select a check-in date") && ok;
-    ok = setFieldError(qs("#bk-checkout"), checkOut ? "" : "Select a check-out date") && ok;
-    if (!ok) return false;
-    const check = AvailabilityService.check(a, checkIn, checkOut);
-    if (!check.available) { toast(check.reason); return false; }
-    if (adults < 1) { toast("At least one adult is required."); return false; }
-    if (adults + children > a.maxGuests) {
-      toast(`This apartment sleeps a maximum of ${a.maxGuests} guests.`); return false;
-    }
-    return true;
-  }
-  function validStep2() {
-    let ok = true;
-    ok = setFieldError(qs("#guest-first"), isRequired(qs("#guest-first").value) ? "" : "Enter your first name") && ok;
-    ok = setFieldError(qs("#guest-last"), isRequired(qs("#guest-last").value) ? "" : "Enter your last name") && ok;
-    ok = setFieldError(qs("#guest-email"), isEmail(qs("#guest-email").value) ? "" : "Enter a valid email address") && ok;
-    ok = setFieldError(qs("#guest-phone"), isPhone(qs("#guest-phone").value) ? "" : "Enter a valid phone number, e.g. +234 801 234 5678") && ok;
-    return ok;
-  }
-  qsa("[data-next]").forEach(b => b.onclick = () => {
-    if (step === 1 && !validStep1()) return;
-    if (step === 2 && !validStep2()) return;
-    if (step === 2) { /* fill review */
-      const { a, checkIn, checkOut, nights, q } = renderSummary();
-      qs("#review-slot").innerHTML = `
-        <dl class="kv">
-          <dt>Apartment</dt><dd>${escapeHtml(a.name)}, ${escapeHtml(a.neighbourhood)}, ${escapeHtml(a.city)}</dd>
-          <dt>Dates</dt><dd>${formatDate(checkIn)} → ${formatDate(checkOut)} (${plural(nights, "night")})</dd>
-          <dt>Guest</dt><dd>${escapeHtml(qs("#guest-first").value)} ${escapeHtml(qs("#guest-last").value)} · ${escapeHtml(qs("#guest-email").value)} · ${escapeHtml(qs("#guest-phone").value)}</dd>
-          <dt>Total</dt><dd><strong>${formatPrice(q.total)}</strong>${q.deposit ? ` + ${formatPrice(q.deposit)} refundable deposit` : ""}</dd>
-        </dl>`;
-    }
-    showStep(Math.min(step + 1, 3));
-  });
-  qsa("[data-back]").forEach(b => b.onclick = () => showStep(Math.max(step - 1, 1)));
-
-  form.addEventListener("submit", async e => {
-    e.preventDefault();
-    if (!validStep1() || !validStep2()) { showStep(1); return; }
-    if (!qs("#agree-terms").checked) { toast("Please agree to the terms to continue."); return; }
-    const { a, checkIn, checkOut, nights, q, adults, children } = renderSummary();
-    const guestName = `${qs("#guest-first").value.trim()} ${qs("#guest-last").value.trim()}`.trim();
-    const guestEmail = qs("#guest-email").value.trim();
-    const guestPhone = qs("#guest-phone").value.trim();
-    const submitBtn = form.querySelector('button[type="submit"]');
-    const origText = submitBtn?.textContent || "Pay with Paystack";
-    if (submitBtn) {
-      submitBtn.disabled = true;
-      submitBtn.textContent = "Preparing your booking…";
+    const profile = StorageService.getProfile();
+    if (profile) {
+      qs("#guest-first").value = profile.firstName || "";
+      qs("#guest-last").value = profile.lastName || "";
+      qs("#guest-email").value = profile.email || "";
+      qs("#guest-phone").value = profile.phone || "";
+      qs("#guest-country").value = profile.country || "Nigeria";
     }
 
-    try {
-      const specialRequests = qs("#special-requests").value.trim();
+    const current = () => ApartmentService.getBySlug(select.value) || apartments[0];
+    function renderSummary() {
+      const a = current(); if (!a) return;
+      const checkIn = qs("#bk-checkin").value, checkOut = qs("#bk-checkout").value;
+      const nights = checkIn && checkOut ? Math.max(nightsBetween(checkIn, checkOut), 0) : 0;
+      const q = ApartmentService.quote(a, nights);
+      const adults = +qs("#bk-adults").value || 0, children = +qs("#bk-children").value || 0;
+      qs("#booking-summary").innerHTML = `
+        ${a.images?.[0] ? `<img src="${assetUrl(a.images[0].src)}" alt="${escapeHtml(a.images[0].alt)}">` : ""}
+        <div class="summary-body">
+          <div><h3 style="font-size:1.15rem">${escapeHtml(a.name)}</h3>
+          <p class="small">${escapeHtml(a.neighbourhood)}, ${escapeHtml(a.city)}</p></div>
+          <dl class="kv" style="grid-template-columns:110px 1fr">
+            <dt>Check-in</dt><dd>${checkIn ? formatDate(checkIn) : "Select date"}</dd>
+            <dt>Check-out</dt><dd>${checkOut ? formatDate(checkOut) : "Select date"}</dd>
+            <dt>Guests</dt><dd>${adults} adult${adults === 1 ? "" : "s"}${children ? `, ${children} child${children === 1 ? "" : "ren"}` : ""}</dd>
+          </dl>
+          <div class="price-lines">
+            ${nights ? `<div><span>${formatPrice(q.nightly)} × ${plural(nights, "night")}</span><span>${formatPrice(q.subtotal)}</span></div>
+              ${q.discount ? `<div><span>Discount</span><span>−${formatPrice(q.discount)}</span></div>` : ""}
+              ${q.cleaning ? `<div><span>Cleaning fee</span><span>${formatPrice(q.cleaning)}</span></div>` : ""}
+              ${q.deposit ? `<div><span>Refundable deposit (separate)</span><span>${formatPrice(q.deposit)}</span></div>` : ""}
+              <div class="price-total"><span>Total</span><span>${formatPrice(q.total)}</span></div>`
+            : `<p class="form-note">Select dates to see pricing.</p>`}
+          </div>
+        </div>`;
+      return { a, checkIn, checkOut, nights, q, adults, children };
+    }
+    form.addEventListener("change", renderSummary);
+    form.addEventListener("input", renderSummary);
+    renderSummary();
 
-      /* Account first. The server refuses a booking or a payment that is not
-         attached to a signed-in guest, so this is the one gate, in the open. */
-      if (submitBtn) submitBtn.textContent = account ? "Reserving your stay…" : "Creating your account…";
-      await ensureAccount(guestName, guestEmail);
-      if (submitBtn) submitBtn.textContent = "Reserving your stay…";
+    /* ---------- account: required before any booking or payment ---------- */
+    let account = null;
+    const accountSlot = qs("#account-slot");
 
-      /* The server prices and validates the stay. Nothing is stored in this
-         browser until it has accepted the booking, so a rejected request can
-         never leave a phantom booking in My Bookings. */
-      const created = await ApiService.createBooking({
-        apartmentId: a.id,
-        guestName,
-        guestEmail,
-        guestPhone,
-        checkIn,
-        checkOut,
-        guests: adults + children,
-        totalAmount: q.total,
-        notes: specialRequests,
-      });
-      const bookingRef = created.booking?.reference;
-      if (!bookingRef) throw new Error("The booking could not be saved. Please try again.");
+    const readSessionUser = async () => {
+      try {
+        const session = await ApiService.authSession();
+        const user = session?.user || session?.session?.user || null;
+        return user?.email ? user : null;
+      } catch {
+        return null;
+      }
+    };
 
-      BookingService.create({
-        reference: bookingRef,
-        apartmentId: a.id, checkIn, checkOut, adults, children, nights,
-        specialRequests,
-        paymentMethod: "Paystack",
-        guest: {
-          firstName: qs("#guest-first").value.trim(),
-          lastName: qs("#guest-last").value.trim(),
-          email: guestEmail, phone: guestPhone,
-          country: qs("#guest-country").value
-        },
-        total: Number(created.booking?.total_amount ?? q.total)
-      });
-
-      if (submitBtn) submitBtn.textContent = "Opening Paystack…";
-      const payment = await ApiService.paystackInit({
-        email: guestEmail,
-        amount: q.total,
-        reference: bookingRef,
-        bookingReference: bookingRef,
-        metadata: { bookingReference: bookingRef, apartmentId: a.id },
-      });
-
-      if (payment.authorizationUrl) {
-        location.href = payment.authorizationUrl;
+    function renderAccount() {
+      if (!accountSlot) return;
+      if (account) {
+        const emailField = qs("#guest-email");
+        if (emailField) {
+          emailField.value = account.email;
+          emailField.readOnly = true;
+          emailField.title = "Bookings always use your account email.";
+        }
+        accountSlot.innerHTML = `<p class="form-note">Paying as <strong>${escapeHtml(account.email)}</strong>. This booking, its receipt and any refund stay in this account. <a class="text-link" href="${pageUrl("login.html")}">Use a different account</a></p>`;
+        renderSummary();
         return;
       }
-      location.href = `${pageUrl("booking-success.html")}?ref=${encodeURIComponent(bookingRef)}`;
-    } catch (err) {
-      toast(err.message || "Could not start payment. Please try again.");
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = origText;
-      }
+      /* Keep whatever they have already typed if this runs twice. */
+      if (accountSlot.dataset.ready === "true") return;
+      accountSlot.dataset.ready = "true";
+      accountSlot.innerHTML = `
+        <p class="form-note">You need an account to pay — that is how your booking, receipt and any refund stay yours. It takes about 15 seconds and reuses the details you just entered.</p>
+        <div class="form-grid">
+          <div class="field"><label>Choose a password</label><input id="acct-password" type="password" autocomplete="new-password"><p class="field-note small muted">At least 8 characters.</p><p class="field-error"></p></div>
+          <div class="field"><label>Repeat password</label><input id="acct-confirm" type="password" autocomplete="new-password"><p class="field-error"></p></div>
+        </div>
+        <p class="small">Already have an account? <a class="text-link" href="${pageUrl("login.html")}">Log in first</a>, then come back here — your dates and details are kept while you do.</p>`;
     }
-  });
+
+    /* Creates the account (or signs the guest in with the password they typed) and
+       returns it. Throws with a message the caller can show as-is. */
+    async function ensureAccount(guestName, guestEmail) {
+      if (account) return account;
+      const password = qs("#acct-password")?.value || "";
+      const confirm = qs("#acct-confirm")?.value || "";
+      let ok = setFieldError(qs("#acct-password"), password.length >= 8 ? "" : "Use at least 8 characters");
+      ok = setFieldError(qs("#acct-confirm"), password && confirm === password ? "" : "Passwords do not match") && ok;
+      if (!ok) throw new Error("Choose a password to create your account.");
+
+      try {
+        await ApiService.authSignUp(guestName, guestEmail, password);
+      } catch {
+        /* The email may already have an account: try the password they typed. */
+        try {
+          await ApiService.authSignIn(guestEmail, password);
+        } catch {
+          throw new Error("That email already has an account. Log in first, then come back — this page keeps your dates.");
+        }
+      }
+
+      account = { email: guestEmail, name: guestName };
+      const parts = guestName.split(/\s+/);
+      StorageService.saveProfile({
+        firstName: parts[0] || "",
+        lastName: parts.slice(1).join(" "),
+        email: guestEmail,
+        phone: qs("#guest-phone").value.trim(),
+        country: qs("#guest-country").value,
+        role: "guest",
+      });
+      StorageService.setLoggedIn(true);
+      renderAccount();
+      toast("Account created — you are signed in.");
+      return account;
+    }
+
+    (async () => {
+      account = await readSessionUser();
+      renderAccount();
+    })();
+
+    let step = 1;
+    function showStep(n) {
+      step = n;
+      qsa(".booking-step").forEach((el, i) => el.classList.toggle("active", i === n - 1));
+      qsa(".step-pill").forEach((el, i) => el.classList.toggle("active", i === n - 1));
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    function validStep1() {
+      const { a, checkIn, checkOut, adults, children } = renderSummary();
+      let ok = true;
+      ok = setFieldError(qs("#bk-checkin"), checkIn ? "" : "Select a check-in date") && ok;
+      ok = setFieldError(qs("#bk-checkout"), checkOut ? "" : "Select a check-out date") && ok;
+      if (!ok) return false;
+      const check = AvailabilityService.check(a, checkIn, checkOut);
+      if (!check.available) { toast(check.reason); return false; }
+      if (adults < 1) { toast("At least one adult is required."); return false; }
+      if (adults + children > a.maxGuests) {
+        toast(`This apartment sleeps a maximum of ${a.maxGuests} guests.`); return false;
+      }
+      return true;
+    }
+    function validStep2() {
+      let ok = true;
+      ok = setFieldError(qs("#guest-first"), isRequired(qs("#guest-first").value) ? "" : "Enter your first name") && ok;
+      ok = setFieldError(qs("#guest-last"), isRequired(qs("#guest-last").value) ? "" : "Enter your last name") && ok;
+      ok = setFieldError(qs("#guest-email"), isEmail(qs("#guest-email").value) ? "" : "Enter a valid email address") && ok;
+      ok = setFieldError(qs("#guest-phone"), isPhone(qs("#guest-phone").value) ? "" : "Enter a valid phone number, e.g. +234 801 234 5678") && ok;
+      return ok;
+    }
+    qsa("[data-next]").forEach(b => b.onclick = () => {
+      if (step === 1 && !validStep1()) return;
+      if (step === 2 && !validStep2()) return;
+      if (step === 2) { /* fill review */
+        const { a, checkIn, checkOut, nights, q } = renderSummary();
+        qs("#review-slot").innerHTML = `
+          <dl class="kv">
+            <dt>Apartment</dt><dd>${escapeHtml(a.name)}, ${escapeHtml(a.neighbourhood)}, ${escapeHtml(a.city)}</dd>
+            <dt>Dates</dt><dd>${formatDate(checkIn)} → ${formatDate(checkOut)} (${plural(nights, "night")})</dd>
+            <dt>Guest</dt><dd>${escapeHtml(qs("#guest-first").value)} ${escapeHtml(qs("#guest-last").value)} · ${escapeHtml(qs("#guest-email").value)} · ${escapeHtml(qs("#guest-phone").value)}</dd>
+            <dt>Total</dt><dd><strong>${formatPrice(q.total)}</strong>${q.deposit ? ` + ${formatPrice(q.deposit)} refundable deposit` : ""}</dd>
+          </dl>`;
+      }
+      showStep(Math.min(step + 1, 3));
+    });
+    qsa("[data-back]").forEach(b => b.onclick = () => showStep(Math.max(step - 1, 1)));
+
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      if (!validStep1() || !validStep2()) { showStep(1); return; }
+      if (!qs("#agree-terms").checked) { toast("Please agree to the terms to continue."); return; }
+      const { a, checkIn, checkOut, nights, q, adults, children } = renderSummary();
+      const guestName = `${qs("#guest-first").value.trim()} ${qs("#guest-last").value.trim()}`.trim();
+      const guestEmail = qs("#guest-email").value.trim();
+      const guestPhone = qs("#guest-phone").value.trim();
+      const submitBtn = form.querySelector('button[type="submit"]');
+      const origText = submitBtn?.textContent || "Pay with Paystack";
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Preparing your booking…";
+      }
+
+      try {
+        const specialRequests = qs("#special-requests").value.trim();
+
+        /* Account first. The server refuses a booking or a payment that is not
+           attached to a signed-in guest, so this is the one gate, in the open. */
+        if (submitBtn) submitBtn.textContent = account ? "Reserving your stay…" : "Creating your account…";
+        await ensureAccount(guestName, guestEmail);
+        if (submitBtn) submitBtn.textContent = "Reserving your stay…";
+
+        /* The server prices and validates the stay. Nothing is stored in this
+           browser until it has accepted the booking, so a rejected request can
+           never leave a phantom booking in My Bookings. */
+        const created = await ApiService.createBooking({
+          apartmentId: a.id,
+          guestName,
+          guestEmail,
+          guestPhone,
+          checkIn,
+          checkOut,
+          guests: adults + children,
+          totalAmount: q.total,
+          notes: specialRequests,
+        });
+        const bookingRef = created.booking?.reference;
+        if (!bookingRef) throw new Error("The booking could not be saved. Please try again.");
+
+        BookingService.create({
+          reference: bookingRef,
+          apartmentId: a.id, checkIn, checkOut, adults, children, nights,
+          specialRequests,
+          paymentMethod: "Paystack",
+          guest: {
+            firstName: qs("#guest-first").value.trim(),
+            lastName: qs("#guest-last").value.trim(),
+            email: guestEmail, phone: guestPhone,
+            country: qs("#guest-country").value
+          },
+          total: Number(created.booking?.total_amount ?? q.total)
+        });
+
+        if (submitBtn) submitBtn.textContent = "Opening Paystack…";
+        const payment = await ApiService.paystackInit({
+          email: guestEmail,
+          amount: q.total,
+          reference: bookingRef,
+          bookingReference: bookingRef,
+          metadata: { bookingReference: bookingRef, apartmentId: a.id },
+        });
+
+        if (payment.authorizationUrl) {
+          location.href = payment.authorizationUrl;
+          return;
+        }
+        location.href = `${pageUrl("booking-success.html")}?ref=${encodeURIComponent(bookingRef)}`;
+      } catch (err) {
+        toast(err.message || "Could not start payment. Please try again.");
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = origText;
+        }
+      }
+    });
+  }
 }
 
 /* ---------- Confirmation + Server-Side Paystack Verification ---------- */

@@ -1,4 +1,5 @@
 import { assetUrl, escapeHtml } from "../utils/helpers.js";
+import { onPageTeardown } from "../utils/page-scope.js";
 export function openLightbox(images, start = 0) {
   if (!images?.length) return;
   let i = start;
@@ -25,6 +26,9 @@ export function openLightbox(images, start = 0) {
   const close = () => { box.remove(); document.body.style.overflow = ""; document.removeEventListener("keydown", onKey); };
   const onKey = e => { if (e.key === "Escape") close(); if (e.key === "ArrowRight") move(1); if (e.key === "ArrowLeft") move(-1); };
   document.addEventListener("keydown", onKey);
+  /* If the guest navigates away with the lightbox open, close it: the overlay
+     and its key handler must not survive into the next page. */
+  onPageTeardown(close);
   box.querySelector(".lightbox-close").onclick = close;
   box.querySelector(".lightbox-next").onclick = () => move(1);
   box.querySelector(".lightbox-prev").onclick = () => move(-1);
