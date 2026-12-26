@@ -34,7 +34,8 @@ export default async (req) => {
       chargeAmount = Number(rows[0].total_amount);
     }
   } catch (err) {
-    return badRequest(err.message || "Could not verify booking amount.", 500);
+    console.error(err);
+    return badRequest("Could not verify booking amount.", 500);
   }
 
   const amountKobo = Math.round(chargeAmount * 100);
@@ -87,6 +88,7 @@ export default async (req) => {
       reference: data.data.reference,
     });
   } catch (err) {
-    return badRequest(err.message || "Paystack request failed.", 502);
+    console.error(err);
+    return badRequest("Paystack request failed.", 502);
   }
 };

@@ -105,6 +105,7 @@ export default async (req) => {
       recentUsers,
     });
   } catch (err) {
-    return badRequest(err.message || "Failed to load analytics.", 500);
+    console.error(err);
+    return badRequest("Failed to load analytics.", 500);
   }
 };

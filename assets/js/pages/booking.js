@@ -223,7 +223,10 @@ if (successRoot) {
     const badgeClass = paid ? "badge-success" : "badge-warning";
     const refText = booking?.reference || bookingRef || "—";
     const totalVal = booking?.total_amount ?? booking?.total ?? verification?.amount ?? 0;
-    const guestText = booking?.guest_name || (booking?.guest ? `${booking.guest.firstName} ${booking.guest.lastName}` : "");
+    const localCopy = BookingService.getByReference(bookingRef);
+    const guestText = booking?.guest_name || (booking?.guest ? `${booking.guest.firstName} ${booking.guest.lastName}`
+      : (localCopy?.guest ? `${localCopy.guest.firstName} ${localCopy.guest.lastName}` : ""));
+    const guestEmailText = booking?.guest_email || localCopy?.guest?.email || "";
     const checkInText = booking?.check_in || booking?.checkIn ? formatDate(String(booking.check_in || booking.checkIn).slice(0, 10)) : "";
     const checkOutText = booking?.check_out || booking?.checkOut ? formatDate(String(booking.check_out || booking.checkOut).slice(0, 10)) : "";
     const datesText = checkInText && checkOutText ? `${checkInText} → ${checkOutText}` : "";
@@ -238,7 +241,7 @@ if (successRoot) {
           `Reference: ${refText}`,
           ...(verifiedRef ? [`Paystack Ref: ${verifiedRef}`] : []),
           ...(guestText ? [`Guest: ${guestText}`] : []),
-          ...(booking?.guest_email ? [`Guest Email: ${booking.guest_email}`] : []),
+          ...(guestEmailText ? [`Guest Email: ${guestEmailText}`] : []),
           ...(datesText ? [`Stay Dates: ${datesText}`] : []),
           `Amount Paid: ${totalFormatted}`,
           `Payment Date & Time: ${paidAtText}`,
@@ -465,25 +468,62 @@ if (lookupForm) {
     let ok = setFieldError(qs("#lookup-ref"), isRequired(ref) ? "" : "Enter your booking reference");
     ok = setFieldError(qs("#lookup-email"), isEmail(email) ? "" : "Enter the email used for the booking") && ok;
     if (!ok) return;
-    const booking = BookingService.getByReference(ref, email);
     const slot = qs("#lookup-result");
-    if (!booking) {
-      slot.innerHTML = `<div class="empty-state"><h3>No booking found</h3>
-        <p>Check the reference and email, then try again.</p></div>`;
-      return;
-    }
-    const a = ApartmentService.getById(booking.apartmentId);
-    slot.innerHTML = `<div class="card info-card">
-      <div class="flex-between"><h3>${escapeHtml(booking.reference)}</h3>
-      <span class="badge ${booking.status === "cancelled" ? "" : "badge-success"}">${escapeHtml(booking.status)}</span></div>
-      <dl class="kv" style="margin-top:1.2rem">
-        <dt>Apartment</dt><dd>${a ? escapeHtml(a.name) + ", " + escapeHtml(a.city) : "—"}</dd>
-        <dt>Guest</dt><dd>${escapeHtml(booking.guest.firstName)} ${escapeHtml(booking.guest.lastName)}</dd>
-        <dt>Dates</dt><dd>${formatDate(booking.checkIn)} → ${formatDate(booking.checkOut)}</dd>
-        ${booking.paidAt ? `<dt>Payment Date &amp; Time</dt><dd>${escapeHtml(formatDateTime(booking.paidAt))}</dd>` : ""}
-        <dt>Total</dt><dd><strong>${formatPrice(booking.total)}</strong></dd>
-      </dl>
-      ${a ? `<a class="btn btn-outline" style="margin-top:1.2rem" href="${pageUrl("apartment-details.html")}?slug=${a.slug}">View apartment</a>` : ""}
-    </div>`;
+    const button = lookupForm.querySelector('button[type="submit"]');
+    const originalText = button?.textContent || "Find booking";
+    if (button) { button.disabled = true; button.textContent = "Looking…"; }
+    slot.innerHTML = `<p class="small">Checking that reference…</p>`;
+
+    const finish = () => { if (button) { button.disabled = false; button.textContent = originalText; } };
+
+    (async () => {
+      let booking = null;
+      let serverError = "";
+      try {
+        const res = await ApiService.lookupBooking({ reference: ref.trim(), email: email.trim() });
+        booking = res.bookings?.[0] || null;
+      } catch (err) {
+        serverError = err.message || "";
+      }
+
+      /* Fall back to this browser's copy only when the lookup itself failed
+         (offline, server down) — never to bypass the reference + email check. */
+      if (!booking && !serverError) {
+        const local = BookingService.getByReference(ref, email);
+        if (local) booking = local;
+      }
+
+      finish();
+
+      if (!booking) {
+        slot.innerHTML = `<div class="empty-state"><h3>No booking found</h3>
+          <p>${escapeHtml(serverError || "Check the reference and email, then try again.")}</p>
+          <a class="btn btn-outline btn-sm" href="${pageUrl("contact.html")}">Message us</a></div>`;
+        return;
+      }
+
+      const aptId = booking.apartment_id || booking.apartmentId;
+      const a = ApartmentService.getById(aptId);
+      const guest = booking.guest_name
+        ? escapeHtml(booking.guest_name)
+        : `${escapeHtml(booking.guest?.firstName || "")} ${escapeHtml(booking.guest?.lastName || "")}`.trim();
+      const checkIn = String(booking.check_in || booking.checkIn || "").slice(0, 10);
+      const checkOut = String(booking.check_out || booking.checkOut || "").slice(0, 10);
+      const paidAt = booking.paid_at || booking.paidAt || "";
+      const total = Number(booking.total_amount ?? booking.total ?? 0);
+
+      slot.innerHTML = `<div class="card info-card">
+        <div class="flex-between"><h3>${escapeHtml(booking.reference)}</h3>
+        <span class="badge ${booking.status === "cancelled" ? "" : "badge-success"}">${escapeHtml(booking.status)}</span></div>
+        <dl class="kv" style="margin-top:1.2rem">
+          <dt>Apartment</dt><dd>${a ? escapeHtml(a.name) + ", " + escapeHtml(a.city) : "—"}</dd>
+          ${guest ? `<dt>Guest</dt><dd>${guest}</dd>` : ""}
+          <dt>Dates</dt><dd>${formatDate(checkIn)} → ${formatDate(checkOut)}</dd>
+          ${paidAt ? `<dt>Payment Date &amp; Time</dt><dd>${escapeHtml(formatDateTime(paidAt))}</dd>` : ""}
+          <dt>Total</dt><dd><strong>${formatPrice(total)}</strong></dd>
+        </dl>
+        <a class="btn btn-outline" style="margin-top:1.2rem" href="${pageUrl("booking-success.html")}?ref=${encodeURIComponent(booking.reference)}">Open receipt</a>
+      </div>`;
+    })();
   });
 }

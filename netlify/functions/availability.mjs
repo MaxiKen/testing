@@ -61,6 +61,7 @@ export default async (req) => {
       unavailableDates: [...blocked].sort(),
     });
   } catch (err) {
-    return badRequest(err.message || "Could not check availability.", 500);
+    console.error(err);
+    return badRequest("Could not check availability.", 500);
   }
 };

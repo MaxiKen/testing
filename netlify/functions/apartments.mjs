@@ -108,6 +108,7 @@ export default async (req) => {
 
     return badRequest("Method not allowed.", 405);
   } catch (err) {
-    return badRequest(err.message || "Database error.", 500);
+    console.error(err);
+    return badRequest("Database error.", 500);
   }
 };

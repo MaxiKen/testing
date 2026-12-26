@@ -324,3 +324,26 @@ Anything a guest could tamper with is decided in `netlify/functions/bookings.mjs
   cannot leave a phantom booking behind.
 - `PATCH /api/me` saves name, phone and country for the signed-in guest. The sign-in email stays owned
   by the auth provider and is read-only in the form.
+
+## Who can see a booking
+
+Bookings hold a guest's name, email, phone and stay dates, so `GET /api/bookings`
+answers differently depending on who is asking:
+
+- **`?reference=…&email=…`** — the guest-facing lookup used by "Find my booking".
+  Both must match or the answer is a 403. This works from any device.
+- **`?reference=…` alone** — a public receipt: status, apartment, dates, total and
+  the guest's name, but **never** their email, phone or notes (`redactBooking`).
+  The receipt page fills those back in from the copy saved in the guest's browser.
+- **`?email=…` alone** — private. Requires a signed-in session and only returns
+  that session's own bookings, otherwise 401/403.
+- **`?all=1`** — admin only.
+
+Booking references are now 8 hex characters (4+ billion combinations) instead of 6,
+so a reference cannot realistically be guessed by someone looking for a receipt.
+
+Serverless functions log the real error and return a plain message — database and
+provider errors no longer reach the browser. `/api/health` reports only whether a
+service is reachable. Uploaded media is served with a strict media content-type
+(anything else is forced to download) plus `nosniff` and a sandboxing CSP, so an
+uploaded file can never run as page content on our domain.

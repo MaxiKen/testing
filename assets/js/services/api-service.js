@@ -39,10 +39,10 @@ export const ApiService = {
   },
 
   lookupBooking({ reference, email }) {
-    const qs = reference
-      ? `reference=${encodeURIComponent(reference)}`
-      : `email=${encodeURIComponent(email)}`;
-    return request(`/api/bookings?${qs}`);
+    const q = new URLSearchParams();
+    if (reference) q.set("reference", reference);
+    if (email) q.set("email", email);
+    return request(`/api/bookings?${q.toString()}`);
   },
 
   createBooking(payload) {
