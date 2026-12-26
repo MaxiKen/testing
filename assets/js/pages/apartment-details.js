@@ -47,7 +47,7 @@ if (!apartment) {
     const item = AMENITIES[id]; if (!item) return;
     (amenityGroups[item.category] ||= []).push(item.label);
   });
-  const aptReviews = REVIEWS.filter(r => r.apartmentId === a.id);
+  const aptReviews = REVIEWS.filter(r => ApartmentService.resolve(r.apartmentId)?.id === a.id);
   const similar = ApartmentService.similar(a);
 
   root.innerHTML = `<div class="container">

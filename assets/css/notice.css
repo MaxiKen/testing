@@ -1,13 +1,122 @@
-.notice{display:flex;align-items:center;gap:.75rem;padding:.6rem 1rem;background:var(--color-accent,#e0a84f);color:#14130f;font-size:.95rem;font-weight:600}
-.notice-badge{background:#14130f;color:#fff;border-radius:99px;padding:.2rem .65rem;font-size:.72rem;letter-spacing:.08em;animation:notice-pulse 2s ease-in-out infinite}
-.notice-track{flex:1;min-width:0;overflow:hidden}
-.notice-scroll .notice-track span{display:inline-block;white-space:nowrap;animation:notice-move 18s linear infinite}
-.notice:hover .notice-track span{animation-play-state:paused}
-.notice a{color:inherit;text-decoration:underline;white-space:nowrap}
-.notice button{background:none;border:0;color:inherit;font-size:1.3rem;cursor:pointer}
-@keyframes notice-move{to{transform:translateX(-100%)}}
-@keyframes notice-pulse{50%{opacity:.7}}
-@media (prefers-reduced-motion:reduce){.notice-badge,.notice .notice-track span{animation:none}.notice .notice-track span{white-space:normal;padding-left:0}}
-.notice-track span{display:block}
-.notice-scroll .notice-track span{display:inline-block;white-space:nowrap;animation:notice-move 16s linear 3s infinite}
-@media (max-width:700px){.notice .notice-track span{display:block;white-space:normal;animation:none}}
+/* Promo / announcement bar.
+   Rule of the house: this bar is always exactly one line tall. Its height is
+   set by --notice-h, the message never wraps (it scrolls instead), and the
+   badge / close button never shrink — so it cannot "start big and shrink" or
+   get stuck at the wrong size. */
+
+#notice-bar {
+  --notice-h: 44px;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: var(--notice-h);
+  padding: 0 1rem;
+  background: var(--color-accent, #e0a84f);
+  color: #14130f;
+  border: 0;
+  border-radius: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow: hidden;
+}
+
+#notice-bar[hidden] { display: none !important; }
+.notice-badge[hidden],
+.notice-link[hidden] { display: none; }
+
+.notice-badge {
+  flex: 0 0 auto;
+  background: #14130f;
+  color: #fff;
+  border-radius: 99px;
+  padding: 0.22rem 0.7rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.notice-track {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.notice-marquee {
+  display: flex;
+  gap: 3rem;
+  width: max-content;
+  max-width: none;
+}
+
+.notice-text {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* The second copy only exists while the message is scrolling. */
+.notice-marquee .notice-text + .notice-text { display: none; }
+
+.notice-scroll .notice-track {
+  mask-image: linear-gradient(90deg, transparent, #000 20px, #000 calc(100% - 20px), transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 20px, #000 calc(100% - 20px), transparent);
+}
+
+.notice-scroll .notice-marquee {
+  animation: notice-marquee 26s linear infinite;
+}
+
+.notice-scroll .notice-text {
+  text-overflow: clip;
+  max-width: none;
+}
+
+.notice-scroll .notice-marquee .notice-text + .notice-text { display: block; }
+
+.notice-scroll:hover .notice-marquee { animation-play-state: paused; }
+
+@keyframes notice-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(calc(-50% - 1.5rem)); }
+}
+
+.notice-link {
+  flex: 0 0 auto;
+  color: inherit;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
+.notice-link[hidden] { display: none; }
+
+.notice-close {
+  flex: 0 0 auto;
+  margin-left: 0.25rem;
+  background: none;
+  border: 0;
+  color: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  padding: 0.25rem;
+  cursor: pointer;
+  opacity: 0.75;
+}
+
+.notice-close:hover { opacity: 1; }
+
+@media (max-width: 560px) {
+  /* Keep the sentence readable: the badge gives up its space first. */
+  .notice-badge { display: none; }
+  .notice { gap: 0.5rem; padding: 0 0.75rem; font-size: 0.9rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notice-scroll .notice-marquee { animation: none; }
+  .notice-scroll .notice-marquee .notice-text + .notice-text { display: none; }
+  .notice-scroll .notice-text { text-overflow: ellipsis; max-width: 100%; }
+}

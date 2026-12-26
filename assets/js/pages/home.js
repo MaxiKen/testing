@@ -103,7 +103,7 @@ if (reviewsSlot) {
     reviewsSlot.innerHTML = `
       <p class="reviews-summary"><strong>${average} / 5</strong> average from ${plural(REVIEWS.length, "review")} · <a class="text-link" href="${pageUrl("reviews.html")}">read every review</a></p>
       <div class="grid-3">${latest.map(r => {
-        const apartment = ApartmentService.getById(r.apartmentId);
+        const apartment = ApartmentService.resolve(r.apartmentId);
         return `<article class="card review-card">
           <p class="rating">${r.rating} / 5</p>
           <p style="margin-block:.7rem">“${escapeHtml(r.comment)}”</p>
