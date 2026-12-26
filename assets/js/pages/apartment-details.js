@@ -1,4 +1,4 @@
-import { qs, qsa, escapeHtml, getParam, pageUrl, assetUrl, todayISO, nightsBetween } from "../utils/helpers.js";
+import { qs, qsa, escapeHtml, getParam, pageUrl, assetUrl, todayISO, nightsBetween, pageSignal } from "../utils/helpers.js";
 import { ApartmentService } from "../services/apartment-service.js";
 import { LocationService } from "../services/location-service.js";
 import { AvailabilityService } from "../services/availability-service.js";
@@ -11,16 +11,23 @@ import { renderCalendar } from "../components/calendar.js";
 import { formatPrice, formatDate, plural } from "../utils/formatters.js";
 import { toast } from "../components/notifications.js";
 import { CONFIG } from "../config.js";
+import { APARTMENTS_STATUS } from "../data/apartments.js";
+import { loadErrorHTML } from "../components/load-error.js";
 
 const root = qs("#details-root");
 const apartment = ApartmentService.getBySlug(getParam("slug")) || ApartmentService.getById(getParam("id"));
 
 if (!apartment) {
-  root.innerHTML = `<div class="container section"><div class="empty-state">
-    <h3>Apartment not found</h3>
-    <p>This apartment may have been removed, or the link is incorrect.</p>
-    <a class="btn btn-primary" href="${pageUrl("apartments.html")}">Browse all apartments</a>
-  </div></div>`;
+  root.innerHTML = `<div class="container section">${APARTMENTS_STATUS.failed
+    ? loadErrorHTML({
+        title: "We couldn't load this apartment",
+        message: "Your connection dropped before the apartment arrived. Nothing is wrong with the apartment itself — try again.",
+      })
+    : `<div class="empty-state">
+        <h3>Apartment not found</h3>
+        <p>This apartment may have been removed, or the link is incorrect.</p>
+        <a class="btn btn-primary" href="${pageUrl("apartments.html")}">Browse all apartments</a>
+      </div>`}</div>`;
 } else {
   const a = apartment;
   const location = LocationService.getById(a.locationId);
@@ -203,7 +210,7 @@ if (!apartment) {
   document.addEventListener("wishlist-changed", () => {
     const btn = qs("#save-btn");
     if (btn) btn.textContent = StorageService.isWishlisted(a.id) ? "♥ Saved" : "♡ Save";
-  });
+  }, { signal: pageSignal() });
 
   /* Booking panel + calendar stay in sync */
   const inEl = qs("#bk-checkin"), outEl = qs("#bk-checkout"), guestsEl = qs("#bk-guests");

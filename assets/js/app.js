@@ -2,7 +2,7 @@
    newsletter, FAQ accordions, demo reset. Loaded on every page. */
 import { qs, qsa } from "./utils/helpers.js";
 import { CONFIG } from "./config.js";
-import { renderNotice } from "./components/notice.js";
+import { applyPromo, renderNotice } from "./components/notice.js";
 import { renderHeader, updateWishlistCount } from "./components/header.js";
 import { renderFooter } from "./components/footer.js";
 import { renderSocialDock } from "./components/social-dock.js";
@@ -46,6 +46,55 @@ if ("serviceWorker" in navigator) {
     location.reload();
   });
 }
+
+/* Safety net for page scripts.
+   If a page's script fails to arrive, throws, or its data stalls, the visitor
+   would otherwise stare at a "Loading …" line forever. Any page showing a
+   .page-loading placeholder gets a plain-language rescue card with a reload
+   link — and any successful render replaces it. */
+const pageLoadStartedAt = Date.now();
+
+function rescueStalledPage(reason, { minWait = 0 } = {}) {
+  const placeholder = qs(".page-loading");
+  if (!placeholder || !placeholder.isConnected) return;
+  if (minWait && Date.now() - pageLoadStartedAt < minWait) return; // harmless early error
+  const host = placeholder.parentElement || placeholder;
+  host.innerHTML = `<div class="container section"><div class="empty-state">
+      <h3>This page did not finish loading</h3>
+      <p>Something interrupted it — your connection is probably fine. One more try usually sorts it out.</p>
+      <div style="display:flex;gap:.7rem;justify-content:center;flex-wrap:wrap">
+        <button type="button" class="btn btn-primary" data-page-retry>Try again</button>
+        <a class="btn btn-outline" href="/pages/apartments.html">Browse apartments</a>
+      </div>
+    </div></div>`;
+  console.warn("Page loading did not finish:", reason);
+}
+
+/* One retry handler for every "that didn't load" card on the site. */
+document.addEventListener("click", e => {
+  const button = e.target.closest?.("[data-page-retry]");
+  if (!button) return;
+  e.preventDefault();
+  button.disabled = true;
+  button.textContent = "Trying again…";
+  location.reload();
+});
+
+let pageWatchdog = 0;
+function armPageWatchdog(delay = 12000) {
+  clearTimeout(pageWatchdog);
+  pageWatchdog = setTimeout(() => rescueStalledPage("timed out"), delay);
+}
+armPageWatchdog();
+document.addEventListener("spa:navigated", () => armPageWatchdog(10000));
+
+window.addEventListener("error", event => {
+  if (event?.target && event.target !== window && event.target.tagName) return; // resource error
+  rescueStalledPage(event?.message || "script error", { minWait: 2500 });
+});
+window.addEventListener("unhandledrejection", event => {
+  rescueStalledPage(event?.reason?.message || String(event?.reason || "promise rejection"), { minWait: 2500 });
+});
 
 /* Non-intrusive PWA install prompt (bottom-left pill) */
 (function initPwaInstallPrompt() {
@@ -163,21 +212,31 @@ function applyLiveSettings(settings) {
     if (settings.heroImages.top) qsa(".collage-top").forEach(img => { img.src = settings.heroImages.top; });
     if (settings.heroImages.bottom) qsa(".collage-bottom").forEach(img => { img.src = settings.heroImages.bottom; });
   }
-  if (settings.promo) {
-    const existing = qs(".notice-bar, #notice-bar");
-    if (existing) {
-      if (settings.promo.enabled && settings.promo.text) {
-        existing.hidden = false;
-        existing.innerHTML = `<div class="notice-track">${settings.promo.text} ${settings.promo.linkUrl ? `<a href="${settings.promo.linkUrl}" class="text-link">${settings.promo.linkText || "Learn more"}</a>` : ""}</div>`;
-      } else if (settings.promo.enabled === false) {
-        existing.hidden = true;
-      }
-    }
-  }
+  if (settings.promo) applyPromo(settings.promo);
+}
+
+/* Site settings are cached so a returning visitor sees the right phone number,
+   WhatsApp link and promo on the first frame instead of popping in later. */
+const SETTINGS_CACHE_KEY = "mosphat_site_settings_v1";
+function readSettingsCache() {
+  try {
+    const raw = localStorage.getItem(SETTINGS_CACHE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+function writeSettingsCache(settings) {
+  try { localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(settings)); } catch {}
+}
+
+const startSettings = readSettingsCache();
+if (startSettings) {
+  cachedLiveSettings = startSettings;
+  applyLiveSettings(startSettings);
 }
 
 ApiService.getSiteSettings().then(({ settings }) => {
   cachedLiveSettings = settings || null;
+  if (settings) writeSettingsCache(settings);
   applyLiveSettings(cachedLiveSettings);
 }).catch(() => {});
 
