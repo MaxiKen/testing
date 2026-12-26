@@ -830,6 +830,19 @@ function initAptMapPicker() {
   qs("#apt-map-clear-btn")?.addEventListener("click", clearAptMapPin);
 }
 
+function renderSetMapsPreview(url) {
+  const el = qs("#set-maps-preview");
+  if (!el) return;
+  const raw = String(url || "").trim();
+  const m = raw.match(/query=([^&]+)/i) || raw.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+  const q = m ? (m[2] ? `${m[1]},${m[2]}` : decodeURIComponent(m[1])) : "";
+  if (!q) { el.innerHTML = ""; return; }
+  el.innerHTML = `<iframe title="Site map preview" width="100%" height="200" style="border:1px solid var(--color-border);display:block;border-radius:8px" loading="lazy"
+    src="https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=15&output=embed"></iframe>`;
+}
+
+qs("#set-maps")?.addEventListener("input", e => renderSetMapsPreview(e.target.value));
+
 qs("#set-maps-gps-btn")?.addEventListener("click", () => {
   if (!navigator.geolocation) { toast("GPS is not supported in this browser."); return; }
   toast("Getting your current location…");
@@ -837,6 +850,7 @@ qs("#set-maps-gps-btn")?.addEventListener("click", () => {
     pos => {
       const url = `https://www.google.com/maps/search/?api=1&query=${pos.coords.latitude.toFixed(6)},${pos.coords.longitude.toFixed(6)}`;
       if (qs("#set-maps")) qs("#set-maps").value = url;
+      renderSetMapsPreview(url);
       toast("Google Maps URL set to your current location.");
     },
     () => toast("Could not access GPS. Check browser location permissions."),
