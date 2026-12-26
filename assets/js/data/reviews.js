@@ -12,8 +12,7 @@ function normalizeReview(row) {
 
 async function fetchReviews() {
   try {
-    const signal = typeof AbortSignal?.timeout === "function" ? AbortSignal.timeout(9000) : undefined;
-    const res = await fetch("/api/reviews", { cache: "no-store", signal });
+    const res = await fetch("/api/reviews", { cache: "no-store" });
     if (!res.ok) return [];
     const data = await res.json();
     return Array.isArray(data.reviews) ? data.reviews.map(normalizeReview) : [];

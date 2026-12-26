@@ -48,8 +48,7 @@ export default async (req) => {
 
     const [summary] = await sql`
       SELECT
-        COUNT(*)::int AS total_bookings,
-        COUNT(*) FILTER (WHERE status IN ('confirmed', 'checked_in', 'completed'))::int AS paid_bookings,
+        COUNT(*) FILTER (WHERE status IN ('confirmed', 'checked_in', 'completed'))::int AS total_bookings,
         COUNT(*) FILTER (WHERE status = 'confirmed')::int AS confirmed_bookings,
         COUNT(*) FILTER (WHERE status = 'pending')::int AS pending_bookings,
         COUNT(*) FILTER (WHERE status = 'checked_in')::int AS checked_in_bookings,

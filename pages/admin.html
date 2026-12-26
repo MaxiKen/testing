@@ -115,7 +115,7 @@
           </label>
           <div class="full apt-preview-grid" id="apt-image-previews"></div>
           <label class="full">Videos (one URL per line — recommended: paste a YouTube link to save storage &amp; allow full-length tours)
-            <textarea id="apt-videos" rows="3" placeholder="One per line — a video URL, optionally followed by | Title&#10;https://.../tour.mp4 | Full apartment tour"></textarea>
+            <textarea id="apt-videos" rows="2" placeholder="https://www.youtube.com/watch?v=...&#10;https://youtu.be/..."></textarea>
             <span class="small" style="font-weight:400;color:var(--color-muted)">Tip: Upload your video to YouTube (Public or Unlisted), click <strong>Share → Copy link</strong>, and paste it above.</span>
           </label>
           <label class="full">Or upload a short video clip directly (max 4 MB per clip)
@@ -179,7 +179,7 @@
         <h2>Write a Review (as any user)</h2>
         <form id="rev-form" class="admin-form-grid">
           <label>Author Name <input type="text" id="rev-author" required placeholder="Adaeze O."></label>
-          <label>Apartment (optional) <select id="rev-apt"><option value="">General review — not tied to an apartment</option></select></label>
+          <label>Apartment ID (optional) <input type="text" id="rev-apt" placeholder="Leave blank for general review"></label>
           <label>Rating
             <select id="rev-rating">
               <option value="5" selected>5 Stars</option>

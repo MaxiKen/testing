@@ -68,56 +68,15 @@ function normalizeApartment(row) {
   };
 }
 
-/* Bounded: a stalled request must never leave a page stuck on its skeleton. */
-async function fetchApartmentRows() {
+async function fetchApartments() {
   try {
-    const signal = typeof AbortSignal?.timeout === "function" ? AbortSignal.timeout(9000) : undefined;
-    const res = await fetch("/api/apartments", { cache: "no-store", signal });
-    if (!res.ok) return null;
+    const res = await fetch("/api/apartments", { cache: "no-store" });
+    if (!res.ok) return [];
     const data = await res.json();
-    return Array.isArray(data.apartments) ? data.apartments : null;
+    return Array.isArray(data.apartments) ? data.apartments.map(normalizeApartment) : [];
   } catch {
-    return null;
+    return [];
   }
 }
 
-/* A very short local cache. Reacting to the network on every page load made the
-   whole site — header, footer and page scripts alike — wait on one request, so a
-   slow or stalled /api/apartments left pages on their loading line. Fresh enough
-   to feel live (3 minutes) and it is replaced in place as soon as newer rows
-   arrive, so a later view never renders yesterday's catalogue. */
-const CACHE_KEY = "mosphat_apartments_cache_v1";
-const CACHE_TTL_MS = 3 * 60 * 1000;
-
-function readCache() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
-    if (!parsed || !Array.isArray(parsed.rows)) return null;
-    if (!parsed.at || Date.now() - Number(parsed.at) > CACHE_TTL_MS) return null;
-    return parsed.rows;
-  } catch {
-    return null;
-  }
-}
-
-function writeCache(rows) {
-  try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), rows })); } catch {}
-}
-
-const cachedRows = readCache();
-const initialRows = cachedRows || (await fetchApartmentRows()) || [];
-
-export const APARTMENTS = initialRows.map(normalizeApartment);
-
-/* Refresh quietly behind a cached paint. */
-if (cachedRows) {
-  fetchApartmentRows().then(rows => {
-    if (!rows || !rows.length) return;
-    writeCache(rows);
-    const next = rows.map(normalizeApartment);
-    APARTMENTS.length = 0;
-    APARTMENTS.push(...next);
-  }).catch(() => {});
-} else if (initialRows.length) {
-  writeCache(initialRows);
-}
+export const APARTMENTS = await fetchApartments();

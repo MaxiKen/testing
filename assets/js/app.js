@@ -2,7 +2,7 @@
    newsletter, FAQ accordions, demo reset. Loaded on every page. */
 import { qs, qsa } from "./utils/helpers.js";
 import { CONFIG } from "./config.js";
-import { renderNotice, applyPromo } from "./components/notice.js";
+import { renderNotice } from "./components/notice.js";
 import { renderHeader, updateWishlistCount } from "./components/header.js";
 import { renderFooter } from "./components/footer.js";
 import { renderSocialDock } from "./components/social-dock.js";
@@ -46,45 +46,6 @@ if ("serviceWorker" in navigator) {
     location.reload();
   });
 }
-
-/* Safety net for page scripts.
-   If a page's own script fails to arrive, throws, or its data request stalls,
-   the visitor would otherwise stare at a "Loading …" line forever. Any page
-   that shows a .page-loading placeholder gets a plain-language rescue message
-   with a reload link instead — and any successful render replaces it. */
-const pageLoadStartedAt = Date.now();
-function rescueStalledPage(reason, { minWait = 0 } = {}) {
-  const placeholder = qs(".page-loading");
-  if (!placeholder || !placeholder.isConnected) return;
-  /* Ignore harmless early errors: give the page its normal moment to paint. */
-  if (minWait && Date.now() - pageLoadStartedAt < minWait) return;
-  const url = location.pathname + location.search;
-  const host = placeholder.parentElement || placeholder;
-  host.innerHTML = `<div class="container section"><div class="empty-state">
-      <h3>This page did not finish loading</h3>
-      <p>Something interrupted it — your connection is probably fine. Reloading usually sorts it out.</p>
-      <div style="display:flex;gap:.7rem;justify-content:center;flex-wrap:wrap">
-        <a class="btn btn-primary" href="${url}">Reload this page</a>
-        <a class="btn btn-outline" href="/pages/apartments.html">Browse apartments</a>
-      </div>
-    </div></div>`;
-  console.warn("Page loading did not finish:", reason);
-}
-
-let pageWatchdog = 0;
-function armPageWatchdog(delay = 12000) {
-  clearTimeout(pageWatchdog);
-  pageWatchdog = setTimeout(() => rescueStalledPage("timed out"), delay);
-}
-armPageWatchdog(12000);
-document.addEventListener("spa:navigated", () => armPageWatchdog(10000));
-window.addEventListener("error", event => {
-  if (event?.target && event.target !== window && event.target.tagName) return; // resource error
-  rescueStalledPage(event?.message || "script error", { minWait: 2500 });
-});
-window.addEventListener("unhandledrejection", event => {
-  rescueStalledPage(event?.reason?.message || String(event?.reason || "promise rejection"), { minWait: 2500 });
-});
 
 /* Non-intrusive PWA install prompt (bottom-left pill) */
 (function initPwaInstallPrompt() {
@@ -197,64 +158,26 @@ function applyLiveSettings(settings) {
   if (settings.mapsUrl) {
     qsa("[data-config-maps]").forEach(el => { el.href = settings.mapsUrl; });
   }
-  if (settings.heroImages) applyHeroImages(settings.heroImages);
-  if (settings.promo) applyPromo(settings.promo);
-}
-
-/* Admin → "Home Page Hero Collage Photos" drives the home hero visuals.
-   Cards are optional: no image means the hero simply stays typographic. */
-function applyHeroImages(heroImages) {
-  const toSrc = (value) => {
-    const raw = String(value || "").trim();
-    if (!raw) return "";
-    return raw.startsWith("uploads/") ? `/api/media?key=${encodeURIComponent(raw)}` : raw;
-  };
-  const setOne = (selector, value) => {
-    const src = toSrc(value);
-    qsa(selector).forEach(img => {
-      if (!src) { img.hidden = true; img.removeAttribute("src"); return; }
-      img.hidden = false;
-      if (img.getAttribute("src") !== src) img.src = src;
-    });
-    return src;
-  };
-
-  const main = setOne('[data-hero-image="main"]', heroImages.main);
-  const top = setOne('[data-hero-image="top"]', heroImages.top);
-  const bottom = setOne('[data-hero-image="bottom"]', heroImages.bottom);
-  /* Legacy design classes, in case an older home markup is deployed. */
-  if (main) qsa(".collage-main").forEach(img => { img.src = main; });
-  if (top) qsa(".collage-top").forEach(img => { img.src = top; });
-  if (bottom) qsa(".collage-bottom").forEach(img => { img.src = bottom; });
-
-  const media = qs("#home-hero-media");
-  if (media) media.hidden = !(main || top || bottom);
-  const pair = qs("#home-hero-media .editorial-hero-pair");
-  if (pair) pair.hidden = !(top || bottom);
-}
-
-/* Site settings are cached so the second visit paints the right phone number,
-   hero photos and promo bar on the first frame instead of popping in later. */
-const SETTINGS_CACHE_KEY = "mosphat_site_settings_v1";
-function readSettingsCache() {
-  try {
-    const raw = localStorage.getItem(SETTINGS_CACHE_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch { return null; }
-}
-function writeSettingsCache(settings) {
-  try { localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(settings)); } catch {}
-}
-
-const startSettings = readSettingsCache();
-if (startSettings) {
-  cachedLiveSettings = startSettings;
-  applyLiveSettings(startSettings);
+  if (settings.heroImages) {
+    if (settings.heroImages.main) qsa(".collage-main").forEach(img => { img.src = settings.heroImages.main; });
+    if (settings.heroImages.top) qsa(".collage-top").forEach(img => { img.src = settings.heroImages.top; });
+    if (settings.heroImages.bottom) qsa(".collage-bottom").forEach(img => { img.src = settings.heroImages.bottom; });
+  }
+  if (settings.promo) {
+    const existing = qs(".notice-bar, #notice-bar");
+    if (existing) {
+      if (settings.promo.enabled && settings.promo.text) {
+        existing.hidden = false;
+        existing.innerHTML = `<div class="notice-track">${settings.promo.text} ${settings.promo.linkUrl ? `<a href="${settings.promo.linkUrl}" class="text-link">${settings.promo.linkText || "Learn more"}</a>` : ""}</div>`;
+      } else if (settings.promo.enabled === false) {
+        existing.hidden = true;
+      }
+    }
+  }
 }
 
 ApiService.getSiteSettings().then(({ settings }) => {
   cachedLiveSettings = settings || null;
-  if (settings) writeSettingsCache(settings);
   applyLiveSettings(cachedLiveSettings);
 }).catch(() => {});
 

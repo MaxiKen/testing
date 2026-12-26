@@ -7,20 +7,6 @@ import { isEmail, isRequired, setFieldError } from "../utils/validators.js";
 import { toast } from "../components/notifications.js";
 import { CONFIG } from "../config.js";
 
-/* Reviews may reference an apartment by id, slug or name. */
-function matchApartment(ref) {
-  const key = String(ref || "").trim();
-  if (!key) return null;
-  const lower = key.toLowerCase();
-  try {
-    const list = ApartmentService.getAll();
-    return list.find(a => a.id === key)
-      || list.find(a => a.slug === key)
-      || list.find(a => String(a.name || "").toLowerCase() === lower)
-      || null;
-  } catch { return null; }
-}
-
 /* Contact form — opens WhatsApp directly with name, subject, and message */
 const contactForm = qs("#contact-form");
 contactForm?.addEventListener("submit", e => {
@@ -73,7 +59,7 @@ if (reviewsRoot) {
           }).join("")}
         </div>
         <div class="grid-3">${paginate(REVIEWS, page, pageSize).map(r => {
-          const a = matchApartment(r.apartmentId);
+          const a = ApartmentService.getById(r.apartmentId);
           return `<article class="card review-card">
             <p class="rating">${r.rating} / 5</p>
             <p style="margin-block:.7rem">“${escapeHtml(r.comment)}”</p>

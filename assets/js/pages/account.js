@@ -4,7 +4,7 @@ import { ApiService } from "../services/api-service.js";
 import { BookingService } from "../services/booking-service.js";
 import { ApartmentService } from "../services/apartment-service.js";
 import { propertyGridHTML } from "../components/property-card.js";
-import { formatPrice, formatDate, formatDateTime, formatTime, plural } from "../utils/formatters.js";
+import { formatPrice, formatDate, formatDateTime, plural } from "../utils/formatters.js";
 import { isEmail, isPhone, isRequired, setFieldError } from "../utils/validators.js";
 import { toast } from "../components/notifications.js";
 import { confirmModal } from "../components/modal.js";
@@ -26,18 +26,15 @@ loginForm?.addEventListener("submit", async e => {
 
   try {
     await ApiService.authSignIn(email, password);
-    /* The session is already valid at this point — a profile lookup failure
-       must not be reported as "invalid password". */
-    let user = null;
-    try { user = (await ApiService.me())?.user || null; } catch {}
-    const parts = String(user?.name || "").trim().split(/\s+/);
+    const { user } = await ApiService.me();
+    const parts = (user.name || "").trim().split(/\s+/);
     StorageService.saveProfile({
       firstName: parts[0] || email.split("@")[0],
       lastName: parts.slice(1).join(" "),
-      email: user?.email || email,
-      phone: user?.phone || "",
-      country: user?.country || "Nigeria",
-      role: user?.role || "guest",
+      email: user.email,
+      phone: user.phone || "",
+      country: user.country || "Nigeria",
+      role: user.role || "guest",
     });
     StorageService.setLoggedIn(true);
     toast(user.role === "admin" ? "Welcome back, Admin." : "Welcome back.");
@@ -75,9 +72,6 @@ registerForm?.addEventListener("submit", async e => {
   try {
     await ApiService.authSignUp(`${firstName} ${lastName}`.trim(), email, password);
     StorageService.saveProfile({ firstName, lastName, email, phone, country, role: "guest" });
-    try {
-      await ApiService.updateMyProfile({ fullName: `${firstName} ${lastName}`.trim(), phone, country });
-    } catch {}
     StorageService.setLoggedIn(true);
     toast("Account created.");
     setTimeout(() => { location.href = pageUrl("profile.html"); }, 500);
@@ -119,7 +113,7 @@ if (profileRoot) {
         <dt>Phone</dt><dd>${escapeHtml(profile.phone || "Not added")}</dd>
         <dt>Country</dt><dd>${escapeHtml(profile.country || "Nigeria")}</dd>
         <dt>Wishlist</dt><dd>${plural(StorageService.getWishlist().length, "saved apartment")}</dd>
-        <dt>Bookings</dt><dd id="profile-bookings-count">${plural(BookingService.getGuestBookings().length, "booking")}</dd>
+        <dt>Bookings</dt><dd>${plural(BookingService.getGuestBookings().length, "booking")}</dd>
       </dl>
       <div style="display:flex;gap:.7rem;margin-top:1.8rem;flex-wrap:wrap">
         ${isAdmin ? `<a class="btn btn-primary" data-no-spa href="${pageUrl("admin.html")}">Admin Dashboard</a>` : ""}
@@ -133,15 +127,6 @@ if (profileRoot) {
     </div>
     ${installAppCardHTML()}`;
     initInstallAppCard(profileRoot);
-    /* The real booking count lives in Postgres — refresh it so the profile
-       never says "0 bookings" for a guest who has already paid. */
-    ApiService.lookupBooking({ email: profile.email }).then(({ bookings }) => {
-      const el = qs("#profile-bookings-count");
-      if (!el || !Array.isArray(bookings)) return;
-      const total = bookings.length;
-      if (total) el.textContent = plural(total, "booking");
-    }).catch(() => {});
-
     qs("#logout-btn").onclick = async () => {
       try { await ApiService.authSignOut(); } catch {}
       StorageService.setLoggedIn(false);
@@ -185,7 +170,7 @@ if (editForm) {
   qs("#edit-email").value = profile.email || "";
   qs("#edit-phone").value = profile.phone || "";
   qs("#edit-country").value = profile.country || "Nigeria";
-  editForm.addEventListener("submit", async e => {
+  editForm.addEventListener("submit", e => {
     e.preventDefault();
     let ok = true;
     ok = setFieldError(qs("#edit-first"), isRequired(qs("#edit-first").value) ? "" : "Enter your first name") && ok;
@@ -193,23 +178,11 @@ if (editForm) {
     ok = setFieldError(qs("#edit-phone"),
       !qs("#edit-phone").value || isPhone(qs("#edit-phone").value) ? "" : "Enter a valid phone number") && ok;
     if (!ok) return;
-    const firstName = qs("#edit-first").value.trim();
-    const lastName = qs("#edit-last").value.trim();
-    const email = qs("#edit-email").value.trim();
-    const phone = qs("#edit-phone").value.trim();
-    const country = qs("#edit-country").value;
-    const btn = editForm.querySelector('button[type="submit"]');
-    if (btn) btn.disabled = true;
-    StorageService.saveProfile({ firstName, lastName, email, phone, country });
-    /* Save to Postgres too, so the change follows the guest to other devices
-       and shows up in Admin → Users. */
-    let online = false;
-    try {
-      await ApiService.updateMyProfile({ fullName: `${firstName} ${lastName}`.trim(), phone, country });
-      online = true;
-    } catch {}
-    toast(online ? "Profile updated." : "Saved on this device. We could not reach the server just now.");
-    setTimeout(() => location.href = pageUrl("profile.html"), online ? 600 : 1400);
+    StorageService.saveProfile({ firstName: qs("#edit-first").value.trim(),
+      lastName: qs("#edit-last").value.trim(), email: qs("#edit-email").value.trim(),
+      phone: qs("#edit-phone").value.trim(), country: qs("#edit-country").value });
+    toast("Profile updated.");
+    setTimeout(() => location.href = pageUrl("profile.html"), 600);
   });
 }
 
@@ -221,8 +194,6 @@ if (bookingsRoot) {
 
   /* Pull confirmed bookings (and their payment timestamps) from Neon so the
      guest sees the same payment date + time as Admin and the receipt. */
-  const holdActive = (b) => Boolean(b.holdExpiresAt) &&
-    new Date(String(b.holdExpiresAt).replace(" ", "T")).getTime() > Date.now();
   const normalizeServerBooking = (b) => {
     const name = String(b.guest_name || "").trim();
     const [firstName, ...rest] = name.split(" ");
@@ -235,7 +206,6 @@ if (bookingsRoot) {
       total: b.total_amount != null ? Number(b.total_amount) : 0,
       guest: { firstName, lastName: rest.join(" "), email: b.guest_email, phone: b.guest_phone },
       paidAt: b.paid_at || null,
-      holdExpiresAt: b.hold_expires_at || null,
       createdAt: b.created_at || null,
       fromServer: true,
     };
@@ -279,14 +249,14 @@ if (bookingsRoot) {
           ${b.paidAt
             ? `<p class="small">Payment <strong>${escapeHtml(formatDateTime(b.paidAt))}</strong> · ${escapeHtml(formatPrice(b.total))}</p>`
             : b.status === "pending"
-              ? `<p class="small">Payment <em>not completed yet</em>${holdActive(b) ? ` — dates held until <strong>${escapeHtml(formatTime(b.holdExpiresAt))}</strong>` : ""}</p>`
+              ? `<p class="small">Payment <em>not completed yet</em></p>`
               : ""}
           <p class="price">${formatPrice(b.total)}</p>
         </div>
         <div style="display:grid;gap:.5rem">
           ${tab !== "cancelled" ? `<a class="btn btn-primary btn-sm" href="${pageUrl("booking-success.html")}?ref=${encodeURIComponent(b.reference)}">View receipt</a>` : ""}
           ${a ? `<a class="btn btn-outline btn-sm" href="${pageUrl("apartment-details.html")}?slug=${a.slug}">View apartment</a>` : ""}
-          ${tab === "upcoming" && (isStored || b.fromServer) ? `<button class="btn btn-outline btn-sm" data-cancel="${escapeHtml(b.reference)}">Cancel booking</button>` : ""}
+          ${tab === "upcoming" && isStored ? `<button class="btn btn-outline btn-sm" data-cancel="${escapeHtml(b.reference)}">Cancel booking</button>` : ""}
         </div>
       </article>`;
     }).join("")
@@ -294,33 +264,10 @@ if (bookingsRoot) {
          <p>${tab === "upcoming" ? "When you book a stay, it will appear here." : "Nothing here yet."}</p>
          <a class="btn btn-primary" href="${pageUrl("apartments.html")}">Explore apartments</a></div>`;
     qsa("[data-cancel]").forEach(btn => btn.onclick = async () => {
-      const reference = btn.dataset.cancel;
       const ok = await confirmModal({ title: "Cancel this booking?",
-        message: `Booking ${reference} will be marked cancelled. This cannot be undone.`,
+        message: `Booking ${btn.dataset.cancel} will be marked cancelled.`,
         confirmText: "Yes, cancel it" });
-      if (!ok) return;
-      btn.disabled = true;
-      /* Always try the server first: cancelling only in this browser used to
-         leave the apartment booked for those dates. */
-      const email = StorageService.getProfile()?.email || "";
-      let serverCancelled = false;
-      if (email) {
-        try {
-          await ApiService.cancelBooking({ reference, email });
-          serverCancelled = true;
-        } catch (err) {
-          if (err?.message && /no booking matches|already started|no longer be cancelled/i.test(err.message)) {
-            toast(err.message);
-            btn.disabled = false;
-            return;
-          }
-        }
-      }
-      BookingService.cancel(reference);
-      serverBookings = serverBookings.map(b =>
-        String(b.reference).toUpperCase() === String(reference).toUpperCase() ? { ...b, status: "cancelled" } : b);
-      toast(serverCancelled ? "Booking cancelled." : "Cancelled on this device. Please confirm with us on WhatsApp.");
-      render();
+      if (ok) { BookingService.cancel(btn.dataset.cancel); toast("Booking cancelled."); render(); }
     });
   }
   qsa("[data-booking-tab]").forEach(b => b.onclick = () => { tab = b.dataset.bookingTab; render(); });

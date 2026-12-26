@@ -1,10 +1,5 @@
-/* Live locations, derived from the apartments we already loaded.
-   This used to make its own un-timed /api/apartments request, which meant every
-   page load hit the API twice and the header, footer, search bar and page
-   scripts all waited on it — a slow request left pages on their loading line.
-   Deriving from APARTMENTS keeps one bounded, cached request per visit. */
-import { APARTMENTS } from "./apartments.js";
-
+/* Live locations derived automatically from Neon Postgres apartments
+   (falls back to /api/locations if populated). */
 function slugify(str) {
   return String(str || "location")
     .toLowerCase()
@@ -12,30 +7,38 @@ function slugify(str) {
     .replace(/^-|-$/g, "");
 }
 
-function buildLocations(apartments) {
-  const map = new Map();
-  (apartments || []).forEach(a => {
-    const name = String(a.neighbourhood || "").trim();
-    if (!name) return;
-    const key = name.toLowerCase();
-    if (map.has(key)) return;
-    const first = a.images?.[0]?.src || "";
-    map.set(key, {
-      id: slugify(name),
-      slug: slugify(name),
-      name,
-      city: a.city || "Abuja",
-      state: a.state || "FCT",
-      country: a.country || "Nigeria",
-      description: "",
-      image: first,
-      mapsUrl: a.lat != null && a.lng != null && a.lat !== "" && a.lng !== ""
-        ? `https://www.google.com/maps/search/?api=1&query=${a.lat},${a.lng}`
-        : "",
-      status: "active",
-    });
-  });
-  return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
+async function fetchLocations() {
+  try {
+    const res = await fetch("/api/apartments", { cache: "no-store" });
+    if (!res.ok) return [];
+    const data = await res.json();
+    const rows = Array.isArray(data.apartments) ? data.apartments : [];
+    const map = new Map();
+    for (const row of rows) {
+      const name = String(row.location || "").trim();
+      if (!name) continue;
+      const key = name.toLowerCase();
+      if (!map.has(key)) {
+        const extra = row.data && typeof row.data === "object" ? row.data : {};
+        const firstImg = Array.isArray(extra.images) && extra.images[0]
+          ? (typeof extra.images[0] === "string" ? extra.images[0] : extra.images[0].src)
+          : "";
+        map.set(key, {
+          id: slugify(name),
+          slug: slugify(name),
+          name,
+          city: extra.city || "Abuja",
+          state: "FCT",
+          country: "Nigeria",
+          description: "",
+          image: firstImg || "",
+        });
+      }
+    }
+    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
+  } catch {
+    return [];
+  }
 }
 
-export const LOCATIONS = buildLocations(APARTMENTS);
+export const LOCATIONS = await fetchLocations();
