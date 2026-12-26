@@ -8,6 +8,7 @@ import { formatPrice, formatDate, formatDateTime, plural } from "../utils/format
 import { isEmail, isPhone, isRequired, setFieldError } from "../utils/validators.js";
 import { toast } from "../components/notifications.js";
 import { confirmModal } from "../components/modal.js";
+import { installAppCardHTML, initInstallAppCard } from "../components/install-app.js";
 
 /* Role-based authentication powered by Neon Auth + Postgres user_profiles. */
 
@@ -123,7 +124,9 @@ if (profileRoot) {
       </div>
       <hr style="border:none;border-top:1px solid var(--color-border);margin-block:1.6rem">
       <p class="form-note">Account synced with Neon Auth.</p>
-    </div>`;
+    </div>
+    ${installAppCardHTML()}`;
+    initInstallAppCard(profileRoot);
     qs("#logout-btn").onclick = async () => {
       try { await ApiService.authSignOut(); } catch {}
       StorageService.setLoggedIn(false);
