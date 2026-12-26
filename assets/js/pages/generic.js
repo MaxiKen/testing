@@ -59,7 +59,7 @@ if (reviewsRoot) {
           }).join("")}
         </div>
         <div class="grid-3">${paginate(REVIEWS, page, pageSize).map(r => {
-          const a = ApartmentService.getById(r.apartmentId);
+          const a = ApartmentService.resolve(r.apartmentId);
           return `<article class="card review-card">
             <p class="rating">${r.rating} / 5</p>
             <p style="margin-block:.7rem">“${escapeHtml(r.comment)}”</p>

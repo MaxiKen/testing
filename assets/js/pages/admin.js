@@ -40,6 +40,8 @@ function switchTab(name) {
   qsa(".admin-tab").forEach(btn => btn.classList.toggle("active", btn.dataset.tab === name));
   qsa(".admin-panel").forEach(panel => { panel.hidden = panel.dataset.panel !== name; });
   if (name === "apartments") initAptMapPicker();
+  /* Apartments may have changed (or loaded late) — keep the review picker current. */
+  if (name === "reviews") fillReviewApartmentOptions();
 }
 
 function renderAnalytics() {
@@ -401,8 +403,13 @@ function renderReviews() {
     <thead><tr><th>Author</th><th>Rating</th><th>Apartment</th><th>Comment</th><th>Actions</th></tr></thead>
     <tbody>
       ${state.reviews.map(r => {
-        const apt = r.apartment_id ? state.apartments.find(a => a.id === r.apartment_id) : null;
-        const aptLabel = r.apartment_id ? (apt?.title || "Unknown apartment") : "General";
+        const apt = r.apartment_id
+          ? state.apartments.find(a => a.id === r.apartment_id || a.slug === r.apartment_id)
+            || state.apartments.find(a => String(a.title || "").toLowerCase() === String(r.apartment_id).toLowerCase())
+          : null;
+        /* If the stored reference does not match an apartment, show it as-is so it
+           can be spotted and fixed instead of silently reading "unknown". */
+        const aptLabel = r.apartment_id ? (apt?.title || String(r.apartment_id)) : "General";
         return `<tr>
         <td><strong>${escapeHtml(r.author_name)}</strong>${r.created_at ? `<br><small>${escapeHtml(formatDateTime(r.created_at))}</small>` : ""}</td>
         <td>${"★".repeat(Number(r.rating || 5))}</td>
@@ -459,9 +466,14 @@ function fillReviewApartmentOptions() {
   const sel = qs("#rev-apt");
   if (!sel) return;
   const current = sel.value;
+  const options = [...state.apartments]
+    .sort((a, b) => String(a.title || "").localeCompare(String(b.title || "")))
+    .map(a => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.title)}</option>`)
+    .join("");
   sel.innerHTML = `<option value="">General review — not tied to an apartment</option>` +
-    state.apartments.map(a => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.title)}</option>`).join("");
+    (options || `<option value="" disabled>No apartments found yet</option>`);
   if (current) sel.value = current;
+
 }
 
 function renderSettings() {

@@ -320,6 +320,23 @@ guest sees the hold on the receipt and in My Bookings, and the admin dashboard s
 Cancelling is `POST /api/bookings` with `{ action: "cancel", reference, email }` — it only
 matches a booking whose stored guest email matches, and refuses stays that already started.
 
+## The promo bar stays one line
+
+The announcement bar (`assets/js/components/notice.js`) is deliberately boring to look at, because
+unstable bars are the classic cause of a page that "jumps" on load:
+
+- **One renderer.** There is a single function that paints the bar; it only ever rewrites text, so
+  the bar cannot be rebuilt with a different shape halfway through loading. Admin → Site Settings
+  and the fallback `data/notice.json` both go through it.
+- **One line, always.** The bar has a fixed minimum height and the message never wraps — if it is
+  longer than the space it scrolls gently (and pauses on hover). Badge and close button never wrap
+  onto a second row, so the bar cannot be tall on a phone and short on a desktop.
+- **Painted from cache.** The last promo is cached in `localStorage`, so a returning visitor sees the
+  bar on the first frame instead of after two network round-trips. Site settings are cached the same
+  way, which keeps the phone number, WhatsApp link and hero photos from popping in late.
+- **Outside `<main>`.** The router replaces `<main>` on every soft navigation; the bar lives directly
+  above it, so it never disappears and gets re-inserted late.
+
 ## Content that fills itself in
 
 Home page sections appear only when there is something to show, so nothing looks broken while the
@@ -332,7 +349,9 @@ catalogue grows:
   `assets/js/components/video.js` renders the right player, and a line may carry a title after a
   pipe: `https://…/tour.mp4 | Full apartment tour`.
 - **Guest reviews** — the home page and the reviews page read `/api/reviews`; reviews posted in
-  Admin appear immediately, with a plain empty state until the first one exists.
+  Admin appear immediately, with a plain empty state until the first one exists. In Admin the review
+  form lists every existing apartment by name, so nobody has to hunt for an ID, and a review still
+  finds its apartment if it was stored against an id, a slug, or the apartment name.
 - **Recently viewed** — stays hidden until the guest's browser has some history.
 
 The client mirrors these rules in `assets/js/services/availability-service.js`

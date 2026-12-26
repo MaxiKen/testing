@@ -2,7 +2,7 @@
    newsletter, FAQ accordions, demo reset. Loaded on every page. */
 import { qs, qsa } from "./utils/helpers.js";
 import { CONFIG } from "./config.js";
-import { renderNotice } from "./components/notice.js";
+import { renderNotice, applyPromo } from "./components/notice.js";
 import { renderHeader, updateWishlistCount } from "./components/header.js";
 import { renderFooter } from "./components/footer.js";
 import { renderSocialDock } from "./components/social-dock.js";
@@ -159,19 +159,7 @@ function applyLiveSettings(settings) {
     qsa("[data-config-maps]").forEach(el => { el.href = settings.mapsUrl; });
   }
   if (settings.heroImages) applyHeroImages(settings.heroImages);
-  if (settings.promo) {
-    const existing = qs(".notice-bar, #notice-bar");
-    if (existing) {
-      if (settings.promo.enabled && settings.promo.text) {
-        existing.hidden = false;
-        const promoText = String(settings.promo.text || "");
-        const promoUrl = String(settings.promo.linkUrl || "");
-        existing.innerHTML = `<div class="notice-track">${promoText.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]))} ${promoUrl ? `<a href="${promoUrl.replace(/"/g, "&quot;")}" class="text-link">${String(settings.promo.linkText || "Learn more").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]))}</a>` : ""}</div>`;
-      } else if (settings.promo.enabled === false) {
-        existing.hidden = true;
-      }
-    }
-  }
+  if (settings.promo) applyPromo(settings.promo);
 }
 
 /* Admin → "Home Page Hero Collage Photos" drives the home hero visuals.
@@ -206,8 +194,28 @@ function applyHeroImages(heroImages) {
   if (pair) pair.hidden = !(top || bottom);
 }
 
+/* Site settings are cached so the second visit paints the right phone number,
+   hero photos and promo bar on the first frame instead of popping in later. */
+const SETTINGS_CACHE_KEY = "mosphat_site_settings_v1";
+function readSettingsCache() {
+  try {
+    const raw = localStorage.getItem(SETTINGS_CACHE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+function writeSettingsCache(settings) {
+  try { localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(settings)); } catch {}
+}
+
+const startSettings = readSettingsCache();
+if (startSettings) {
+  cachedLiveSettings = startSettings;
+  applyLiveSettings(startSettings);
+}
+
 ApiService.getSiteSettings().then(({ settings }) => {
   cachedLiveSettings = settings || null;
+  if (settings) writeSettingsCache(settings);
   applyLiveSettings(cachedLiveSettings);
 }).catch(() => {});
 
