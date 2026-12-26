@@ -179,7 +179,11 @@
         <h2>Write a Review (as any user)</h2>
         <form id="rev-form" class="admin-form-grid">
           <label>Author Name <input type="text" id="rev-author" required placeholder="Adaeze O."></label>
-          <label>Apartment ID (optional) <input type="text" id="rev-apt" placeholder="Leave blank for general review"></label>
+          <label>Apartment
+            <select id="rev-apt">
+              <option value="">General review (not tied to an apartment)</option>
+            </select>
+          </label>
           <label>Rating
             <select id="rev-rating">
               <option value="5" selected>5 Stars</option>
@@ -261,7 +265,13 @@
           <h2>Home Page Hero Collage Photos</h2>
           <p class="small" style="margin-bottom:1rem">Paste image URLs for the 3 featured room photos on the homepage.</p>
           <div class="admin-form-grid">
-            <label class="full">Main Room Photo URL <input type="url" id="hero-main" placeholder="https://..."></label>
+            <label class="full">Home page hero photos
+              <span class="small" style="display:block;font-weight:400;margin-top:.3rem">Optional. When on, these three photos appear beside the headline on the home page.</span>
+            </label>
+            <label class="full" style="flex-direction:row;align-items:center;gap:.6rem">
+              <input type="checkbox" id="hero-enabled" style="width:auto"> Show the photo collage on the home page
+            </label>
+            <label class="full">Main photo URL <input type="url" id="hero-main" placeholder="https://..."></label>
             <label>Top Side Photo URL <input type="url" id="hero-top" placeholder="https://..."></label>
             <label>Bottom Side Photo URL <input type="url" id="hero-bottom" placeholder="https://..."></label>
           </div>
@@ -279,6 +289,15 @@
         </div>
         <button class="btn btn-primary" type="submit" id="settings-save-btn">Save Site Settings</button>
       </form>
+      <div class="admin-card" style="margin-top:1.5rem">
+        <h2>Newsletter subscribers</h2>
+        <p class="small" style="margin-bottom:1rem">Everyone who joined through the footer form. <strong id="newsletter-count">0</strong> subscriber(s).</p>
+        <div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:1rem">
+          <button class="btn btn-outline btn-sm" type="button" id="newsletter-copy">Copy all emails</button>
+          <button class="btn btn-outline btn-sm" type="button" id="newsletter-refresh">Refresh</button>
+        </div>
+        <div class="table-wrap" id="newsletter-list"></div>
+      </div>
     </section>
   </div>
 </main>

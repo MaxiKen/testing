@@ -145,6 +145,14 @@ export const ApiService = {
     });
   },
 
+  listNewsletter() {
+    return request("/api/newsletter");
+  },
+
+  removeNewsletter(email) {
+    return request(`/api/newsletter?email=${encodeURIComponent(email)}`, { method: "DELETE" });
+  },
+
   listReviews(apartmentId) {
     const q = apartmentId ? `?apartmentId=${encodeURIComponent(apartmentId)}` : "";
     return request(`/api/reviews${q}`);

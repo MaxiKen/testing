@@ -347,3 +347,32 @@ provider errors no longer reach the browser. `/api/health` reports only whether 
 service is reachable. Uploaded media is served with a strict media content-type
 (anything else is forced to download) plus `nosniff` and a sandboxing CSP, so an
 uploaded file can never run as page content on our domain.
+
+## Home page content that now actually appears (group D)
+
+Four things were built but never shown, because the home page had no place to
+put them. They are all in place now, and each one stays invisible until it has
+something real to show — so nothing on the page reserves empty space.
+
+| Feature | Where it comes from | When it appears |
+|---|---|---|
+| **Hero photo collage** | Admin → Site Settings → *Home page hero photos* | Only when "Show the photo collage" is ticked **and** at least one photo is set. One photo uses the full width; three make the collage. |
+| **Video tour** | The first apartment with a video | Only when an apartment has a video. YouTube and Vimeo links play as embeds; an uploaded file keeps the normal player with a play/pause button. |
+| **Guest reviews** | Real reviews in the database | Only when there is at least one review. |
+| **Recently viewed** | The visitor's own history | Only for someone who has already opened an apartment. |
+
+**Videos:** the Admin video box accepts YouTube and Vimeo links, which cannot
+play inside a `<video>` tag. `assets/js/components/video-embed.js` recognises
+`youtube.com/watch`, `youtu.be`, `youtube.com/shorts`, `youtube.com/live` and
+`vimeo.com/<id>`, and renders the correct embed (YouTube uses the no-cookie
+player). Anything else is treated as a normal video file.
+
+**Reviews:** the Admin review form now picks the apartment **from a list of
+names**, never a pasted internal id.
+
+**Newsletter:** the footer form used to only show a thank-you message. It now
+saves the address (`POST /api/newsletter`, table `newsletter_subscribers`,
+duplicates ignored). Admin → Site Settings shows the subscriber count, the list,
+a "Copy all emails" button and a Remove button for each address. The same
+handler serves every page and survives in-app navigation without duplicating
+itself (`assets/js/components/newsletter.js`).
