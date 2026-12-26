@@ -1,5 +1,9 @@
 /* App bootstrap: header, footer, search, wishlist, sharing,
-   newsletter, FAQ accordions, demo reset. Loaded on every page. */
+   newsletter, FAQ accordions, demo reset. Loaded on every page.
+   install-app.js comes first on purpose: the browser fires its one
+   beforeinstallprompt event early, and config.js below awaits the network
+   before the rest of this file runs — a listener attached later could miss it. */
+import { isStandalone, canPromptInstall, promptInstall, supportsDirectInstall, manualInstallHint, onInstallAvailable } from "./components/install-app.js";
 import { qs, qsa } from "./utils/helpers.js";
 import { CONFIG } from "./config.js";
 import { renderNotice } from "./components/notice.js";
@@ -14,7 +18,6 @@ import { StorageService } from "./services/storage-service.js";
 import { toast } from "./components/notifications.js";
 import { confirmModal } from "./components/modal.js";
 import { APP_VERSION } from "./version.js";
-import { isStandalone, canPromptInstall, promptInstall, platform } from "./components/install-app.js";
 
 /* Build stamp — lets you verify every tab is on the latest deploy. */
 document.documentElement.setAttribute("data-app-version", APP_VERSION);
@@ -47,52 +50,62 @@ if ("serviceWorker" in navigator) {
   });
 }
 
-/* Non-intrusive PWA install prompt (bottom-left pill) */
+/* Non-intrusive PWA install prompt (bottom-left pill).
+   On browsers that install directly (Chrome, Edge, Opera, Samsung Internet —
+   Android and desktop) the pill appears only once the browser has actually
+   handed us its install prompt, and its button opens the real install dialog.
+   Everywhere without that API (iPhone/iPad, Firefox, Safari on a Mac, in-app
+   browsers) the pill carries plain how-to steps instead of a dead button. */
 (function initPwaInstallPrompt() {
   if (isStandalone()) return;
   try { if (localStorage.getItem("mosphat_pwa_dismissed") === "1") return; } catch {}
 
-  const isIos = platform() === "ios";
-  const renderPill = () => {
-    if (document.getElementById("pwa-install-pill")) return;
+  const dismiss = () => {
+    try { localStorage.setItem("mosphat_pwa_dismissed", "1"); } catch {}
+    document.getElementById("pwa-install-pill")?.remove();
+  };
+
+  const buildPill = html => {
     const pill = document.createElement("div");
     pill.id = "pwa-install-pill";
     pill.className = "pwa-install-pill";
     pill.setAttribute("role", "status");
-    pill.innerHTML = isIos
-      ? `<span>Install <strong>Mosphat</strong>: tap Share → Add to Home Screen</span>
-         <button type="button" class="pwa-dismiss" aria-label="Dismiss">×</button>`
-      : `<span>Install <strong>Mosphat</strong> App</span>
-         <button type="button" class="pwa-install-btn">Install</button>
-         <button type="button" class="pwa-dismiss" aria-label="Dismiss">×</button>`;
-    pill.querySelector(".pwa-dismiss").onclick = () => {
-      try { localStorage.setItem("mosphat_pwa_dismissed", "1"); } catch {}
-      pill.remove();
-    };
-    const installBtn = pill.querySelector(".pwa-install-btn");
-    if (installBtn) {
-      installBtn.onclick = async () => {
-        if (canPromptInstall()) {
-          const outcome = await promptInstall();
-          if (outcome === "accepted") {
-            try { localStorage.setItem("mosphat_pwa_dismissed", "1"); } catch {}
-          }
-          pill.remove();
-        } else if (isIos) {
-          toast("Tap Share → Add to Home Screen.");
-        } else {
-          toast("Open your browser menu (⋮ or Share) → Install app / Add to Home Screen.");
-        }
-      };
-    }
-    document.body.appendChild(pill);
+    pill.innerHTML = html;
+    pill.querySelector(".pwa-dismiss").onclick = dismiss;
+    return pill;
   };
 
-  window.addEventListener("appinstalled", () => {
-    document.getElementById("pwa-install-pill")?.remove();
-  });
+  /* Direct install: one button, and the browser's own dialog does the work. */
+  const showInstallPill = () => {
+    if (!canPromptInstall()) return; /* only once the prompt is in hand */
+    if (document.getElementById("pwa-install-pill")) return;
+    const pill = buildPill(`<span>Install <strong>Mosphat</strong> App</span>
+      <button type="button" class="pwa-install-btn">Install</button>
+      <button type="button" class="pwa-dismiss" aria-label="Dismiss">×</button>`);
+    pill.querySelector(".pwa-install-btn").onclick = async () => {
+      const outcome = await promptInstall();
+      if (outcome === "accepted") { dismiss(); return; }
+      if (outcome === "dismissed") { pill.remove(); return; }
+      toast("The install dialog is not ready yet — tap Install again.");
+    };
+    document.body.append(pill);
+  };
 
-  setTimeout(renderPill, 2000);
+  /* No install API here, so say how it is done and give no button to press. */
+  const showHowToPill = () => {
+    if (document.getElementById("pwa-install-pill")) return;
+    document.body.append(buildPill(`<span>Install <strong>Mosphat</strong>: ${manualInstallHint()}</span>
+      <button type="button" class="pwa-dismiss" aria-label="Dismiss">×</button>`));
+  };
+
+  window.addEventListener("appinstalled", dismiss);
+
+  if (supportsDirectInstall()) {
+    showInstallPill();
+    onInstallAvailable(showInstallPill); /* fires if the prompt is still on its way */
+  } else {
+    setTimeout(showHowToPill, 2000);
+  }
 })();
 
 /* Password visibility eye-toggle on every password input across the site */
