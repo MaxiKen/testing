@@ -158,11 +158,7 @@ function applyLiveSettings(settings) {
   if (settings.mapsUrl) {
     qsa("[data-config-maps]").forEach(el => { el.href = settings.mapsUrl; });
   }
-  if (settings.heroImages) {
-    if (settings.heroImages.main) qsa(".collage-main").forEach(img => { img.src = settings.heroImages.main; });
-    if (settings.heroImages.top) qsa(".collage-top").forEach(img => { img.src = settings.heroImages.top; });
-    if (settings.heroImages.bottom) qsa(".collage-bottom").forEach(img => { img.src = settings.heroImages.bottom; });
-  }
+  if (settings.heroImages) applyHeroImages(settings.heroImages);
   if (settings.promo) {
     const existing = qs(".notice-bar, #notice-bar");
     if (existing) {
@@ -176,6 +172,38 @@ function applyLiveSettings(settings) {
       }
     }
   }
+}
+
+/* Admin → "Home Page Hero Collage Photos" drives the home hero visuals.
+   Cards are optional: no image means the hero simply stays typographic. */
+function applyHeroImages(heroImages) {
+  const toSrc = (value) => {
+    const raw = String(value || "").trim();
+    if (!raw) return "";
+    return raw.startsWith("uploads/") ? `/api/media?key=${encodeURIComponent(raw)}` : raw;
+  };
+  const setOne = (selector, value) => {
+    const src = toSrc(value);
+    qsa(selector).forEach(img => {
+      if (!src) { img.hidden = true; img.removeAttribute("src"); return; }
+      img.hidden = false;
+      if (img.getAttribute("src") !== src) img.src = src;
+    });
+    return src;
+  };
+
+  const main = setOne('[data-hero-image="main"]', heroImages.main);
+  const top = setOne('[data-hero-image="top"]', heroImages.top);
+  const bottom = setOne('[data-hero-image="bottom"]', heroImages.bottom);
+  /* Legacy design classes, in case an older home markup is deployed. */
+  if (main) qsa(".collage-main").forEach(img => { img.src = main; });
+  if (top) qsa(".collage-top").forEach(img => { img.src = top; });
+  if (bottom) qsa(".collage-bottom").forEach(img => { img.src = bottom; });
+
+  const media = qs("#home-hero-media");
+  if (media) media.hidden = !(main || top || bottom);
+  const pair = qs("#home-hero-media .editorial-hero-pair");
+  if (pair) pair.hidden = !(top || bottom);
 }
 
 ApiService.getSiteSettings().then(({ settings }) => {

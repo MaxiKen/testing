@@ -7,6 +7,7 @@ import { AMENITIES } from "../data/amenities.js";
 import { REVIEWS } from "../data/reviews.js";
 import { propertyGridHTML } from "../components/property-card.js";
 import { openLightbox } from "../components/gallery.js";
+import { videoFrameHTML } from "../components/video.js";
 import { renderCalendar } from "../components/calendar.js";
 import { formatPrice, formatDate, plural } from "../utils/formatters.js";
 import { toast } from "../components/notifications.js";
@@ -97,9 +98,7 @@ if (!apartment) {
         ${a.videos?.length ? `<section class="details-section">
           <h2>Video tour</h2>
           ${a.videos.map(v => `<div style="margin-bottom:1.2rem">
-            <div class="video-frame"><video controls preload="none" poster="${assetUrl(v.poster || a.images[0]?.src || "")}">
-              <source src="${assetUrl(v.src)}" type="video/mp4">Your browser does not support video.
-            </video></div>
+            ${videoFrameHTML({ src: assetUrl(v.src || ""), title: v.title || `${a.name} video`, poster: assetUrl(v.poster || a.images[0]?.src || "") })}
             <p class="small" style="margin-top:.5rem">${escapeHtml(v.title || "Apartment video")}</p></div>`).join("")}
         </section>` : ""}
 

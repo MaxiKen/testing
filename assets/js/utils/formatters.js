@@ -37,3 +37,19 @@ export function formatDateTime(value) {
   }).format(d).replace(/\s?(am|pm)\b/i, m => m.toUpperCase());
   return `${date} · ${time} (WAT)`;
 }
+
+/* Clock-only helper for "dates held until …" notices. */
+export function formatTime(value) {
+  if (!value) return "—";
+  const d = value instanceof Date ? value : new Date(String(value).replace(" ", "T"));
+  if (Number.isNaN(d.getTime())) return "—";
+  const time = new Intl.DateTimeFormat("en-NG", {
+    timeZone: PAYMENT_TIME_ZONE, hour: "numeric", minute: "2-digit", hour12: true,
+  }).format(d).replace(/\s?(am|pm)\b/i, m => m.toUpperCase());
+  const sameDay = new Intl.DateTimeFormat("en-CA", { timeZone: PAYMENT_TIME_ZONE }).format(d)
+    === new Intl.DateTimeFormat("en-CA", { timeZone: PAYMENT_TIME_ZONE }).format(new Date());
+  const day = sameDay ? "" : new Intl.DateTimeFormat("en-NG", {
+    timeZone: PAYMENT_TIME_ZONE, day: "numeric", month: "short",
+  }).format(d) + " · ";
+  return `${day}${time} (WAT)`;
+}
