@@ -3,40 +3,70 @@ import { pageUrl, homeUrl, basePath, escapeHtml } from "../utils/helpers.js";
 import { StorageService } from "../services/storage-service.js";
 
 function headerData(){const here=location.pathname.split("/").pop()||"index.html";const loggedIn=StorageService.isLoggedIn();const profile=StorageService.getProfile();return{here,loggedIn,accountHref:pageUrl(loggedIn?"profile.html":"login.html"),accountLabel:loggedIn?(profile?.firstName||"Profile"):"Log in",whatsappUrl:`https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(CONFIG.whatsappMessage)}`};}
+/* The mobile menu has exactly one open/closed state, written here and nowhere
+   else, so the panel, the icon, the label and aria-expanded cannot drift apart. */
+function applyMenuState(header,open){
+  const toggle=header?.querySelector("[data-menu-toggle]");
+  const mobile=header?.querySelector("[data-mobile-nav]");
+  if(!toggle||!mobile)return false;
+  mobile.classList.toggle("open",open);
+  toggle.setAttribute("aria-expanded",String(open));
+  toggle.textContent=open?"✕":"☰";
+  toggle.setAttribute("aria-label",open?"Close menu":"Open menu");
+  return true;
+}
+
+/* Collapse every open mobile menu on the page. Exported so the SPA router uses
+   the same rules after a page swap instead of guessing at class names. */
+export function closeMobileNav(root=document){
+  root.querySelectorAll("[data-mobile-nav].open, .app-mobile-nav.open").forEach(mobile=>{
+    if(!applyMenuState(mobile.closest(".site-header"),false))mobile.classList.remove("open");
+  });
+}
+
 function wireMenu(el){
   const toggle=el.querySelector("[data-menu-toggle]");
   const mobile=el.querySelector("[data-mobile-nav]");
+  if(!toggle||!mobile)return;
 
-  const setOpen=(open,focusToggle=false)=>{
-    if(!mobile||!toggle)return;
-    mobile.classList.toggle("open",open);
-    toggle.setAttribute("aria-expanded",String(open));
-    toggle.textContent=open?"✕":"☰";
-    toggle.setAttribute("aria-label",open?"Close menu":"Open menu");
-    if(focusToggle)toggle.focus();
+  const isOpen=()=>mobile.classList.contains("open");
+  const setOpen=(open,{focusToggle=false}={})=>{
+    applyMenuState(el,open);
+    if(!open&&focusToggle)toggle.focus();
   };
-  const closeMenu=(focusToggle=false)=>setOpen(false,focusToggle);
+  applyMenuState(el,false); /* start collapsed: icon, label and aria in sync */
 
-  toggle?.addEventListener("click",()=>setOpen(!mobile.classList.contains("open")));
+  toggle.addEventListener("click",()=>setOpen(!isOpen()));
 
-  /* Tapping any link in the menu closes it before the page loads, so the new
-     page is seen from its top instead of from underneath an open menu. */
-  mobile?.addEventListener("click",e=>{if(e.target.closest("a"))closeMenu();});
+  /* Any tap inside the open panel collapses it. Capture phase, on the panel
+     itself, so it runs before the SPA router (or a page script) sees the click,
+     and it does not depend on the tap causing a navigation: same-page links,
+     #anchor links, buttons and target="_blank" links all collapse it too.
+     It also catches taps that miss a link's box by a few pixels — the items
+     animate in with a stagger, so the hit area and the pixels are not always
+     in the same place at the moment of the tap. No click leaks away. */
+  mobile.addEventListener("click",()=>setOpen(false),true);
 
-  /* Close on navigation (SPA or back/forward), Escape and desktop width. */
-  document.addEventListener("spa:navigated",()=>closeMenu());
-  window.addEventListener("popstate",()=>closeMenu());
-  document.addEventListener("click",e=>{
-    if(!mobile?.classList.contains("open"))return;
-    if(el.contains(e.target))return;
-    closeMenu();
-  });
+  /* Every other way the menu ends up closed. */
+  document.addEventListener("spa:navigated",()=>setOpen(false));
+  window.addEventListener("popstate",()=>setOpen(false));
+  window.addEventListener("hashchange",()=>setOpen(false));
+  /* pointerdown for instant feedback, click as the fallback for browsers
+     without Pointer Events; both ignore taps inside the header. */
+  const closeIfOutside=e=>{if(isOpen()&&!el.contains(e.target))setOpen(false);};
+  document.addEventListener("pointerdown",closeIfOutside,true);
+  document.addEventListener("click",closeIfOutside);
   document.addEventListener("keydown",e=>{
-    if(e.key==="Escape"&&mobile?.classList.contains("open"))closeMenu(true);
+    if(e.key==="Escape"&&isOpen()){e.stopPropagation();setOpen(false,{focusToggle:true});}
   });
-  window.addEventListener("resize",()=>{
-    if(window.innerWidth>980)closeMenu();
-  });
+
+  /* Width changes close the panel via one media-query listener instead of a
+     resize handler that fires on every pixel. */
+  const desktop=window.matchMedia("(min-width: 981px)");
+  const onDesktopChange=()=>{if(desktop.matches)setOpen(false);};
+  if(desktop.addEventListener)desktop.addEventListener("change",onDesktopChange);
+  else if(desktop.addListener)desktop.addListener(onDesktopChange);
+  onDesktopChange();
 
   updateWishlistCount();
 }
@@ -53,8 +83,8 @@ export function renderHeader(el){if(!el)return;const d=headerData();
     <div class="header-actions compact-actions">
       <a class="icon-btn" href="${pageUrl("wishlist.html")}" aria-label="Wishlist">♡<span class="count-dot" data-wishlist-count hidden>0</span></a>
       <a class="masthead-account" href="${d.accountHref}">${escapeHtml(d.accountLabel)}</a>
-      <button class="menu-toggle" data-menu-toggle aria-label="Open menu" aria-expanded="false">☰</button>
+      <button class="menu-toggle" data-menu-toggle aria-label="Open menu" aria-expanded="false" aria-controls="mobile-nav">☰</button>
     </div>
   </div>
-  <nav class="container mobile-nav masthead-mobile-nav" data-mobile-nav aria-label="Mobile navigation">${links}<a href="${pageUrl("wishlist.html")}">Wishlist</a><a href="${d.accountHref}">${escapeHtml(d.accountLabel)}</a>${d.loggedIn?`<a href="${pageUrl("my-bookings.html")}">My bookings</a>`:""}<a href="${d.whatsappUrl}" target="_blank" rel="noopener">WhatsApp ${escapeHtml(CONFIG.phone)}</a></nav>`;
+  <nav class="container mobile-nav masthead-mobile-nav" id="mobile-nav" data-mobile-nav aria-label="Mobile navigation">${links}<a href="${pageUrl("wishlist.html")}">Wishlist</a><a href="${d.accountHref}">${escapeHtml(d.accountLabel)}</a>${d.loggedIn?`<a href="${pageUrl("my-bookings.html")}">My bookings</a>`:""}<a href="${d.whatsappUrl}" target="_blank" rel="noopener">WhatsApp ${escapeHtml(CONFIG.phone)}</a></nav>`;
  wireMenu(el);}
