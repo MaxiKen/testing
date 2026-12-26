@@ -23,8 +23,10 @@ Known details already set:
 > configuration, policies and Unsplash photos with the real details and
 > photographs. Confirm the placeholder email
 > `hello@mosphatluxuryapartment.com` and domain
-> `mosphatluxuryapartment.com` in `assets/js/config.js`, page `<head>`
-> tags, `sitemap.xml` and `robots.txt`.
+> `mosphatluxuryapartment.com` in `assets/js/config.js` and the page `<head>`
+> tags. (`robots.txt` and `sitemap.xml` no longer hard-code a domain: they are
+> generated per request from the host that serves them, so moving to a new
+> domain needs no edit there.)
 
 ## Design notes
 
@@ -71,7 +73,7 @@ shortlet-v3/
 │   │   ├── utils/              formatters, validators, date helpers
 │   │   └── pages/              One script per page type
 │   ├── images/  videos/        Your media (demo photos currently load from Unsplash)
-├── sitemap.xml  robots.txt  README.md
+├── README.md
 ```
 
 ## 3. Change colours and fonts
@@ -216,8 +218,9 @@ generate extra objects in `data/apartments.js` — no other file changes.
 Semantic HTML, breadcrumbs, labels + inline errors on forms, visible
 focus states, keyboard-operable lightbox/calendar, reduced-motion
 support, lazy-loaded images, unique titles/meta descriptions, Open
-Graph tags, canonical placeholders, `sitemap.xml`, `robots.txt`, and
-general Schema.org `Apartment` structured data on detail pages
+Graph tags with a generated social preview image (`/assets/img/og-cover.png`),
+a skip-to-content link, focus-trapped dialogs, `noindex` on account pages,
+host-derived `sitemap.xml`/`robots.txt`, and general Schema.org `Apartment` structured data on detail pages
 (no VacationRental rich-result eligibility is assumed).
 
 ## Editing content (this replaces any earlier instructions about editing JS data files)

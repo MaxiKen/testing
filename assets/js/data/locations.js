@@ -1,5 +1,5 @@
-/* Live locations derived automatically from Neon Postgres apartments
-   (falls back to /api/locations if populated). */
+/* Locations are derived from the live apartment list — there is no separate
+   /api/locations endpoint any more (it existed but nothing ever called it). */
 function slugify(str) {
   return String(str || "location")
     .toLowerCase()
