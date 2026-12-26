@@ -6,8 +6,6 @@ import { CONFIG } from "../config.js";
 import { initSearchForms } from "./search.js";
 import { toast } from "./notifications.js";
 
-const pageCache = new Map();
-const MAX_CACHE = 30;
 let navSeq = 0;
 let currentAbort = null;
 
@@ -30,33 +28,22 @@ function isInternalHtmlLink(a) {
   return true;
 }
 
-function setCached(key, html) {
-  if (pageCache.has(key)) pageCache.delete(key);
-  pageCache.set(key, html);
-  if (pageCache.size > MAX_CACHE) {
-    const oldest = pageCache.keys().next().value;
-    pageCache.delete(oldest);
-  }
-}
-
 async function fetchPageHtml(url, signal) {
-  const key = url.pathname + url.search;
-  if (pageCache.has(key)) return pageCache.get(key);
-  const res = await fetch(url.href, { signal, credentials: "same-origin" });
+  // Always fetch fresh HTML (no in-memory reuse) so SPA navigation
+  // can never show a stale copy after a deploy. Same file as direct load.
+  const res = await fetch(url.href, { signal, credentials: "same-origin", cache: "no-store" });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const contentType = res.headers.get("content-type") || "";
   if (!contentType.includes("text/html")) throw new Error("Not HTML");
-  const html = await res.text();
-  setCached(key, html);
-  return html;
+  return await res.text();
 }
 
 export function prefetchUrl(rawHref) {
+  // Warm the service-worker / HTTP cache only; navigation always re-fetches.
   try {
     const url = new URL(rawHref, location.href);
-    const key = url.pathname + url.search;
-    if (url.origin !== location.origin || pageCache.has(key)) return;
-    fetchPageHtml(url).catch(() => {});
+    if (url.origin !== location.origin) return;
+    fetch(url.href, { credentials: "same-origin" }).catch(() => {});
   } catch {}
 }
 
