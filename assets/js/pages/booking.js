@@ -1,4 +1,4 @@
-import { qs, qsa, escapeHtml, getParam, pageUrl, assetUrl, todayISO, nightsBetween } from "../utils/helpers.js";
+import { qs, qsa, escapeHtml, getParam, pageUrl, assetUrl, todayISO, addDaysISO, nightsBetween } from "../utils/helpers.js";
 import { CONFIG } from "../config.js";
 import { ApartmentService } from "../services/apartment-service.js";
 import { AvailabilityService } from "../services/availability-service.js";
@@ -16,10 +16,31 @@ if (form) {
   const select = qs("#bk-apartment");
   select.innerHTML = apartments.map(a =>
     `<option value="${a.slug}">${escapeHtml(a.name)} — ${escapeHtml(a.neighbourhood)}, ${escapeHtml(a.city)}</option>`).join("");
-  if (getParam("slug")) select.value = getParam("slug");
+  /* A link to an apartment that no longer exists must not silently book the
+     first apartment in the list. */
+  const requestedSlug = getParam("slug");
+  if (requestedSlug) {
+    const requested = ApartmentService.getBySlug(requestedSlug);
+    if (!requested) {
+      form.dataset.missingApartment = "true";
+      qs("#booking-summary").innerHTML = `<div class="empty-state">
+        <h3>Apartment not found</h3>
+        <p>The apartment in this link is no longer available.</p>
+        <a class="btn btn-primary" href="${pageUrl("apartments.html")}">Browse all apartments</a></div>`;
+      qsa("[data-next], #booking-form button[type=submit]").forEach(el => el.disabled = true);
+    } else {
+      select.value = requested.slug;
+    }
+  }
   qs("#bk-checkin").value = getParam("checkIn");
   qs("#bk-checkout").value = getParam("checkOut");
   qs("#bk-checkin").min = todayISO(); qs("#bk-checkout").min = todayISO();
+  qs("#bk-checkin").addEventListener("change", () => {
+    const checkIn = qs("#bk-checkin").value;
+    if (!checkIn) return;
+    qs("#bk-checkout").min = addDaysISO(checkIn, 1);
+    if (qs("#bk-checkout").value && qs("#bk-checkout").value <= checkIn) qs("#bk-checkout").value = "";
+  });
   const guests = +getParam("guests") || 2;
   qs("#bk-adults").value = Math.max(1, guests);
 
@@ -32,8 +53,9 @@ if (form) {
     qs("#guest-country").value = profile.country || "Nigeria";
   }
 
-  const current = () => ApartmentService.getBySlug(select.value) || apartments[0];
+  const current = () => select.value ? ApartmentService.getBySlug(select.value) : (apartments[0] || null);
   function renderSummary() {
+    if (form.dataset.missingApartment === "true") return;
     const a = current(); if (!a) return;
     const checkIn = qs("#bk-checkin").value, checkOut = qs("#bk-checkout").value;
     const nights = checkIn && checkOut ? Math.max(nightsBetween(checkIn, checkOut), 0) : 0;
@@ -72,7 +94,9 @@ if (form) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
   function validStep1() {
-    const { a, checkIn, checkOut, adults, children } = renderSummary();
+    const summary = renderSummary();
+    if (!summary) { toast("No apartment is selected. Please pick one to continue."); return false; }
+    const { a, checkIn, checkOut, adults, children } = summary;
     let ok = true;
     ok = setFieldError(qs("#bk-checkin"), checkIn ? "" : "Select a check-in date") && ok;
     ok = setFieldError(qs("#bk-checkout"), checkOut ? "" : "Select a check-out date") && ok;
@@ -97,7 +121,9 @@ if (form) {
     if (step === 1 && !validStep1()) return;
     if (step === 2 && !validStep2()) return;
     if (step === 2) { /* fill review */
-      const { a, checkIn, checkOut, nights, q } = renderSummary();
+      const summary = renderSummary();
+      if (!summary) { toast("No apartment is selected. Please pick one to continue."); return; }
+      const { a, checkIn, checkOut, nights, q } = summary;
       qs("#review-slot").innerHTML = `
         <dl class="kv">
           <dt>Apartment</dt><dd>${escapeHtml(a.name)}, ${escapeHtml(a.neighbourhood)}, ${escapeHtml(a.city)}</dd>
@@ -114,7 +140,9 @@ if (form) {
     e.preventDefault();
     if (!validStep1() || !validStep2()) { showStep(1); return; }
     if (!qs("#agree-terms").checked) { toast("Please agree to the terms to continue."); return; }
-    const { a, checkIn, checkOut, nights, q, adults, children } = renderSummary();
+    const summary = renderSummary();
+    if (!summary) { toast("No apartment is selected. Please pick one to continue."); return; }
+    const { a, checkIn, checkOut, nights, q, adults, children } = summary;
     const guestName = `${qs("#guest-first").value.trim()} ${qs("#guest-last").value.trim()}`.trim();
     const guestEmail = qs("#guest-email").value.trim();
     const guestPhone = qs("#guest-phone").value.trim();
@@ -453,14 +481,40 @@ if (successRoot) {
 /* ---------- Booking lookup ---------- */
 const lookupForm = qs("#lookup-form");
 if (lookupForm) {
-  lookupForm.addEventListener("submit", e => {
+  lookupForm.addEventListener("submit", async e => {
     e.preventDefault();
     const ref = qs("#lookup-ref").value, email = qs("#lookup-email").value;
     let ok = setFieldError(qs("#lookup-ref"), isRequired(ref) ? "" : "Enter your booking reference");
     ok = setFieldError(qs("#lookup-email"), isEmail(email) ? "" : "Enter the email used for the booking") && ok;
     if (!ok) return;
-    const booking = BookingService.getByReference(ref, email);
     const slot = qs("#lookup-result");
+    const submitBtn = lookupForm.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+    slot.innerHTML = `<p class="small">Looking up your booking…</p>`;
+
+    /* Real bookings live in Postgres — check the server first so a guest on a
+       new device (or a cleared browser) can still find their stay. */
+    let booking = null;
+    try {
+      const res = await ApiService.lookupBooking({ reference: ref.trim(), email: email.trim() });
+      const row = (res.bookings || []).find(b =>
+        String(b.reference || "").toUpperCase() === ref.trim().toUpperCase() &&
+        String(b.guest_email || "").toLowerCase() === email.trim().toLowerCase());
+      if (row) {
+        booking = {
+          reference: row.reference,
+          status: row.status,
+          checkIn: String(row.check_in || "").slice(0, 10),
+          checkOut: String(row.check_out || "").slice(0, 10),
+          total: row.total_amount != null ? Number(row.total_amount) : 0,
+          paidAt: row.paid_at || null,
+          apartmentId: row.apartment_id,
+          guest: { firstName: String(row.guest_name || "").split(" ")[0], lastName: String(row.guest_name || "").split(" ").slice(1).join(" ") },
+        };
+      }
+    } catch {}
+    if (!booking) booking = BookingService.getByReference(ref, email);
+    if (submitBtn) submitBtn.disabled = false;
     if (!booking) {
       slot.innerHTML = `<div class="empty-state"><h3>No booking found</h3>
         <p>Check the reference and email, then try again.</p></div>`;

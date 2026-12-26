@@ -89,6 +89,14 @@ function updateActiveNavLinks(pathname) {
   });
 }
 
+function focusNewPage(main) {
+  if (!main) return;
+  const heading = main.querySelector("h1") || main.querySelector("h2");
+  if (!heading) return;
+  if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
+  try { heading.focus({ preventScroll: true }); } catch {}
+}
+
 function rebindMainHooks(main) {
   initSearchForms();
 
@@ -182,6 +190,10 @@ async function performNavigation(url, { push = true } = {}) {
       } else {
         window.scrollTo(0, 0);
       }
+
+      /* Focus the new page's heading so screen readers and keyboards land on
+         the content instead of an element that no longer exists. */
+      focusNewPage(newMain);
 
       document.dispatchEvent(new CustomEvent("spa:navigated", { detail: { url: url.href } }));
     };

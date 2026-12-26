@@ -312,8 +312,16 @@ function openAvailModal(apt) {
     saveBtn.textContent = "Saving…";
     try {
       const sorted = [...availState.blocked].sort();
+      /* Send every column explicitly: the API upserts with ON CONFLICT, so any
+         missing field would be overwritten with NULL. */
       const updated = {
-        ...apt,
+        id: apt.id,
+        title: apt.title,
+        location: apt.location,
+        pricePerNight: apt.price_per_night ?? "",
+        bedrooms: apt.bedrooms ?? "",
+        bathrooms: apt.bathrooms ?? "",
+        maxGuests: apt.max_guests ?? "",
         data: { ...(apt.data || {}), blockedDates: sorted },
       };
       await ApiService.saveApartment(updated);
@@ -640,6 +648,11 @@ function bindEvents() {
     const highlights = qs("#apt-highlights").value.split(",").map(s => s.trim()).filter(Boolean);
     const amenities = qs("#apt-amenities").value.split(",").map(s => s.trim()).filter(Boolean);
     const blockedDates = qs("#apt-blocked-dates").value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+    /* Keep everything the form does not edit (slug, beds, property type, house
+       rules, check-in/out times, hero flags…) instead of wiping it on save. */
+    const editingId = qs("#apt-id").value;
+    const existing = editingId ? state.apartments.find(x => x.id === editingId) : null;
+    const baseData = existing?.data && typeof existing.data === "object" ? existing.data : {};
     try {
       await ApiService.saveApartment({
         id: qs("#apt-id").value || undefined,
@@ -650,6 +663,7 @@ function bindEvents() {
         bathrooms: qs("#apt-bathrooms").value,
         maxGuests: qs("#apt-guests").value,
         data: {
+          ...baseData,
           city: qs("#apt-city").value.trim() || "Abuja",
           cleaningFee: Number(qs("#apt-cleaning").value || 0),
           deposit: Number(qs("#apt-deposit").value || 0),
