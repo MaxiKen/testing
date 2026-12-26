@@ -4,12 +4,6 @@ import { LocationService } from "../services/location-service.js";
 import { ApartmentService } from "../services/apartment-service.js";
 import { propertyGridHTML } from "../components/property-card.js";
 import { renderPagination, paginate } from "../components/pagination.js";
-import { APARTMENTS_STATUS, APARTMENTS_READY } from "../data/apartments.js";
-import { loadErrorHTML } from "../components/load-error.js";
-
-/* Wait for the live list (never longer than the data layer allows) so this
-   page renders exactly once, with real data. */
-await APARTMENTS_READY;
 
 /* Directory page — derived live from Postgres apartments */
 const directory = qs("#locations-directory");
@@ -45,9 +39,7 @@ if (directory) {
         <div class="location-card-actions"><a class="btn btn-white btn-sm" href="${pageUrl("apartments.html")}?q=${encodeURIComponent(l.name)}">Explore</a>${l.lat != null && l.lng != null ? `<a class="btn btn-outline btn-sm location-map-btn" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l.lat + "," + l.lng)}" target="_blank" rel="noopener">Google Maps</a>` : ""}</div>
       </div>
     </article>`).join("")
-    : (APARTMENTS_STATUS.failed
-        ? loadErrorHTML({ title: "We couldn't load our locations", message: "Our listings did not arrive in time — this is usually a slow connection. Try again in a moment." })
-        : `<div class="empty-state"><h3>No locations yet</h3><p>Locations appear here once apartments are available in them.</p></div>`);
+    : `<div class="empty-state"><h3>No locations yet</h3><p>Locations appear here once apartments are available in them.</p></div>`;
 }
 
 /* Individual location page — generated from the dataset,
@@ -56,11 +48,9 @@ const root = qs("#location-root");
 if (root) {
   const loc = LocationService.getBySlug(getParam("slug")) || LocationService.getById(getParam("id"));
   if (!loc) {
-    root.innerHTML = `<div class="container section">${APARTMENTS_STATUS.failed
-      ? loadErrorHTML({ title: "We couldn't load this location", message: "Our listings did not arrive in time — this is usually a slow connection. Try again in a moment." })
-      : `<div class="empty-state">
-          <h3>Location not found</h3><p>Browse our current locations instead.</p>
-          <a class="btn btn-primary" href="${pageUrl("locations.html")}">All locations</a></div>`}</div>`;
+    root.innerHTML = `<div class="container section"><div class="empty-state">
+      <h3>Location not found</h3><p>Browse our current locations instead.</p>
+      <a class="btn btn-primary" href="${pageUrl("locations.html")}">All locations</a></div></div>`;
   } else {
     document.title = `Shortlet apartments in ${loc.name}, ${loc.city} | ${CONFIG.businessName}`;
     const state = { query: "", guests: "", sort: "recommended", page: 1, pageSize: CONFIG.pageSize };

@@ -8,11 +8,6 @@ import { StorageService } from "../services/storage-service.js";
 import { formatPrice, formatDate, formatDateTime, plural } from "../utils/formatters.js";
 import { isEmail, isPhone, isRequired, setFieldError } from "../utils/validators.js";
 import { toast } from "../components/notifications.js";
-import { APARTMENTS_READY } from "../data/apartments.js";
-
-/* Wait for the live list (never longer than the data layer allows) so this
-   page renders exactly once, with real data. */
-await APARTMENTS_READY;
 
 /* ---------- Booking journey ---------- */
 const form = qs("#booking-form");

@@ -7,12 +7,6 @@ import { searchBarHTML, initSearchForms } from "../components/search.js";
 import { renderPagination, paginate } from "../components/pagination.js";
 import { amenityCheckboxesHTML, typeCheckboxesHTML } from "../components/filters.js";
 import { formatPrice } from "../utils/formatters.js";
-import { APARTMENTS_STATUS, APARTMENTS_READY } from "../data/apartments.js";
-import { loadErrorHTML } from "../components/load-error.js";
-
-/* Wait for the live list (never longer than the data layer allows) so this
-   page renders exactly once, with real data. */
-await APARTMENTS_READY;
 
 const priceBounds = ApartmentService.priceRange();
 const state = {
@@ -100,11 +94,8 @@ function render() {
   qs("#result-count").textContent =
     `${results.length} apartment${results.length === 1 ? "" : "s"} found`;
   const pageItems = paginate(results, state.page, state.pageSize);
-  qs("#apartments-grid").classList.remove("page-loading");   // filled: not a stuck page
   qs("#apartments-grid").innerHTML = pageItems.length ? propertyGridHTML(pageItems)
-    : APARTMENTS_STATUS.failed
-      ? loadErrorHTML({ title: "We couldn't load the apartments", message: "Our listings did not arrive in time — this is usually a slow connection. Try again in a moment.", inline: true })
-      : `<div class="empty-state" style="grid-column:1/-1">
+    : `<div class="empty-state" style="grid-column:1/-1">
          <h3>No apartments match those filters</h3>
          <p>Try widening your price range, removing an amenity, or clearing all filters.</p>
          <button class="btn btn-primary" data-clear-all>Clear all filters</button>

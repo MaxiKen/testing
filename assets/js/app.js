@@ -12,7 +12,6 @@ import { ApiService } from "./services/api-service.js";
 import { StorageService } from "./services/storage-service.js";
 import { toast } from "./components/notifications.js";
 import { confirmModal } from "./components/modal.js";
-import { onApartmentsReady } from "./data/apartments.js";
 import { APP_VERSION } from "./version.js";
 import { isStandalone, canPromptInstall, promptInstall, platform } from "./components/install-app.js";
 
@@ -21,23 +20,12 @@ document.documentElement.setAttribute("data-app-version", APP_VERSION);
 window.MOSPHAT_VERSION = APP_VERSION;
 console.info(`Mosphat build ${APP_VERSION}`);
 
-/* The shell paints from static config, so a slow apartment list can never hold
-   up the header, footer or promo bar. */
 renderHeader(qs("#site-header"));
 renderFooter(qs("#site-footer"));
 initSearchForms();
 renderSocialDock();
 renderNotice();
 initRouter();
-
-/* When the live list finally arrives, refresh the parts of the shell that use
-   it (footer location links, search suggestions) without re-running the page. */
-onApartmentsReady(() => {
-  try {
-    renderFooter(qs("#site-footer"));
-    initSearchForms();
-  } catch (err) { console.warn("Shell refresh skipped:", err); }
-});
 import "./components/polish.js";
 
 if ("serviceWorker" in navigator) {
@@ -58,67 +46,6 @@ if ("serviceWorker" in navigator) {
     location.reload();
   });
 }
-
-/* Safety net for page scripts.
-   If a page's script fails to arrive, throws, or its data stalls, the visitor
-   would otherwise stare at a "Loading …" line forever. Any page showing a
-   .page-loading placeholder gets a plain-language rescue card with a reload
-   link — and any successful render replaces it. */
-const pageLoadStartedAt = Date.now();
-
-function rescueStalledPage(reason, { minWait = 0 } = {}) {
-  if (dataStillLoading()) return;          // it is loading, not stuck
-  const placeholder = qs(".page-loading");
-  if (!placeholder || !placeholder.isConnected) return;
-  if (minWait && Date.now() - pageLoadStartedAt < minWait) return; // harmless early error
-  const host = placeholder.parentElement || placeholder;
-  host.innerHTML = `<div class="container section"><div class="empty-state">
-      <h3>This page did not finish loading</h3>
-      <p>Something interrupted it — your connection is probably fine. One more try usually sorts it out.</p>
-      <div style="display:flex;gap:.7rem;justify-content:center;flex-wrap:wrap">
-        <button type="button" class="btn btn-primary" data-page-retry>Try again</button>
-        <a class="btn btn-outline" href="/pages/apartments.html">Browse apartments</a>
-      </div>
-    </div></div>`;
-  console.warn("Page loading did not finish:", reason);
-}
-
-/* One retry handler for every "that didn't load" card on the site. */
-document.addEventListener("click", e => {
-  const button = e.target.closest?.("[data-page-retry]");
-  if (!button) return;
-  e.preventDefault();
-  button.disabled = true;
-  button.textContent = "Trying again…";
-  location.reload();
-});
-
-let pageWatchdog = 0;
-/* While the live apartment list is still on its way, a placeholder is expected
-   — not broken. Wait for the data layer to settle (it caps itself at ~25s)
-   before deciding the page is stuck. */
-function dataStillLoading() {
-  return window.MOSPHAT_DATA_STATE === "loading" && Date.now() - pageLoadStartedAt < 45000;
-}
-
-function armPageWatchdog(delay = 12000) {
-  clearTimeout(pageWatchdog);
-  const tick = () => {
-    if (dataStillLoading()) { pageWatchdog = setTimeout(tick, 1000); return; }
-    rescueStalledPage("timed out");
-  };
-  pageWatchdog = setTimeout(tick, delay);
-}
-armPageWatchdog();
-document.addEventListener("spa:navigated", () => armPageWatchdog(10000));
-
-window.addEventListener("error", event => {
-  if (event?.target && event.target !== window && event.target.tagName) return; // resource error
-  rescueStalledPage(event?.message || "script error", { minWait: 2500 });
-});
-window.addEventListener("unhandledrejection", event => {
-  rescueStalledPage(event?.reason?.message || String(event?.reason || "promise rejection"), { minWait: 2500 });
-});
 
 /* Non-intrusive PWA install prompt (bottom-left pill) */
 (function initPwaInstallPrompt() {
@@ -239,28 +166,8 @@ function applyLiveSettings(settings) {
   if (settings.promo) applyPromo(settings.promo);
 }
 
-/* Site settings are cached so a returning visitor sees the right phone number,
-   WhatsApp link and promo on the first frame instead of popping in later. */
-const SETTINGS_CACHE_KEY = "mosphat_site_settings_v1";
-function readSettingsCache() {
-  try {
-    const raw = localStorage.getItem(SETTINGS_CACHE_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch { return null; }
-}
-function writeSettingsCache(settings) {
-  try { localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(settings)); } catch {}
-}
-
-const startSettings = readSettingsCache();
-if (startSettings) {
-  cachedLiveSettings = startSettings;
-  applyLiveSettings(startSettings);
-}
-
 ApiService.getSiteSettings().then(({ settings }) => {
   cachedLiveSettings = settings || null;
-  if (settings) writeSettingsCache(settings);
   applyLiveSettings(cachedLiveSettings);
 }).catch(() => {});
 
