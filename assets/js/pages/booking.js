@@ -5,7 +5,7 @@ import { AvailabilityService } from "../services/availability-service.js";
 import { BookingService } from "../services/booking-service.js";
 import { ApiService } from "../services/api-service.js";
 import { StorageService } from "../services/storage-service.js";
-import { formatPrice, formatDate, plural } from "../utils/formatters.js";
+import { formatPrice, formatDate, formatDateTime, plural } from "../utils/formatters.js";
 import { isEmail, isPhone, isRequired, setFieldError } from "../utils/validators.js";
 import { toast } from "../components/notifications.js";
 
@@ -222,10 +222,22 @@ if (successRoot) {
     const checkOutText = booking?.check_out || booking?.checkOut ? formatDate(String(booking.check_out || booking.checkOut).slice(0, 10)) : "";
     const datesText = checkInText && checkOutText ? `${checkInText} → ${checkOutText}` : "";
     const verifiedRef = verification?.reference || paystackRef || "";
-    const paidAtText = verification?.paidAt ? new Date(verification.paidAt).toLocaleString() : new Date().toLocaleString();
+    const paidAtISO = verification?.paidAt || booking?.paid_at || booking?.paidAt || (paid ? new Date().toISOString() : "");
+    const paidAtText = paidAtISO ? formatDateTime(paidAtISO) : "";
+    const bookedAtText = booking?.created_at || booking?.createdAt ? formatDateTime(booking.created_at || booking.createdAt) : "";
     const totalFormatted = formatPrice(Number(totalVal));
     const waText = paid
-      ? `Hello ${CONFIG.businessName}, I just completed payment for my booking.\nReference: ${refText}${verifiedRef ? `\nPaystack Ref: ${verifiedRef}` : ""}${guestText ? `\nGuest: ${guestText}` : ""}${datesText ? `\nDates: ${datesText}` : ""}\nAmount Paid: ${totalFormatted}`
+      ? [
+          `Hello ${CONFIG.businessName}, I have completed payment for my booking.`,
+          `Reference: ${refText}`,
+          ...(verifiedRef ? [`Paystack Ref: ${verifiedRef}`] : []),
+          ...(guestText ? [`Guest: ${guestText}`] : []),
+          ...(booking?.guest_email ? [`Guest Email: ${booking.guest_email}`] : []),
+          ...(datesText ? [`Stay Dates: ${datesText}`] : []),
+          `Amount Paid: ${totalFormatted}`,
+          `Payment Date & Time: ${paidAtText}`,
+          `Status: Paid · Confirmed`,
+        ].join("\n")
       : `Hello ${CONFIG.businessName}, I need help with my booking.\nReference: ${refText}${guestText ? `\nGuest: ${guestText}` : ""}`;
     const waUrl = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(waText)}`;
 
@@ -241,6 +253,8 @@ if (successRoot) {
         ${guestText ? `<dt>Guest</dt><dd>${escapeHtml(guestText)}</dd>` : ""}
         ${datesText ? `<dt>Dates</dt><dd>${escapeHtml(datesText)}</dd>` : ""}
         ${verifiedRef ? `<dt>Payment Ref</dt><dd>${escapeHtml(verifiedRef)}</dd>` : ""}
+        ${paid && paidAtText ? `<dt>Payment Date &amp; Time</dt><dd>${escapeHtml(paidAtText)}</dd>` : ""}
+        ${bookedAtText ? `<dt>Booked</dt><dd>${escapeHtml(bookedAtText)}</dd>` : ""}
         <dt>Total</dt><dd><strong>${totalFormatted}</strong></dd>
       </dl>
       ${paid ? `<div style="display:flex;gap:.6rem;justify-content:center;margin-top:1.4rem;flex-wrap:wrap">
@@ -250,7 +264,7 @@ if (successRoot) {
       </div>` : ""}
       <div style="display:flex;gap:.7rem;justify-content:center;margin-top:1.2rem;flex-wrap:wrap">
         ${paid
-          ? `<button class="btn btn-outline" type="button" id="btn-wa-share">Quick notify on WhatsApp</button>`
+          ? `<a class="btn btn-outline" id="btn-wa-share" href="${waUrl}" target="_blank" rel="noopener">Send payment details on WhatsApp</a>`
           : `<a class="btn btn-primary" href="${waUrl}" target="_blank" rel="noopener">Quick notify on WhatsApp</a>`}
         <a class="btn btn-outline" href="${pageUrl("my-bookings.html")}">View my bookings</a>
         <a class="btn btn-outline" href="${pageUrl("contact.html")}">Contact support</a>
@@ -263,7 +277,7 @@ if (successRoot) {
         ...(verifiedRef ? [["Paystack Reference", verifiedRef]] : []),
         ...(guestText ? [["Guest Name", guestText]] : []),
         ...(datesText ? [["Stay Dates", datesText]] : []),
-        ["Payment Date", paidAtText],
+        ["Payment Date & Time", paidAtText],
         ...(CONFIG.phone ? [["Contact Phone", CONFIG.phone]] : []),
         ...(CONFIG.email ? [["Contact Email", CONFIG.email]] : []),
       ];
@@ -416,29 +430,22 @@ if (successRoot) {
         }
       });
 
-      qs("#btn-wa-share")?.addEventListener("click", async () => {
-        const c = buildReceiptCanvas();
-        const blob = await new Promise(resolve => c.toBlob(resolve, "image/png"));
-        if (blob && navigator.canShare) {
-          const file = new File([blob], `receipt-${refText}.png`, { type: "image/png" });
-          if (navigator.canShare({ files: [file] })) {
-            try {
-              await navigator.share({ files: [file], title: `Receipt ${refText}`, text: waText });
-              return;
-            } catch {}
-          }
-        }
-        // Fallback: download PNG and open WhatsApp with pre-filled text
-        if (blob) {
-          const a = document.createElement("a");
-          a.download = `receipt-${refText}.png`;
-          a.href = URL.createObjectURL(blob);
-          a.click();
-          setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-        }
-        toast("Receipt image downloaded — attach it in WhatsApp.");
+      /* No pictures any more: the owner gets a plain WhatsApp message with the
+         payment details, sent to the WhatsApp number set in Admin → Site
+         Settings (CONFIG.whatsapp, already baked into waUrl above). */
+      qs("#btn-wa-share")?.addEventListener("click", (e) => {
+        e.preventDefault();
         window.open(waUrl, "_blank", "noopener");
+        toast("Opening WhatsApp with your payment details.");
       });
+
+      /* Keep the guest's own copy in sync so My Bookings shows the same
+         payment date + time, not a bare date. */
+      try {
+        if (paid && paidAtISO && StorageService.getBookings().some(b => b.reference === refText)) {
+          StorageService.updateBooking(refText, { status: "confirmed", paidAt: paidAtISO });
+        }
+      } catch {}
     }
   })();
 }
@@ -467,6 +474,7 @@ if (lookupForm) {
         <dt>Apartment</dt><dd>${a ? escapeHtml(a.name) + ", " + escapeHtml(a.city) : "—"}</dd>
         <dt>Guest</dt><dd>${escapeHtml(booking.guest.firstName)} ${escapeHtml(booking.guest.lastName)}</dd>
         <dt>Dates</dt><dd>${formatDate(booking.checkIn)} → ${formatDate(booking.checkOut)}</dd>
+        ${booking.paidAt ? `<dt>Payment Date &amp; Time</dt><dd>${escapeHtml(formatDateTime(booking.paidAt))}</dd>` : ""}
         <dt>Total</dt><dd><strong>${formatPrice(booking.total)}</strong></dd>
       </dl>
       ${a ? `<a class="btn btn-outline" style="margin-top:1.2rem" href="${pageUrl("apartment-details.html")}?slug=${a.slug}">View apartment</a>` : ""}

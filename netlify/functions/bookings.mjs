@@ -20,9 +20,14 @@ async function ensureTable(sql) {
       total_amount NUMERIC,
       status TEXT NOT NULL DEFAULT 'pending',
       notes TEXT,
+      paystack_ref TEXT,
+      paid_at TIMESTAMPTZ,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `;
+  // Existing databases: add the payment timestamp columns in place.
+  await sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS paystack_ref TEXT`;
+  await sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ`;
 }
 
 function makeReference() {

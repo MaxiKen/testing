@@ -260,3 +260,27 @@ from single components (`components/header.js`, `components/footer.js`,
 
 When you deploy, bump `APP_VERSION` in `assets/js/version.js` and the
 `CACHE_NAME` in `sw.js` together.
+
+## Payment records and the owner notification
+
+A payment is never recorded or shown as a bare date — it always carries the
+date **and** the time (Abuja time, e.g. `24 Dec 2026 · 4:42 PM (WAT)`),
+formatted by `formatDateTime()` in `assets/js/utils/formatters.js`.
+
+| Where | What shows |
+|---|---|
+| `booking-success.html` (guest receipt card, PDF, PNG, Copy Receipt) | Payment date & time, plus when the booking was made |
+| My Bookings (`assets/js/pages/account.js`) | Payment date & time on every paid booking — merged from Neon (`paid_at`) so it matches Admin |
+| Admin → Bookings | A `Booked` column and a `Payment Date & Time` column (`paid_at`, or "Not paid yet") |
+| WhatsApp message to the owner | Text only: reference, Paystack ref, guest, stay dates, amount, payment date & time, status |
+
+The owner is notified **by message only — no receipt pictures**. `booking.js`
+opens `https://wa.me/<CONFIG.whatsapp>?text=…`, where `CONFIG.whatsapp` is the
+number saved in Admin → Site Settings (`/api/site-settings`), falling back to
+`data/site.json`. The PNG/PDF receipt buttons stay available to the guest for
+their own copy; they never auto-share an image.
+
+`paid_at` and `paystack_ref` live on the `bookings` table and are written by
+both `netlify/functions/paystack-verify.mjs` and `paystack-webhook.mjs` from
+Paystack's `tx.paid_at`, so the timestamp is the real payment moment even if
+the guest closes the browser before returning.
