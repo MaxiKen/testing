@@ -11,6 +11,11 @@ function applyMenuState(header, open) {
   const mobile = header?.querySelector("[data-mobile-nav]");
   if (!toggle || !mobile) return false;
   mobile.classList.toggle("open", open);
+  /* The `hidden` attribute is the hard guarantee that the panel disappears: the
+     CSS pairs it with [hidden]{display:none!important}, so no other rule can keep
+     the panel on screen. `.open` is kept for the styling/animation hooks. */
+  mobile.hidden = !open;
+  header.classList.toggle("menu-open", open);
   toggle.setAttribute("aria-expanded", String(open));
   toggle.textContent = open ? "✕" : "☰";
   toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
@@ -39,17 +44,36 @@ function wireMenu(el) {
 
   toggle.addEventListener("click", e => { e.preventDefault(); setOpen(!isOpen()); });
 
-  /* Tapping any item in the menu collapses it. Capture phase on the menu itself,
-     so it happens before the SPA router (or any page script) sees the click and
-     regardless of whether that click ends up navigating. This covers mouse taps,
-     touch taps, and keyboard activation, which all end in a click. Same-page and
-     #anchor links do not reload, so they must collapse it too — they do. */
+  /* Closing is deferred to the next task: hiding the panel *during* the click can
+     make some browsers drop the link's own default action (the activation target
+     is no longer rendered). A 0 ms delay is imperceptible and navigation is never
+     put at risk. */
+  const closeSoon = () => setTimeout(() => { if (isOpen()) setOpen(false); }, 0);
+
+  /* 1. Delegated, capture phase: runs before the SPA router or any page script,
+        whatever they do with the click afterwards. */
   mobile.addEventListener("click", e => {
-    if (e.target.closest?.("a, button")) setOpen(false);
+    if (e.target.closest?.("a, button")) closeSoon();
+  }, true);
+  /* 2. A direct listener per item, so the collapse does not depend on the event
+        travelling anywhere at all. */
+  mobile.querySelectorAll("a, button").forEach(item => item.addEventListener("click", closeSoon));
+  /* 3. Touch fallback for browsers that never turn the tap into a click: a
+        pointerup that did not drag (scroll gestures are ignored) also closes. */
+  let pressStart = null;
+  mobile.addEventListener("pointerdown", e => { pressStart = { x: e.clientX, y: e.clientY }; }, true);
+  mobile.addEventListener("pointerup", e => {
+    const start = pressStart;
+    pressStart = null;
+    if (!e.target.closest?.("a, button")) return;
+    if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 12) return;
+    closeSoon();
   }, true);
 
   /* Every other way the menu should end up closed. */
   document.addEventListener("spa:navigated", () => setOpen(false));
+  /* Restored from the back/forward cache: start from a closed menu again. */
+  window.addEventListener("pageshow", e => { if (e.persisted) setOpen(false); });
   window.addEventListener("popstate", () => setOpen(false));
   window.addEventListener("hashchange", () => setOpen(false));
   document.addEventListener("pointerdown", e => {
