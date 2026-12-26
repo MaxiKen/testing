@@ -34,8 +34,59 @@ export function onInstallAvailable(fn) {
   else promptListeners.add(fn);
 }
 
-/* Returns "accepted" | "dismissed" | "unavailable" */
-export async function promptInstall() {
+const ua = () => (navigator.userAgent || "").toLowerCase();
+
+export function platform() {
+  const u = ua();
+  if (/iphone|ipad|ipod/.test(u) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return "ios";
+  if (/android/.test(u)) return "android";
+  return "desktop";
+}
+
+export function isInAppBrowser() {
+  return /(whatsapp|fbav|fban|instagram|tiktok|linkedin|twitter|snapchat|telegram|brave)/.test(ua());
+}
+
+/* Chromium-family browsers that can hand the install straight to the operating
+   system through the Web App Install API (the beforeinstallprompt event):
+   Chrome, Edge, Opera, Samsung Internet, on Android and on desktop. Everywhere
+   else — iPhone/iPad (all browsers), Firefox, Safari on a Mac, and in-app
+   browsers such as WhatsApp or Instagram — there is no such API, and those are
+   the only cases that should get a how-to note instead of an install. */
+export function supportsDirectInstall() {
+  if (isStandalone()) return false;
+  if (isInAppBrowser()) return false;
+  if (platform() === "ios") return false;
+  const u = ua();
+  if (/firefox|fxios/.test(u)) return false;
+  const isSafari = /safari/.test(u) && !/chrome|chromium|crios|edg|edgios|opr|opera|samsungbrowser/.test(u);
+  if (isSafari) return false;
+  return /chrome|chromium|crios|edg|edgios|opr|opera|samsungbrowser|android/.test(u);
+}
+
+/* Resolves true once the browser has handed us its install prompt, waiting up
+   to `timeout` ms for it. The event can land a moment after the user taps, so
+   a tap must never be answered with "not available" while it is still coming. */
+function whenInstallAvailable(timeout = 2000) {
+  if (deferredPrompt) return Promise.resolve(true);
+  if (!supportsDirectInstall()) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    let timer = 0;
+    const finish = (available) => {
+      clearTimeout(timer);
+      promptListeners.delete(listener);
+      resolve(Boolean(available && deferredPrompt));
+    };
+    const listener = () => finish(true);
+    promptListeners.add(listener);
+    timer = setTimeout(() => finish(false), timeout);
+  });
+}
+
+/* Returns "accepted" | "dismissed" | "unavailable".
+   Waits briefly for a prompt that is still on its way before giving up. */
+export async function promptInstall({ wait = 2000 } = {}) {
+  if (!deferredPrompt && wait > 0) await whenInstallAvailable(wait);
   if (!deferredPrompt) return "unavailable";
   const prompt = deferredPrompt;
   deferredPrompt = null;
@@ -48,17 +99,16 @@ export async function promptInstall() {
   }
 }
 
-const ua = () => (navigator.userAgent || "").toLowerCase();
-
-export function platform() {
+/* One short line for the browsers that have no install API, phrased for the
+   browser the visitor is actually holding. */
+export function manualInstallHint() {
   const u = ua();
-  if (/iphone|ipad|ipod/.test(u) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return "ios";
-  if (/android/.test(u)) return "android";
-  return "desktop";
-}
-
-export function isInAppBrowser() {
-  return /(whatsapp|fbav|fban|instagram|tiktok|linkedin|twitter|snapchat|telegram|brave)/.test(ua());
+  if (isInAppBrowser()) return "tap ⋮ or Share, choose “Open in browser”, then install there";
+  if (platform() === "ios") return "tap Share → Add to Home Screen";
+  if (/firefox|fxios/.test(u)) return "Firefox cannot add this site as an app — open it in Chrome or Edge";
+  const isSafari = /safari/.test(u) && !/chrome|chromium|crios|edg|edgios|opr|opera|samsungbrowser/.test(u);
+  if (isSafari) return "use File → Add to Dock";
+  return "open your browser menu (⋮) → Install app";
 }
 
 export function platformLabel(key = platform()) {
@@ -142,8 +192,10 @@ export function installAppCardHTML() {
         ${steps.map((s) => `<li><span>${s}</span></li>`).join("")}
       </ol>
       <div class="install-note-actions">
-        <button type="button" class="btn btn-primary btn-sm" data-install-now hidden>Add to home screen</button>
-        <span class="install-note-hint" data-install-hint>Follow the steps above — there is no file to download.</span>
+        ${supportsDirectInstall()
+          ? `<button type="button" class="btn btn-primary btn-sm" data-install-now>Add to home screen</button>`
+          : ""}
+        <span class="install-note-hint" data-install-hint${supportsDirectInstall() ? " hidden" : ""}>Follow the steps above — there is no file to download.</span>
       </div>
     </div>
   </section>`;
@@ -167,10 +219,6 @@ export function initInstallAppCard(root = document) {
         b.setAttribute("aria-selected", String(on));
       });
       if (stepsEl) stepsEl.innerHTML = installSteps(chosen).map((s) => `<li><span>${s}</span></li>`).join("");
-      const now = card.querySelector("[data-install-now]");
-      const hint = card.querySelector("[data-install-hint]");
-      if (now) now.hidden = !(chosen === platform() && canPromptInstall());
-      if (hint) hint.hidden = chosen === platform() && canPromptInstall();
     };
   });
 
@@ -179,20 +227,19 @@ export function initInstallAppCard(root = document) {
     card.remove();
   });
 
+  /* The button exists only where the browser can install directly, and it
+     opens the browser's own dialog. If the dialog cannot open, the visitor is
+     pointed at the steps instead of being left with a dead control. */
   const installBtn = card.querySelector("[data-install-now]");
   const hint = card.querySelector("[data-install-hint]");
-  const sync = () => {
-    if (!installBtn) return;
-    installBtn.hidden = !canPromptInstall();
-    if (hint) hint.hidden = canPromptInstall();
-  };
-  sync();
-  onInstallAvailable(sync);
-
   if (installBtn) {
     installBtn.onclick = async () => {
       const outcome = await promptInstall();
-      if (outcome === "accepted") card.remove();
+      if (outcome === "accepted") { card.remove(); return; }
+      if (outcome === "unavailable" && hint) {
+        hint.textContent = "This browser is not offering the install dialog right now — follow the steps above.";
+        hint.hidden = false;
+      }
     };
   }
 
