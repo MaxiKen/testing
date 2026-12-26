@@ -50,7 +50,7 @@ if (locGrid) {
   const liveLocations = [...grouped.values()];
   locGrid.innerHTML = liveLocations.length ? liveLocations.map(l => `
     <article class="location-card">
-      ${l.image ? `<img src="${assetUrl(l.image)}" alt="${escapeHtml(l.name)}, ${escapeHtml(l.city)}" loading="lazy" width="800" height="600">` : ""}
+      ${l.image ? `<img src="${assetUrl(l.image)}" alt="${escapeHtml(l.name)}, ${escapeHtml(l.city)}" loading="lazy">` : ""}
       <div class="location-card-body">
         <h3>${escapeHtml(l.name)}</h3>
         <p>${escapeHtml(l.city)}</p>

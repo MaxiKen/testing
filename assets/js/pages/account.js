@@ -9,7 +9,6 @@ import { isEmail, isPhone, isRequired, setFieldError } from "../utils/validators
 import { toast } from "../components/notifications.js";
 import { confirmModal } from "../components/modal.js";
 import { installAppCardHTML, initInstallAppCard } from "../components/install-app.js";
-import { CONFIG } from "../config.js";
 
 /* Role-based authentication powered by Neon Auth + Postgres user_profiles. */
 
@@ -88,11 +87,8 @@ forgotForm?.addEventListener("submit", e => {
   e.preventDefault();
   const email = qs("#forgot-email").value;
   if (!setFieldError(qs("#forgot-email"), isEmail(email) ? "" : "Enter a valid email address")) return;
-  /* There is no email service on this site yet, so promise nothing we cannot do. */
-  const wa = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(`Password reset request for ${email}`)}`;
   qs("#forgot-result").innerHTML =
-    `<div class="notice">We can't send email resets yet. Message us on WhatsApp from the address you signed up with and we will reset it for you —
-      <a href="${wa}" target="_blank" rel="noopener">open WhatsApp</a>.</div>`;
+    `<div class="notice">Demo only: in the live site, a password-reset link would be emailed to <strong>${escapeHtml(email)}</strong>.</div>`;
 });
 
 /* Profile */
