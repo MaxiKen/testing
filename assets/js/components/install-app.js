@@ -10,8 +10,8 @@ const promptListeners = new Set();
 export function isStandalone() {
   return Boolean(
     window.matchMedia?.("(display-mode: standalone)")?.matches ||
-    window.navigator.standalone === true ||
-    document.referrer.startsWith("android-app://")
+    window.navigator?.standalone === true ||
+    (document.referrer || "").startsWith("android-app://")
   );
 }
 
@@ -106,30 +106,45 @@ export function dismissNote() {
   } catch {}
 }
 
-/* A calm, optional card. Nothing pops up, nothing covers content. */
+/* A calm, optional card. Nothing pops up, nothing covers content.
+   Sits below the profile card: intro on the left, steps on the right. */
+const PHONE_ICON = `<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+  <rect x="12" y="4" width="24" height="40" rx="5" fill="none" stroke="currentColor" stroke-width="2.4"/>
+  <path d="M21 8.5h6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M24 25v9m0 0 4.5-4.5M24 34l-4.5-4.5" stroke="currentColor" stroke-width="2.4"
+        stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
+
 export function installAppCardHTML() {
   const current = platform();
   const steps = installSteps(current);
   const inApp = isInAppBrowser();
   return `<section class="install-note" id="install-note" aria-labelledby="install-note-title">
-    <div class="install-note-head">
+    <div class="install-note-intro">
+      <span class="install-note-icon">${PHONE_ICON}</span>
       <div>
-        <p class="install-note-eyebrow">Optional · takes 10 seconds</p>
-        <h3 id="install-note-title">Keep Mosphat on your phone</h3>
+        <p class="install-note-eyebrow">Get the app</p>
+        <h3 id="install-note-title">Keep Mosphat one tap away</h3>
+        <p class="install-note-lead">Add Mosphat to your home screen and it opens like a normal app — full screen, no browser bars, and your account stays signed in. Nothing to download, nothing to pay.</p>
+        <p class="install-note-meta">Optional · about 10 seconds · you can remove it any time</p>
       </div>
-      <button type="button" class="install-note-hide" data-install-hide aria-label="Hide this tip">Hide</button>
     </div>
-    <p class="install-note-lead">Add Mosphat to your home screen and it opens like a normal app — full screen, one tap, and your bookings stay signed in. There is nothing to download from Play Store or App Store.</p>
-    ${inApp ? `<p class="install-note-tip">You’re viewing this inside another app (like WhatsApp or Facebook). First tap ⋮ or Share and choose “Open in browser”, then follow the steps below.</p>` : ""}
-    <div class="install-note-tabs" role="tablist" aria-label="Choose your device">
-      ${["ios", "android", "desktop"].map((k) => `<button type="button" role="tab" class="install-tab${k === current ? " is-active" : ""}" data-install-tab="${k}" aria-selected="${k === current}">${platformLabel(k)}</button>`).join("")}
-    </div>
-    <ol class="install-note-steps" data-install-steps>
-      ${steps.map((s) => `<li>${s}</li>`).join("")}
-    </ol>
-    <div class="install-note-actions">
-      <button type="button" class="btn btn-primary btn-sm" data-install-now hidden>Add to home screen</button>
-      <span class="install-note-hint" data-install-hint>Follow the steps above — no file to download.</span>
+    <div class="install-note-how">
+      <div class="install-note-how-head">
+        <p class="install-note-label">How to add it on your device</p>
+        <button type="button" class="install-note-hide" data-install-hide aria-label="Hide this tip">Hide tip</button>
+      </div>
+      ${inApp ? `<p class="install-note-tip">You opened this page inside another app (like WhatsApp or Facebook). Tap ⋮ or Share and choose “Open in browser” first, then follow these steps.</p>` : ""}
+      <div class="install-note-tabs" role="tablist" aria-label="Choose your device">
+        ${["ios", "android", "desktop"].map((k) => `<button type="button" role="tab" class="install-tab${k === current ? " is-active" : ""}" data-install-tab="${k}" aria-selected="${k === current}">${platformLabel(k)}</button>`).join("")}
+      </div>
+      <ol class="install-note-steps" data-install-steps>
+        ${steps.map((s) => `<li><span>${s}</span></li>`).join("")}
+      </ol>
+      <div class="install-note-actions">
+        <button type="button" class="btn btn-primary btn-sm" data-install-now hidden>Add to home screen</button>
+        <span class="install-note-hint" data-install-hint>Follow the steps above — there is no file to download.</span>
+      </div>
     </div>
   </section>`;
 }
@@ -151,7 +166,7 @@ export function initInstallAppCard(root = document) {
         b.classList.toggle("is-active", on);
         b.setAttribute("aria-selected", String(on));
       });
-      if (stepsEl) stepsEl.innerHTML = installSteps(chosen).map((s) => `<li>${s}</li>`).join("");
+      if (stepsEl) stepsEl.innerHTML = installSteps(chosen).map((s) => `<li><span>${s}</span></li>`).join("");
       const now = card.querySelector("[data-install-now]");
       const hint = card.querySelector("[data-install-hint]");
       if (now) now.hidden = !(chosen === platform() && canPromptInstall());
