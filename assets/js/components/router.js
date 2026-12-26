@@ -3,6 +3,7 @@
    while swapping <main> and metadata without a full browser reload. */
 import { qs, qsa } from "../utils/helpers.js";
 import { CONFIG } from "../config.js";
+import { closeMobileNav } from "./header.js";
 import { initSearchForms } from "./search.js";
 import { initNewsletterForms } from "./newsletter.js";
 
@@ -168,8 +169,9 @@ async function performNavigation(url, { push = true } = {}) {
       qsa(".mobile-booking-bar").forEach(el => el.remove());
       document.body.classList.remove("has-mobile-bar");
 
-      // Close mobile nav menu if open
-      qsa(".masthead-nav.open, .app-mobile-nav.open").forEach(el => el.classList.remove("open"));
+      // Close the mobile nav on the same terms the header uses (the old
+      // ".masthead-nav.open, .app-mobile-nav.open" selectors matched nothing).
+      closeMobileNav();
 
       if (url.hash) {
         const target = document.getElementById(url.hash.slice(1));
