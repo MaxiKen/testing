@@ -4,7 +4,6 @@ import { LocationService } from "../services/location-service.js";
 import { propertyGridHTML } from "../components/property-card.js";
 import { searchBarHTML, initSearchForms } from "../components/search.js";
 import { REVIEWS } from "../data/reviews.js";
-import { StorageService } from "../services/storage-service.js";
 import { videoHTML, isEmbedded } from "../components/video-embed.js";
 
 /* Search */
@@ -105,13 +104,4 @@ if (reviewsSlot && REVIEWS.length) {
           <p style="margin-block:.7rem">“${escapeHtml(r.comment)}”</p>
           <strong>${escapeHtml(r.guestName)}</strong>
         </article>`).join("")}</div>`;
-}
-
-/* Recently viewed */
-const recentIds = StorageService.getRecentlyViewed();
-const recent = recentIds.map(id => ApartmentService.getById(id)).filter(Boolean);
-const recentSection = qs("#recent-section");
-if (recentSection && recent.length) {
-  recentSection.hidden = false;
-  qs("#recent-grid").innerHTML = propertyGridHTML(recent.slice(0, 3));
 }

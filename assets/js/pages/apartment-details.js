@@ -25,7 +25,6 @@ if (!apartment) {
 } else {
   const a = apartment;
   const location = LocationService.getById(a.locationId);
-  StorageService.addRecentlyViewed(a.id);
   document.title = `${a.name} — ${a.neighbourhood}, ${a.city} | ${CONFIG.businessName}`;
   qs('meta[name="description"]')?.setAttribute("content",
     `${a.propertyType} in ${a.neighbourhood}, ${a.city}. Sleeps ${a.maxGuests}. ${formatPrice(a.pricePerNight)} per night.`);

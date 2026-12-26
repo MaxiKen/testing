@@ -199,7 +199,7 @@ availability), sorting, filter chips + clear-all, pagination,
 apartment details with gallery + lightbox (keyboard/swipe), video
 playback, availability calendar with min-stay and price calculation,
 3-step booking with validation and price breakdown, booking lookup,
-wishlist, recently viewed, profile editing, booking history with
+wishlist, profile editing, booking history with
 tabs and cancellation, FAQ accordion, share/copy link, toasts,
 confirmation modals, filter drawers/panels, apartment-card photo carousels, permanent WhatsApp/Instagram/email/location dock, mobile booking bar,
 demo-data reset (Profile page).
@@ -359,7 +359,6 @@ something real to show — so nothing on the page reserves empty space.
 | **Hero photo collage** | Admin → Site Settings → *Home page hero photos* | Only when "Show the photo collage" is ticked **and** at least one photo is set. One photo uses the full width; three make the collage. |
 | **Video tour** | The first apartment with a video | Only when an apartment has a video. YouTube and Vimeo links play as embeds; an uploaded file keeps the normal player with a play/pause button. |
 | **Guest reviews** | Real reviews in the database | Only when there is at least one review. |
-| **Recently viewed** | The visitor's own history | Only for someone who has already opened an apartment. |
 
 **Videos:** the Admin video box accepts YouTube and Vimeo links, which cannot
 play inside a `<video>` tag. `assets/js/components/video-embed.js` recognises

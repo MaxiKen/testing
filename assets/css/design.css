@@ -89,7 +89,7 @@ body.filters-open{overflow:hidden}
 .design-3 .search-bar.compact{border:0;border-block:2px solid var(--color-text);border-radius:0;box-shadow:none}
 .design-3 .manifesto-grid{display:grid;grid-template-columns:180px 1.2fr .8fr;gap:3rem;align-items:start}
 .design-3 .manifesto-grid p:last-child{font-size:1.05rem}
-.design-3 #featured-grid,.design-3 #recent-grid{grid-template-columns:1fr;gap:3.5rem}
+.design-3 #featured-grid{grid-template-columns:1fr;gap:3.5rem}
 .design-3 .property-card{flex-direction:row;background:transparent;border:0;border-top:1px solid var(--color-text);border-radius:0;box-shadow:none;overflow:visible}
 .design-3 .property-card:hover{transform:none;box-shadow:none}
 .design-3 .property-card:nth-child(even){flex-direction:row-reverse}

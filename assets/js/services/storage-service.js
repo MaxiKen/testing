@@ -27,11 +27,6 @@ export const StorageService = {
     const all = this.getBookings().map(b => b.reference === ref ? { ...b, ...patch } : b);
     write("bookings", all);
   },
-  getRecentlyViewed: () => read("recentlyViewed", []),
-  addRecentlyViewed(id) {
-    const list = [id, ...this.getRecentlyViewed().filter(x => x !== id)].slice(0, 6);
-    write("recentlyViewed", list);
-  },
   saveSearchPrefs: p => write("searchPrefs", p),
   getDismissedPromo: () => read("dismissedPromo", ""),
   dismissPromo: signature => write("dismissedPromo", String(signature || "")),
