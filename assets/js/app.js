@@ -13,6 +13,7 @@ import { StorageService } from "./services/storage-service.js";
 import { toast } from "./components/notifications.js";
 import { confirmModal } from "./components/modal.js";
 import { APP_VERSION } from "./version.js";
+import { isStandalone, canPromptInstall, promptInstall, platform } from "./components/install-app.js";
 
 /* Build stamp — lets you verify every tab is on the latest deploy. */
 document.documentElement.setAttribute("data-app-version", APP_VERSION);
@@ -48,12 +49,11 @@ if ("serviceWorker" in navigator) {
 
 /* Non-intrusive PWA install prompt (bottom-left pill) */
 (function initPwaInstallPrompt() {
-  const isStandalone = window.matchMedia?.("(display-mode: standalone)")?.matches || window.navigator.standalone === true;
-  if (isStandalone) return;
+  if (isStandalone()) return;
   try { if (localStorage.getItem("mosphat_pwa_dismissed") === "1") return; } catch {}
 
-  let deferredPrompt = null;
-  const renderPill = (isIos = false) => {
+  const isIos = platform() === "ios";
+  const renderPill = () => {
     if (document.getElementById("pwa-install-pill")) return;
     const pill = document.createElement("div");
     pill.id = "pwa-install-pill";
@@ -72,11 +72,9 @@ if ("serviceWorker" in navigator) {
     const installBtn = pill.querySelector(".pwa-install-btn");
     if (installBtn) {
       installBtn.onclick = async () => {
-        if (deferredPrompt) {
-          deferredPrompt.prompt();
-          const choice = await deferredPrompt.userChoice.catch(() => ({ outcome: "dismissed" }));
-          deferredPrompt = null;
-          if (choice.outcome === "accepted") {
+        if (canPromptInstall()) {
+          const outcome = await promptInstall();
+          if (outcome === "accepted") {
             try { localStorage.setItem("mosphat_pwa_dismissed", "1"); } catch {}
           }
           pill.remove();
@@ -90,18 +88,11 @@ if ("serviceWorker" in navigator) {
     document.body.appendChild(pill);
   };
 
-  window.addEventListener("beforeinstallprompt", e => {
-    e.preventDefault();
-    deferredPrompt = e;
-    renderPill(false);
-  });
-
   window.addEventListener("appinstalled", () => {
     document.getElementById("pwa-install-pill")?.remove();
   });
 
-  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  setTimeout(() => renderPill(isIos), 2000);
+  setTimeout(renderPill, 2000);
 })();
 
 /* Password visibility eye-toggle on every password input across the site */
