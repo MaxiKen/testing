@@ -1,4 +1,4 @@
-import { qs, qsa, escapeHtml, pageUrl, assetUrl, todayISO } from "../utils/helpers.js";
+import { qs, qsa, escapeHtml, pageUrl, assetUrl, todayISO, getParam } from "../utils/helpers.js";
 import { StorageService } from "../services/storage-service.js";
 import { ApiService } from "../services/api-service.js";
 import { BookingService } from "../services/booking-service.js";
@@ -60,10 +60,8 @@ registerForm?.addEventListener("submit", async e => {
   ok = setFieldError(qs("#reg-first"), isRequired(firstName) ? "" : "Enter your first name") && ok;
   ok = setFieldError(qs("#reg-last"), isRequired(lastName) ? "" : "Enter your last name") && ok;
   ok = setFieldError(qs("#reg-email"), isEmail(email) ? "" : "Enter a valid email address") && ok;
-  ok = setFieldError(qs("#reg-phone"), isPhone(phone) ? "" : "Enter a valid phone number") && ok;
+  ok = setFieldError(qs("#reg-phone"), !phone || isPhone(phone) ? "" : "Enter a valid phone number") && ok;
   ok = setFieldError(qs("#reg-password"), password.length >= 8 ? "" : "Use at least 8 characters") && ok;
-  ok = setFieldError(qs("#reg-confirm"),
-    qs("#reg-confirm").value === password ? "" : "Passwords do not match") && ok;
   if (!ok) return;
 
   const btn = registerForm.querySelector('button[type="submit"]');
@@ -82,14 +80,71 @@ registerForm?.addEventListener("submit", async e => {
   }
 });
 
+/* Forgot password. The auth service owns the reset token and the email; we only
+   ask it to send one and point the link back at our reset page. The reply is
+   deliberately identical whether or not the address has an account, so this
+   page cannot be used to find out who has signed up. */
 const forgotForm = qs("#forgot-form");
-forgotForm?.addEventListener("submit", e => {
+forgotForm?.addEventListener("submit", async e => {
   e.preventDefault();
-  const email = qs("#forgot-email").value;
-  if (!setFieldError(qs("#forgot-email"), isEmail(email) ? "" : "Enter a valid email address")) return;
-  qs("#forgot-result").innerHTML =
-    `<div class="notice">Demo only: in the live site, a password-reset link would be emailed to <strong>${escapeHtml(email)}</strong>.</div>`;
+  const input = qs("#forgot-email");
+  const email = input.value.trim();
+  if (!setFieldError(input, isEmail(email) ? "" : "Enter a valid email address")) return;
+
+  const box = qs("#forgot-result");
+  const btn = forgotForm.querySelector('button[type="submit"]');
+  const label = btn?.textContent || "Send reset link";
+  if (btn) { btn.disabled = true; btn.textContent = "Sending…"; }
+  box.innerHTML = "";
+
+  try {
+    await ApiService.authRequestPasswordReset(email, `${location.origin}${pageUrl("reset-password.html")}`);
+    box.innerHTML = `<div class="notice">If <strong>${escapeHtml(email)}</strong> has an account, a reset link is on its way. Open the link on this device within an hour to choose a new password.</div>`;
+    forgotForm.reset();
+  } catch (err) {
+    box.innerHTML = `<div class="notice notice-error">${escapeHtml(err.message || "We could not send the reset link. Please try again.")}</div>`;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = label; }
+  }
 });
+
+/* Reset password. /pages/reset-password.html?token=… from the email. */
+const resetForm = qs("#reset-form");
+if (resetForm) {
+  const token = getParam("token");
+  const box = qs("#reset-result");
+  const submit = resetForm.querySelector('button[type="submit"]');
+  if (!token) {
+    resetForm.hidden = true;
+    if (box) {
+      box.innerHTML = `<div class="notice notice-error">This reset link is incomplete or has expired. <a class="text-link" href="${pageUrl("forgot-password.html")}">Request a new one</a>.</div>`;
+    }
+  }
+  resetForm.addEventListener("submit", async e => {
+    e.preventDefault();
+    const password = qs("#reset-password").value;
+    const confirm = qs("#reset-confirm").value;
+    let ok = setFieldError(qs("#reset-password"), password.length >= 8 ? "" : "Use at least 8 characters");
+    ok = setFieldError(qs("#reset-confirm"), password && confirm === password ? "" : "Passwords do not match") && ok;
+    if (!ok) return;
+
+    const label = submit?.textContent || "Save new password";
+    if (submit) { submit.disabled = true; submit.textContent = "Saving…"; }
+    if (box) box.innerHTML = "";
+    try {
+      await ApiService.authResetPassword(token, password);
+      if (box) box.innerHTML = `<div class="notice">Password updated. You can log in with your new password now.</div>`;
+      resetForm.reset();
+      toast("Password updated.");
+      setTimeout(() => { location.href = pageUrl("login.html"); }, 900);
+    } catch (err) {
+      if (box) {
+        box.innerHTML = `<div class="notice notice-error">${escapeHtml(err.message || "That reset link is no longer valid.")} <a class="text-link" href="${pageUrl("forgot-password.html")}">Request a new one</a>.</div>`;
+      }
+      if (submit) { submit.disabled = false; submit.textContent = label; }
+    }
+  });
+}
 
 /* Profile */
 const profileRoot = qs("#profile-root");

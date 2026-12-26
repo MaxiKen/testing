@@ -57,7 +57,7 @@ shortlet-v3/
 │   ├── apartment-details.html  One template for every apartment (?slug=)
 │   ├── locations.html / location-details.html
 │   ├── booking.html / booking-success.html / booking-lookup.html
-│   ├── login / register / forgot-password / profile / edit-profile
+│   ├── login / register / forgot-password / reset-password / profile / edit-profile
 │   ├── my-bookings.html / wishlist.html
 │   ├── about / contact / faq / reviews
 │   └── privacy / terms / cancellation / cookie / 404
@@ -185,7 +185,8 @@ Designs, filters, calendar and forms stay as they are.
 - **Accounts** — profile/login stored in localStorage; **passwords are
   never stored**; not secure authentication.
 - **Payments** — method selection UI only; no card details collected.
-- **Contact / newsletter / forgot-password** — show a demo confirmation.
+- **Forgot password** — real: the auth service emails the reset link (see below).
+- **Contact / newsletter** — show a demo confirmation.
 - **Map** — links open a Google Maps search for Boya Street, behind Item 7, Mabushi. Replace `mapsUrl` in `config.js` with the exact Google Business/place link when available.
 - **Reviews** — intentionally empty until genuine reviews are added
   to `data/reviews.js` (then set each apartment's rating/count).
@@ -311,6 +312,25 @@ Anything a guest could tamper with is decided in `netlify/functions/bookings.mjs
 - the price is **recomputed** from the apartment row (nightly × nights − discount + cleaning), so the
   browser's `totalAmount` can never lower what Paystack charges. `paystack-init` then charges the stored
   amount, and `paystack-verify` only confirms when the payment covers it.
+
+## Accounts come before money
+
+Every stay and every payment belongs to a guest account:
+
+- `POST /api/bookings` calls `requireUser(req)` first and answers `401 code: "account_required"` when nobody
+  is signed in. The row it writes carries `user_id`, so a booking always has an owner.
+- The email on a booking must be the signed-in account's email (`409 code: "email_mismatch"` otherwise), which
+  keeps a receipt from being filed under an unrelated address.
+- `paystack-init` also requires a session and only initialises a payment when the booking's `user_id` (or, for
+  bookings older than accounts, its guest email) belongs to that session. Paystack is sent the account email,
+  never the address the browser asked for.
+- Booking a stay therefore asks for a password in the payment step — one field, reusing the name, email and
+  phone already typed. If the email already has an account, the same password signs the guest in instead.
+
+Password reset (`pages/forgot-password.html` → `pages/reset-password.html`) goes through Neon Auth:
+`POST /api/auth/request-password-reset` with `redirectTo` pointing at our reset page, then
+`POST /api/auth/reset-password` with the token from the email link. The confirmation message is identical
+whether or not the address has an account, so the page cannot be used to discover who has signed up.
 
 ## Cancelling and editing
 
