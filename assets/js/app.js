@@ -53,14 +53,17 @@ if ("serviceWorker" in navigator) {
     const installBtn = pill.querySelector(".pwa-install-btn");
     if (installBtn) {
       installBtn.onclick = async () => {
-        if (!deferredPrompt) return;
-        deferredPrompt.prompt();
-        const choice = await deferredPrompt.userChoice.catch(() => ({ outcome: "dismissed" }));
-        deferredPrompt = null;
-        if (choice.outcome === "accepted") {
-          try { localStorage.setItem("mosphat_pwa_dismissed", "1"); } catch {}
+        if (deferredPrompt) {
+          deferredPrompt.prompt();
+          const choice = await deferredPrompt.userChoice.catch(() => ({ outcome: "dismissed" }));
+          deferredPrompt = null;
+          if (choice.outcome === "accepted") {
+            try { localStorage.setItem("mosphat_pwa_dismissed", "1"); } catch {}
+          }
+          pill.remove();
+        } else {
+          toast("Tap your browser menu (⋮) → Install app / Add to Home screen.");
         }
-        pill.remove();
       };
     }
     document.body.appendChild(pill);
@@ -77,7 +80,9 @@ if ("serviceWorker" in navigator) {
   });
 
   const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent) && /safari/i.test(navigator.userAgent) && !/crios|fxios/i.test(navigator.userAgent);
-  if (isIos) setTimeout(() => renderPill(true), 2500);
+  const isAndroid = /android/i.test(navigator.userAgent);
+  if (isIos) setTimeout(() => renderPill(true), 2000);
+  else if (isAndroid) setTimeout(() => renderPill(false), 2000);
 })();
 
 /* Password visibility eye-toggle on every password input across the site */
