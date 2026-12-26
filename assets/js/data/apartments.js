@@ -1,4 +1,11 @@
-/* Live apartments loaded from Neon Postgres via /api/apartments. */
+/* Live apartments loaded from Neon Postgres via /api/apartments.
+
+   One request, shared by everyone who needs it, and never a top-level await:
+   importing this module must not hold up the header, the footer or a page's
+   first paint. Pages that render apartments await `apartmentsReady`, which is
+   bounded by utils/net.js and always settles — with ok:true or ok:false — so a
+   slow API costs a "try again" panel, never a frozen page. */
+import { fetchJSON } from "../utils/net.js";
 function slugify(str) {
   return String(str || "apartment")
     .toLowerCase()
@@ -68,15 +75,50 @@ function normalizeApartment(row) {
   };
 }
 
-async function fetchApartments() {
-  try {
-    const res = await fetch("/api/apartments", { cache: "no-store" });
-    if (!res.ok) return [];
-    const data = await res.json();
-    return Array.isArray(data.apartments) ? data.apartments.map(normalizeApartment) : [];
-  } catch {
-    return [];
-  }
+/* The live list. Mutated in place, so anything holding a reference (services,
+   filters, the footer) sees refreshed data without being rebuilt. */
+export const APARTMENTS = [];
+
+const changeListeners = new Set();
+/* Subscribe to "the apartment list changed" (first load or a retry). Returns an
+   unsubscribe function. */
+export function onApartmentsChanged(fn) {
+  changeListeners.add(fn);
+  return () => changeListeners.delete(fn);
 }
 
-export const APARTMENTS = await fetchApartments();
+function announce() {
+  changeListeners.forEach(fn => { try { fn(APARTMENTS); } catch (err) { console.warn(err); } });
+}
+
+let inFlight = null;
+
+/* Resolves to { ok, apartments, error }. Never rejects: a failed load is a
+   state the UI paints, not an exception the page has to catch. */
+export function loadApartments({ force = false } = {}) {
+  if (force) inFlight = null;
+  if (!inFlight) {
+    inFlight = fetchJSON("/api/apartments", { timeout: 8000, retry: 1 })
+      .then(data => {
+        const rows = Array.isArray(data?.apartments) ? data.apartments : [];
+        const next = rows.map(row => {
+          try { return normalizeApartment(row); } catch { return null; }
+        }).filter(Boolean);
+        APARTMENTS.length = 0;
+        APARTMENTS.push(...next);
+        announce();
+        return { ok: true, apartments: APARTMENTS, error: null };
+      })
+      .catch(error => ({ ok: false, apartments: APARTMENTS, error }));
+  }
+  return inFlight;
+}
+
+/* The first load starts as soon as this module is imported, in parallel with
+   the rest of the page, but nothing waits on it unless it asks to. */
+export const apartmentsReady = loadApartments();
+
+/* Retry entry point for the "Try again" buttons. */
+export function refreshApartments() {
+  return loadApartments({ force: true });
+}

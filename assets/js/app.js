@@ -1,11 +1,12 @@
 /* App bootstrap: header, footer, search, wishlist, sharing,
    newsletter, FAQ accordions, demo reset. Loaded on every page.
    install-app.js comes first on purpose: the browser fires its one
-   beforeinstallprompt event early, and config.js below awaits the network
-   before the rest of this file runs — a listener attached later could miss it. */
+   beforeinstallprompt event early, so its listener has to exist as soon as
+   possible. Nothing here waits on the API any more — config.js renders from
+   static defaults and layers live settings on when they arrive. */
 import { isStandalone, canPromptInstall, promptInstall, supportsDirectInstall, manualInstallHint, onInstallAvailable } from "./components/install-app.js";
 import { qs, qsa } from "./utils/helpers.js";
-import { CONFIG } from "./config.js";
+import { CONFIG, siteSettingsReady, onSettingsChanged, applyColors } from "./config.js";
 import { renderNotice } from "./components/notice.js";
 import { renderHeader, updateWishlistCount } from "./components/header.js";
 import { renderFooter } from "./components/footer.js";
@@ -13,11 +14,12 @@ import { renderSocialDock } from "./components/social-dock.js";
 import { initNewsletterForms } from "./components/newsletter.js";
 import { initSearchForms } from "./components/search.js";
 import { initRouter } from "./components/router.js";
-import { ApiService } from "./services/api-service.js";
 import { StorageService } from "./services/storage-service.js";
 import { toast } from "./components/notifications.js";
 import { confirmModal } from "./components/modal.js";
 import { APP_VERSION } from "./version.js";
+import { ensurePageScope } from "./utils/page-scope.js";
+import { onApartmentsChanged } from "./data/apartments.js";
 
 /* Build stamp — lets you verify every tab is on the latest deploy. */
 document.documentElement.setAttribute("data-app-version", APP_VERSION);
@@ -28,6 +30,9 @@ renderHeader(qs("#site-header"));
 renderFooter(qs("#site-footer"));
 initSearchForms();
 renderSocialDock();
+/* The first page's listener scope. The router closes it on the first
+   navigation, so a directly-loaded page is cleaned up like a soft-loaded one. */
+ensurePageScope();
 initRouter();
 import "./components/polish.js";
 
@@ -142,18 +147,26 @@ if ("MutationObserver" in window) {
   new MutationObserver(() => initPasswordToggles()).observe(document.body, { childList: true, subtree: true });
 }
 
-/* Load live site settings, theme colors & promo bar from Neon Postgres */
+/* Live site settings: theme colours, hero photos and the promo bar come from
+   the admin panel. config.js has already merged the settings into CONFIG by the
+   time this runs; here we repaint the parts of the page that were drawn from
+   the static defaults. Nothing waited for this request, so a slow or failed
+   /api/site-settings costs a colour change, not a blank page. */
 let cachedLiveSettings = null;
+
+/* Contact details in the footer/header markup that carry no data-config hook. */
+function applyConfigPlaceholders(root = document) {
+  qsa("[data-config-phone]", root).forEach(el => { el.textContent = CONFIG.phone; el.href = `tel:${CONFIG.phoneHref}`; });
+  qsa("[data-config-whatsapp]", root).forEach(el => { el.textContent = `Chat on WhatsApp — ${CONFIG.phone}`; el.href = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(CONFIG.whatsappMessage)}`; });
+  qsa("[data-config-email]", root).forEach(el => { el.textContent = CONFIG.email; el.href = `mailto:${CONFIG.email}`; });
+  qsa("[data-config-address]", root).forEach(el => { el.textContent = CONFIG.address; });
+  qsa("[data-config-instagram]", root).forEach(el => { el.textContent = CONFIG.instagramHandle; el.href = CONFIG.socials.instagram; });
+  qsa("[data-config-maps]", root).forEach(el => { el.href = CONFIG.mapsUrl; });
+}
+
 function applyLiveSettings(settings) {
   if (!settings || typeof settings !== "object") return;
-  const root = document.documentElement;
-  if (settings.colors) {
-    if (settings.colors.primary) root.style.setProperty("--color-primary", settings.colors.primary);
-    if (settings.colors.primaryDark) root.style.setProperty("--color-primary-dark", settings.colors.primaryDark);
-    if (settings.colors.accent) root.style.setProperty("--color-accent", settings.colors.accent);
-    if (settings.colors.bg) root.style.setProperty("--color-bg", settings.colors.bg);
-    if (settings.colors.text) root.style.setProperty("--color-text", settings.colors.text);
-  }
+  applyColors(settings);
   if (settings.phone) {
     qsa("[data-config-phone]").forEach(el => { el.textContent = settings.phone; el.href = `tel:${settings.phone.replace(/\s+/g, "")}`; });
   }
@@ -198,27 +211,51 @@ function applyLiveSettings(settings) {
   /* The promo bar is rendered by components/notice.js only — see below. */
 }
 
-/* One promise, one render: the bar is drawn from the live promo when the request
-   succeeds and from data/notice.json when it does not. Doing both used to draw it
-   twice with different markup. */
-ApiService.getSiteSettings()
-  .then(({ settings }) => {
-    cachedLiveSettings = settings || null;
-    applyLiveSettings(cachedLiveSettings);
-    return settings?.promo;
-  })
-  .catch(() => null)
-  .then(promo => renderNotice(promo));
+/* The header and footer were drawn from data/site.json defaults. Now that the
+   owner's settings are in, redraw them once so a changed business name or
+   address is correct everywhere, including places with no data-config hook. */
+let chromeRedrawn = false;
+function redrawChrome() {
+  if (chromeRedrawn) return;
+  chromeRedrawn = true;
+  renderHeader(qs("#site-header"));
+  renderFooter(qs("#site-footer"));
+  renderSocialDock();
+  initSearchForms();
+  initNewsletterForms();
+  updateWishlistCount();
+  applyConfigPlaceholders();
+}
+
+/* Everything the header, footer and dock are drawn from. If the live settings
+   do not change any of it, the page is left exactly as it is — no needless
+   re-render, no lost focus, no flicker. */
+const CHROME_KEYS = ["businessName", "logoImage", "phone", "phoneHref", "whatsapp", "whatsappMessage",
+  "email", "address", "mapsUrl", "instagramHandle", "socials", "nav", "office"];
+const chromeSnapshot = () => JSON.stringify(CHROME_KEYS.map(key => CONFIG[key] ?? null));
+const bootChrome = chromeSnapshot();
+
+siteSettingsReady.then(({ ok, settings }) => {
+  if (!ok) return; /* static defaults stay; nothing hangs waiting for the API */
+  cachedLiveSettings = settings || null;
+  applyLiveSettings(cachedLiveSettings);
+  if (chromeSnapshot() !== bootChrome) redrawChrome();
+  return settings?.promo;
+}).then(promo => renderNotice(promo));
 
 document.addEventListener("spa:navigated", () => {
   if (cachedLiveSettings) applyLiveSettings(cachedLiveSettings);
 });
-qsa("[data-config-phone]").forEach(el => { el.textContent = CONFIG.phone; el.href = `tel:${CONFIG.phoneHref}`; });
-qsa("[data-config-whatsapp]").forEach(el => { el.textContent = `Chat on WhatsApp — ${CONFIG.phone}`; el.href = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(CONFIG.whatsappMessage)}`; });
-qsa("[data-config-email]").forEach(el => { el.textContent = CONFIG.email; el.href = `mailto:${CONFIG.email}`; });
-qsa("[data-config-address]").forEach(el => { el.textContent = CONFIG.address; });
-qsa("[data-config-instagram]").forEach(el => { el.textContent = CONFIG.instagramHandle; el.href = CONFIG.socials.instagram; });
-qsa("[data-config-maps]").forEach(el => { el.href = CONFIG.mapsUrl; });
+
+/* The footer's location links are derived from the apartment list, which
+   arrives after the footer is drawn. Redraw the footer once it lands instead of
+   leaving "Coming soon" there for the rest of the visit. */
+onApartmentsChanged(() => {
+  renderFooter(qs("#site-footer"));
+  initNewsletterForms();
+});
+
+applyConfigPlaceholders();
 
 document.addEventListener("click", async e => {
   const photoControl = e.target.closest("[data-card-nav],[data-card-thumb]");

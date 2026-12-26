@@ -12,7 +12,14 @@ import { formatPrice, formatDate, plural } from "../utils/formatters.js";
 import { toast } from "../components/notifications.js";
 import { videoHTML } from "../components/video-embed.js";
 import { CONFIG } from "../config.js";
+import { gateApartmentsPage } from "../components/data-state.js";
+import { onPage, onPageTeardown } from "../utils/page-scope.js";
 
+/* The apartment is looked up in the live inventory, so this runs once
+   /api/apartments answers: a spinner (already in the HTML) while it is on its
+   way, "try again" if it fails — never "Apartment not found" just because the
+   request had not finished yet. */
+function initDetails() {
 const root = qs("#details-root");
 const apartment = ApartmentService.getBySlug(getParam("slug")) || ApartmentService.getById(getParam("id"));
 
@@ -198,7 +205,9 @@ if (!apartment) {
   /* Gallery */
   qsa("[data-gallery]").forEach(img => img.onclick = () => openLightbox(a.images, +img.dataset.gallery));
   qs("#view-photos")?.addEventListener("click", () => openLightbox(a.images, 0));
-  document.addEventListener("wishlist-changed", () => {
+  /* One wishlist handler for this page, removed when the guest leaves instead
+     of surviving into the next page. */
+  onPage(document, "wishlist-changed", () => {
     const btn = qs("#save-btn");
     if (btn) btn.textContent = StorageService.isWishlisted(a.id) ? "♥ Saved" : "♡ Save";
   });
@@ -267,4 +276,13 @@ if (!apartment) {
   bar.innerHTML = `<span class="price">${formatPrice(a.pricePerNight)} <span>/ night</span></span>
     <a class="btn btn-primary" id="mobile-book" data-no-spa href="${pageUrl("booking.html")}?slug=${encodeURIComponent(a.slug)}">Book now</a>`;
   document.body.append(bar);
+  onPageTeardown(() => { bar.remove(); document.body.classList.remove("has-mobile-bar"); });
 }
+}
+
+gateApartmentsPage({
+  targets: [qs("#details-root")],
+  loading: "Loading apartment…",
+  errorTitle: "We could not load this apartment",
+  render: initDetails,
+});

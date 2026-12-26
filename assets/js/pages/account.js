@@ -9,6 +9,10 @@ import { isEmail, isPhone, isRequired, setFieldError } from "../utils/validators
 import { toast } from "../components/notifications.js";
 import { confirmModal } from "../components/modal.js";
 import { installAppCardHTML, initInstallAppCard } from "../components/install-app.js";
+import { apartmentsReady, onApartmentsChanged, refreshApartments } from "../data/apartments.js";
+import { showLoading, showError } from "../components/data-state.js";
+import { friendlyMessage } from "../utils/net.js";
+import { onPage, onPageTeardown } from "../utils/page-scope.js";
 
 /* Role-based authentication powered by Neon Auth + Postgres user_profiles. */
 
@@ -401,6 +405,34 @@ if (wishlistRoot) {
            <p>Tap the heart on any apartment to save it here for later.</p>
            <a class="btn btn-primary" href="${pageUrl("apartments.html")}">Explore apartments</a></div>`;
   }
-  document.addEventListener("wishlist-changed", render);
-  render();
+
+  /* Saved ids are useless without the apartments they point at, so wait for the
+     shared request: "empty wishlist" is only true once the data has arrived. */
+  async function start() {
+    showLoading(wishlistRoot, "Loading your saved apartments…");
+    const inventory = await apartmentsReady;
+    if (!inventory.ok) {
+      showError(wishlistRoot, {
+        title: "We could not load your wishlist",
+        message: friendlyMessage(inventory.error),
+        onRetry: async () => {
+          showLoading(wishlistRoot, "Loading your saved apartments…");
+          const retry = await refreshApartments();
+          if (!retry.ok) {
+            showError(wishlistRoot, { title: "We could not load your wishlist", message: friendlyMessage(retry.error) });
+            return;
+          }
+          render();
+        },
+      });
+      return;
+    }
+    render();
+    onPageTeardown(onApartmentsChanged(render));
+  }
+
+  onPage(document, "wishlist-changed", () => {
+    if (wishlistRoot.querySelector(".property-grid, .empty-state")) render();
+  });
+  start();
 }

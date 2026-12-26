@@ -29,6 +29,15 @@ function wireMenu(el){
   const mobile=el.querySelector("[data-mobile-nav]");
   if(!toggle||!mobile)return;
 
+  /* The header is redrawn when live settings arrive, and redrawing must not
+     leave the old header's document listeners behind (two Escape handlers, two
+     outside-click handlers…). Every listener below is owned by this controller
+     and revoked when the header is wired again. */
+  el.__menuController?.abort();
+  const owned=new AbortController();
+  el.__menuController=owned;
+  const opts=extra=>({...extra,signal:owned.signal});
+
   const isOpen=()=>mobile.classList.contains("open");
   const setOpen=(open,{focusToggle=false}={})=>{
     applyMenuState(el,open);
@@ -36,7 +45,7 @@ function wireMenu(el){
   };
   applyMenuState(el,false); /* start collapsed: icon, label and aria in sync */
 
-  toggle.addEventListener("click",()=>setOpen(!isOpen()));
+  toggle.addEventListener("click",()=>setOpen(!isOpen()),opts());
 
   /* Any tap inside the open panel collapses it. Capture phase, on the panel
      itself, so it runs before the SPA router (or a page script) sees the click,
@@ -45,26 +54,26 @@ function wireMenu(el){
      It also catches taps that miss a link's box by a few pixels — the items
      animate in with a stagger, so the hit area and the pixels are not always
      in the same place at the moment of the tap. No click leaks away. */
-  mobile.addEventListener("click",()=>setOpen(false),true);
+  mobile.addEventListener("click",()=>setOpen(false),opts({capture:true}));
 
   /* Every other way the menu ends up closed. */
-  document.addEventListener("spa:navigated",()=>setOpen(false));
-  window.addEventListener("popstate",()=>setOpen(false));
-  window.addEventListener("hashchange",()=>setOpen(false));
+  document.addEventListener("spa:navigated",()=>setOpen(false),opts());
+  window.addEventListener("popstate",()=>setOpen(false),opts());
+  window.addEventListener("hashchange",()=>setOpen(false),opts());
   /* pointerdown for instant feedback, click as the fallback for browsers
      without Pointer Events; both ignore taps inside the header. */
   const closeIfOutside=e=>{if(isOpen()&&!el.contains(e.target))setOpen(false);};
-  document.addEventListener("pointerdown",closeIfOutside,true);
-  document.addEventListener("click",closeIfOutside);
+  document.addEventListener("pointerdown",closeIfOutside,opts({capture:true}));
+  document.addEventListener("click",closeIfOutside,opts());
   document.addEventListener("keydown",e=>{
     if(e.key==="Escape"&&isOpen()){e.stopPropagation();setOpen(false,{focusToggle:true});}
-  });
+  },opts());
 
   /* Width changes close the panel via one media-query listener instead of a
      resize handler that fires on every pixel. */
   const desktop=window.matchMedia("(min-width: 981px)");
   const onDesktopChange=()=>{if(desktop.matches)setOpen(false);};
-  if(desktop.addEventListener)desktop.addEventListener("change",onDesktopChange);
+  if(desktop.addEventListener)desktop.addEventListener("change",onDesktopChange,opts());
   else if(desktop.addListener)desktop.addListener(onDesktopChange);
   onDesktopChange();
 
