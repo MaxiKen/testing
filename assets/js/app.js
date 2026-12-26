@@ -12,6 +12,12 @@ import { ApiService } from "./services/api-service.js";
 import { StorageService } from "./services/storage-service.js";
 import { toast } from "./components/notifications.js";
 import { confirmModal } from "./components/modal.js";
+import { APP_VERSION } from "./version.js";
+
+/* Build stamp — lets you verify every tab is on the latest deploy. */
+document.documentElement.setAttribute("data-app-version", APP_VERSION);
+window.MOSPHAT_VERSION = APP_VERSION;
+console.info(`Mosphat build ${APP_VERSION}`);
 
 renderHeader(qs("#site-header"));
 renderFooter(qs("#site-footer"));
@@ -23,7 +29,20 @@ import "./components/polish.js";
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js").catch(() => {});
+    navigator.serviceWorker
+      .register("/sw.js", { updateViaCache: "none" })
+      .then((reg) => reg.update().catch(() => {}))
+      .catch(() => {});
+  });
+
+  // When a newly deployed service worker takes over, reload once so the tab
+  // is guaranteed to be running the newest HTML/JS instead of the old copy.
+  let reloading = false;
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController || reloading) return;
+    reloading = true;
+    location.reload();
   });
 }
 
