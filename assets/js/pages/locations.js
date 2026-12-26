@@ -31,7 +31,7 @@ if (directory) {
   const locations = [...grouped.values()];
   directory.innerHTML = locations.length ? locations.map(l => `
     <article class="location-card">
-      ${l.image ? `<img src="${assetUrl(l.image)}" alt="${escapeHtml(l.name)}, ${escapeHtml(l.city)}" loading="lazy" width="800" height="600">` : ""}
+      ${l.image ? `<img src="${assetUrl(l.image)}" alt="${escapeHtml(l.name)}, ${escapeHtml(l.city)}" loading="lazy">` : ""}
       <div class="location-card-body">
         <h3>${escapeHtml(l.name)}</h3>
         <p>${escapeHtml(l.city)}</p>
@@ -56,7 +56,7 @@ if (root) {
     const state = { query: "", guests: "", sort: "recommended", page: 1, pageSize: CONFIG.pageSize };
     root.innerHTML = `
       <section class="hero">
-        <div class="hero-media"><img src="${assetUrl(loc.image)}" alt="${escapeHtml(loc.name)}, ${escapeHtml(loc.city)}" width="1200" height="800"></div>
+        <div class="hero-media"><img src="${assetUrl(loc.image)}" alt="${escapeHtml(loc.name)}, ${escapeHtml(loc.city)}"></div>
         <div class="container hero-inner">
           <p class="eyebrow" style="color:var(--color-secondary)">${escapeHtml(loc.city)}, ${escapeHtml(loc.state)}</p>
           <h1>Stay in ${escapeHtml(loc.name)}</h1>

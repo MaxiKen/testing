@@ -1,10 +1,9 @@
 import { assetUrl, escapeHtml } from "../utils/helpers.js";
-import { trapFocus } from "../utils/a11y.js";
 export function openLightbox(images, start = 0) {
   if (!images?.length) return;
   let i = start;
   const box = document.createElement("div");
-  box.className = "lightbox"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", "Photo gallery");
+  box.className = "lightbox"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Photo gallery");
   box.innerHTML = `<button class="lightbox-btn lightbox-close" aria-label="Close">✕</button>
     <button class="lightbox-btn lightbox-prev" aria-label="Previous photo">‹</button>
     <img alt="">
@@ -23,11 +22,9 @@ export function openLightbox(images, start = 0) {
     img.classList.add("lightbox-photo-enter");
   };
   const move = d => { i = (i + d + images.length) % images.length; show(d); };
-  let release = () => {};
-  const close = () => { release(); box.remove(); document.body.style.overflow = ""; document.removeEventListener("keydown", onKey); };
+  const close = () => { box.remove(); document.body.style.overflow = ""; document.removeEventListener("keydown", onKey); };
   const onKey = e => { if (e.key === "Escape") close(); if (e.key === "ArrowRight") move(1); if (e.key === "ArrowLeft") move(-1); };
   document.addEventListener("keydown", onKey);
-  release = trapFocus(box, { initial: box.querySelector(".lightbox-close"), onEscape: close });
   box.querySelector(".lightbox-close").onclick = close;
   box.querySelector(".lightbox-next").onclick = () => move(1);
   box.querySelector(".lightbox-prev").onclick = () => move(-1);

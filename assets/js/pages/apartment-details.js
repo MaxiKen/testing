@@ -73,12 +73,12 @@ if (!apartment) {
 
     <div class="apt-gallery" style="margin-top:1.4rem">
       ${a.images?.length ? `
-        <img class="apt-gallery-main" data-gallery="0" src="${assetUrl(a.images[0].src)}" alt="${escapeHtml(a.images[0].alt)}" width="1600" height="1000" decoding="async">
+        <img class="apt-gallery-main" data-gallery="0" src="${assetUrl(a.images[0].src)}" alt="${escapeHtml(a.images[0].alt)}">
         ${a.images.length > 1 ? `<div class="apt-gallery-thumbs">
           ${a.images.slice(1, 5).map((im, i) => {
             const extra = (i === 3 && a.images.length > 5) ? a.images.length - 5 : 0;
             return `<button type="button" class="apt-gallery-thumb" data-gallery="${i + 1}" aria-label="View photo ${i + 2}">
-              <img src="${assetUrl(im.src)}" alt="${escapeHtml(im.alt)}" loading="lazy" decoding="async" width="800" height="600">
+              <img src="${assetUrl(im.src)}" alt="${escapeHtml(im.alt)}" loading="lazy">
               ${extra > 0 ? `<span class="apt-gallery-more">+${extra}</span>` : ""}
             </button>`;
           }).join("")}

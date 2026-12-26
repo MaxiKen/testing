@@ -14,17 +14,3 @@
   from = "/api/*"
   to = "/.netlify/functions/:splat"
   status = 200
-
-# robots.txt and sitemap.xml are generated from the host that serves them, so the
-# domain can never be wrong or out of date.
-[[redirects]]
-  from = "/robots.txt"
-  to = "/.netlify/functions/seo?type=robots"
-  status = 200
-  force = true
-
-[[redirects]]
-  from = "/sitemap.xml"
-  to = "/.netlify/functions/seo?type=sitemap"
-  status = 200
-  force = true
