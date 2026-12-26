@@ -137,7 +137,7 @@ if (!apartment) {
           ${Number.isFinite(Number(a.lat)) && Number.isFinite(Number(a.lng)) && a.lat !== null && a.lng !== null && a.lat !== "" && a.lng !== "" ? `
             <div style="margin-top:1rem;border-radius:12px;overflow:hidden;border:1px solid var(--color-border)">
               <iframe title="Apartment location map" width="100%" height="280" style="border:0;display:block" loading="lazy"
-                src="https://www.openstreetmap.org/export/embed.html?bbox=${Number(a.lng) - 0.01},${Number(a.lat) - 0.008},${Number(a.lng) + 0.01},${Number(a.lat) + 0.008}&layer=mapnik&marker=${Number(a.lat)},${Number(a.lng)}"></iframe>
+                src="https://maps.google.com/maps?q=${Number(a.lat)},${Number(a.lng)}&z=16&output=embed"></iframe>
             </div>` : ""}
         </section>
 
