@@ -78,13 +78,6 @@ export const ApiService = {
     return request("/api/me");
   },
 
-  updateMyProfile({ fullName, phone, country }) {
-    return request("/api/me", {
-      method: "PATCH",
-      body: JSON.stringify({ fullName, phone, country }),
-    });
-  },
-
   adminStats() {
     return request("/api/admin-stats");
   },
@@ -110,13 +103,6 @@ export const ApiService = {
     return request("/api/bookings", {
       method: "PATCH",
       body: JSON.stringify({ id, status }),
-    });
-  },
-
-  cancelBooking({ reference, email }) {
-    return request("/api/bookings", {
-      method: "POST",
-      body: JSON.stringify({ action: "cancel", reference, email }),
     });
   },
 

@@ -4,19 +4,8 @@ import { AvailabilityService } from "./availability-service.js";
    calls (e.g. GET /api/apartments) without touching page code. */
 export const ApartmentService = {
   getAll: () => APARTMENTS.filter(a => a.status === "active"),
-  getById: id => APARTMENTS.find(a => a.id === id && a.status === "active") || null,
-  getBySlug: slug => APARTMENTS.find(a => a.slug === slug && a.status === "active") || null,
-  /* Accepts an id, a slug, or an apartment name so a review posted against any
-     of them still lands on the right apartment. */
-  resolve(ref) {
-    const key = String(ref || "").trim();
-    if (!key) return null;
-    const lower = key.toLowerCase();
-    return APARTMENTS.find(a => a.id === key)
-      || APARTMENTS.find(a => a.slug === key)
-      || APARTMENTS.find(a => String(a.name || "").toLowerCase() === lower)
-      || null;
-  },
+  getById: id => APARTMENTS.find(a => a.id === id) || null,
+  getBySlug: slug => APARTMENTS.find(a => a.slug === slug) || null,
   getFeatured: () => ApartmentService.getAll().filter(a => a.featured),
   getByLocation: locationId => ApartmentService.getAll().filter(a => a.locationId === locationId),
   priceRange() {

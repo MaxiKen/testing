@@ -1,30 +1,12 @@
 import { qs, qsa, escapeHtml, getParam, pageUrl, assetUrl, todayISO, nightsBetween } from "../utils/helpers.js";
 import { ApartmentService } from "../services/apartment-service.js";
 import { LocationService } from "../services/location-service.js";
-import { AvailabilityService, invalidateAvailability } from "../services/availability-service.js";
+import { AvailabilityService } from "../services/availability-service.js";
 import { StorageService } from "../services/storage-service.js";
 import { AMENITIES } from "../data/amenities.js";
 import { REVIEWS } from "../data/reviews.js";
 import { propertyGridHTML } from "../components/property-card.js";
 import { openLightbox } from "../components/gallery.js";
-import { videoFrameHTML } from "../components/video.js";
-
-/* Match a stored review reference (id, slug or name) without relying on any
-   helper that a cached older copy of apartment-service.js might not have. */
-function findApartmentByRef(ref) {
-  const key = String(ref || "").trim();
-  if (!key) return null;
-  const lower = key.toLowerCase();
-  try {
-    const list = ApartmentService.getAll();
-    return list.find(a => a.id === key)
-      || list.find(a => a.slug === key)
-      || list.find(a => String(a.name || "").toLowerCase() === lower)
-      || null;
-  } catch {
-    return null;
-  }
-}
 import { renderCalendar } from "../components/calendar.js";
 import { formatPrice, formatDate, plural } from "../utils/formatters.js";
 import { toast } from "../components/notifications.js";
@@ -34,16 +16,10 @@ const root = qs("#details-root");
 const apartment = ApartmentService.getBySlug(getParam("slug")) || ApartmentService.getById(getParam("id"));
 
 if (!apartment) {
-  const anythingLoaded = (() => { try { return ApartmentService.getAll().length > 0; } catch { return false; } })();
   root.innerHTML = `<div class="container section"><div class="empty-state">
-    <h3>${anythingLoaded ? "Apartment not found" : "We could not load the apartments"}</h3>
-    <p>${anythingLoaded
-      ? "This apartment may have been removed, or the link is incorrect."
-      : "This is usually a brief connection problem — your internet is probably fine. Reloading usually fixes it."}</p>
-    <div style="display:flex;gap:.7rem;justify-content:center;flex-wrap:wrap">
-      <a class="btn btn-primary" href="${pageUrl("apartments.html")}">Browse all apartments</a>
-      ${anythingLoaded ? "" : `<a class="btn btn-outline" href="${location.pathname}${location.search}">Reload this page</a>`}
-    </div>
+    <h3>Apartment not found</h3>
+    <p>This apartment may have been removed, or the link is incorrect.</p>
+    <a class="btn btn-primary" href="${pageUrl("apartments.html")}">Browse all apartments</a>
   </div></div>`;
 } else {
   const a = apartment;
@@ -70,7 +46,7 @@ if (!apartment) {
     const item = AMENITIES[id]; if (!item) return;
     (amenityGroups[item.category] ||= []).push(item.label);
   });
-  const aptReviews = REVIEWS.filter(r => findApartmentByRef(r.apartmentId)?.id === a.id);
+  const aptReviews = REVIEWS.filter(r => r.apartmentId === a.id);
   const similar = ApartmentService.similar(a);
 
   root.innerHTML = `<div class="container">
@@ -121,7 +97,9 @@ if (!apartment) {
         ${a.videos?.length ? `<section class="details-section">
           <h2>Video tour</h2>
           ${a.videos.map(v => `<div style="margin-bottom:1.2rem">
-            ${videoFrameHTML({ src: assetUrl(v.src || ""), title: v.title || `${a.name} video`, poster: assetUrl(v.poster || a.images[0]?.src || "") })}
+            <div class="video-frame"><video controls preload="none" poster="${assetUrl(v.poster || a.images[0]?.src || "")}">
+              <source src="${assetUrl(v.src)}" type="video/mp4">Your browser does not support video.
+            </video></div>
             <p class="small" style="margin-top:.5rem">${escapeHtml(v.title || "Apartment video")}</p></div>`).join("")}
         </section>` : ""}
 
@@ -149,7 +127,7 @@ if (!apartment) {
         <section class="details-section">
           <h2>Location</h2>
           <p><strong>${escapeHtml(a.neighbourhood)}, ${escapeHtml(a.city)}, ${escapeHtml(a.state)}, ${escapeHtml(a.country)}</strong></p>
-          ${location ? `${location.description ? `<p style="margin-top:.6rem">${escapeHtml(location.description)}</p>` : ""}
+          ${location ? `<p style="margin-top:.6rem">${escapeHtml(location.description)}</p>
             ${location.landmarks?.length ? `<h3 style="font-size:1.05rem;margin-block:1rem .5rem">Nearby</h3>
               <ul class="amenity-grid">${location.landmarks.map(l => `<li class="amenity">${escapeHtml(l)}</li>`).join("")}</ul>` : ""}` : ""}
           <div class="map-placeholder map-link-card" style="margin-top:1.2rem">
@@ -258,19 +236,14 @@ if (!apartment) {
     .then(data => {
       if (data && Array.isArray(data.unavailableDates) && data.unavailableDates.length) {
         a.unavailableDates = [...new Set([...(a.unavailableDates || []), ...data.unavailableDates])];
-        invalidateAvailability(a);
         drawCalendar();
-        renderQuote();
       }
     })
     .catch(() => {});
 
   function validateDates() {
-    if (!inEl.value || !outEl.value) {
-      toast("Please select check-in and check-out dates.");
-      (qs("#calendar-slot") || qs(".booking-card"))?.scrollIntoView({ behavior: "smooth", block: "center" });
-      return false;
-    }
+    if (!inEl.value || !outEl.value) { toast("Please select check-in and check-out dates."); 
+      qs("#calendar-section").scrollIntoView({ behavior: "smooth" }); return false; }
     const check = AvailabilityService.check(a, inEl.value, outEl.value);
     if (!check.available) { toast(check.reason || "Those dates are unavailable."); return false; }
     return true;

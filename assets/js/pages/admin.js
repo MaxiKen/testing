@@ -3,7 +3,7 @@ import { ApiService } from "../services/api-service.js";
 import { StorageService } from "../services/storage-service.js";
 import { toast } from "../components/notifications.js";
 import { confirmModal } from "../components/modal.js";
-import { formatDateTime, formatTime } from "../utils/formatters.js";
+import { formatDateTime } from "../utils/formatters.js";
 
 const gateEl = qs("#admin-gate");
 const appEl = qs("#admin-app");
@@ -40,8 +40,6 @@ function switchTab(name) {
   qsa(".admin-tab").forEach(btn => btn.classList.toggle("active", btn.dataset.tab === name));
   qsa(".admin-panel").forEach(panel => { panel.hidden = panel.dataset.panel !== name; });
   if (name === "apartments") initAptMapPicker();
-  /* Apartments may have changed (or loaded late) — keep the review picker current. */
-  if (name === "reviews") fillReviewApartmentOptions();
 }
 
 function renderAnalytics() {
@@ -201,10 +199,7 @@ function renderApartments() {
       ? d.images.map(i => (typeof i === "string" ? i : i.src)).filter(Boolean).join("\n")
       : "";
     qs("#apt-videos").value = Array.isArray(d.videos)
-      ? d.videos.map(v => {
-          if (typeof v === "string") return v;
-          return v?.title ? `${v.src} | ${v.title}` : (v?.src || "");
-        }).filter(Boolean).join("\n")
+      ? d.videos.map(v => (typeof v === "string" ? v : v.src)).filter(Boolean).join("\n")
       : "";
     qs("#apt-blocked-dates").value = Array.isArray(d.blockedDates) ? d.blockedDates.join("\n") : "";
     if (d.lat != null && d.lng != null && d.lat !== "" && d.lng !== "") {
@@ -317,16 +312,8 @@ function openAvailModal(apt) {
     saveBtn.textContent = "Saving…";
     try {
       const sorted = [...availState.blocked].sort();
-      /* Send every column explicitly: the API upserts with ON CONFLICT, so any
-         missing field would be overwritten with NULL. */
       const updated = {
-        id: apt.id,
-        title: apt.title,
-        location: apt.location,
-        pricePerNight: apt.price_per_night ?? "",
-        bedrooms: apt.bedrooms ?? "",
-        bathrooms: apt.bathrooms ?? "",
-        maxGuests: apt.max_guests ?? "",
+        ...apt,
         data: { ...(apt.data || {}), blockedDates: sorted },
       };
       await ApiService.saveApartment(updated);
@@ -369,9 +356,7 @@ function renderBookings() {
           ? `<strong>${escapeHtml(formatDateTime(b.paid_at))}</strong>`
           : ["confirmed", "checked_in", "completed"].includes(b.status)
             ? `<small>Paid — time not recorded</small>`
-            : b.hold_expires_at && new Date(String(b.hold_expires_at).replace(" ", "T")).getTime() > Date.now()
-              ? `<small>Awaiting payment · dates held until ${escapeHtml(formatTime(b.hold_expires_at))}</small>`
-              : `<small>Not paid yet</small>`}</td>
+            : `<small>Not paid yet</small>`}</td>
         <td>
           <select data-booking-status="${escapeHtml(b.id)}">
             ${["pending", "confirmed", "checked_in", "completed", "cancelled"].map(s =>
@@ -402,22 +387,13 @@ function renderReviews() {
   wrap.innerHTML = `<table class="admin-table">
     <thead><tr><th>Author</th><th>Rating</th><th>Apartment</th><th>Comment</th><th>Actions</th></tr></thead>
     <tbody>
-      ${state.reviews.map(r => {
-        const apt = r.apartment_id
-          ? state.apartments.find(a => a.id === r.apartment_id || a.slug === r.apartment_id)
-            || state.apartments.find(a => String(a.title || "").toLowerCase() === String(r.apartment_id).toLowerCase())
-          : null;
-        /* If the stored reference does not match an apartment, show it as-is so it
-           can be spotted and fixed instead of silently reading "unknown". */
-        const aptLabel = r.apartment_id ? (apt?.title || String(r.apartment_id)) : "General";
-        return `<tr>
-        <td><strong>${escapeHtml(r.author_name)}</strong>${r.created_at ? `<br><small>${escapeHtml(formatDateTime(r.created_at))}</small>` : ""}</td>
+      ${state.reviews.map(r => `<tr>
+        <td><strong>${escapeHtml(r.author_name)}</strong></td>
         <td>${"★".repeat(Number(r.rating || 5))}</td>
-        <td>${escapeHtml(aptLabel)}</td>
+        <td>${escapeHtml(r.apartment_id || "General")}</td>
         <td>${escapeHtml(r.comment)}</td>
         <td><button class="btn btn-outline btn-sm" data-del-rev="${escapeHtml(r.id)}" type="button">Delete</button></td>
-      </tr>`;
-      }).join("")}
+      </tr>`).join("")}
     </tbody>
   </table>`;
 
@@ -460,20 +436,6 @@ function renderUsers() {
     try { await ApiService.deleteUser(btn.dataset.delUser); toast("User deleted."); await loadAllData(); }
     catch (err) { toast(err.message || "Delete failed."); }
   });
-}
-
-function fillReviewApartmentOptions() {
-  const sel = qs("#rev-apt");
-  if (!sel) return;
-  const current = sel.value;
-  const options = [...state.apartments]
-    .sort((a, b) => String(a.title || "").localeCompare(String(b.title || "")))
-    .map(a => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.title)}</option>`)
-    .join("");
-  sel.innerHTML = `<option value="">General review — not tied to an apartment</option>` +
-    (options || `<option value="" disabled>No apartments found yet</option>`);
-  if (current) sel.value = current;
-
 }
 
 function renderSettings() {
@@ -521,7 +483,6 @@ async function loadAllData() {
   renderBookings();
   renderReviews();
   renderUsers();
-  fillReviewApartmentOptions();
   renderSettings();
 
   const failed = results.filter(r => r.status === "rejected");
@@ -675,21 +636,10 @@ function bindEvents() {
   qs("#apt-form").onsubmit = async e => {
     e.preventDefault();
     const images = qs("#apt-images").value.split(/\n+/).map(s => s.trim()).filter(Boolean).map(src => ({ src, alt: qs("#apt-title").value.trim() }));
-    const videos = qs("#apt-videos").value.split(/\n+/).map(line => {
-      const [rawSrc, ...rest] = line.split("|");
-      const src = (rawSrc || "").trim();
-      if (!src) return null;
-      const title = rest.join("|").trim();
-      return title ? { src, title } : src;
-    }).filter(Boolean);
+    const videos = qs("#apt-videos").value.split(/\n+/).map(s => s.trim()).filter(Boolean);
     const highlights = qs("#apt-highlights").value.split(",").map(s => s.trim()).filter(Boolean);
     const amenities = qs("#apt-amenities").value.split(",").map(s => s.trim()).filter(Boolean);
     const blockedDates = qs("#apt-blocked-dates").value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
-    /* Keep everything the form does not edit (slug, beds, property type, house
-       rules, check-in/out times, hero flags…) instead of wiping it on save. */
-    const editingId = qs("#apt-id").value;
-    const existing = editingId ? state.apartments.find(x => x.id === editingId) : null;
-    const baseData = existing?.data && typeof existing.data === "object" ? existing.data : {};
     try {
       await ApiService.saveApartment({
         id: qs("#apt-id").value || undefined,
@@ -700,7 +650,6 @@ function bindEvents() {
         bathrooms: qs("#apt-bathrooms").value,
         maxGuests: qs("#apt-guests").value,
         data: {
-          ...baseData,
           city: qs("#apt-city").value.trim() || "Abuja",
           cleaningFee: Number(qs("#apt-cleaning").value || 0),
           deposit: Number(qs("#apt-deposit").value || 0),

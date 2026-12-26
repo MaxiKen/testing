@@ -4,13 +4,9 @@ import { StorageService } from "../services/storage-service.js";
 import { toast } from "./notifications.js";
 /* Wires every [data-search-form] on the page: dynamic location
    autocomplete + date validation + redirect with query params. */
-let outsideClickBound = false;
-
 export function initSearchForms() {
   const suggestions = LocationService.suggestions();
   qsa("[data-search-form]").forEach(form => {
-    if (form.dataset.searchWired === "true") return;
-    form.dataset.searchWired = "true";
     const locInput = form.querySelector("[name=location]");
     const checkIn = form.querySelector("[name=checkIn]");
     const checkOut = form.querySelector("[name=checkOut]");
@@ -34,14 +30,7 @@ export function initSearchForms() {
       };
       locInput.addEventListener("input", show);
       locInput.addEventListener("focus", show);
-      if (!outsideClickBound) {
-        outsideClickBound = true;
-        document.addEventListener("click", e => {
-          qsa(".autocomplete-list.open").forEach(list => {
-            if (!list.closest(".autocomplete")?.contains(e.target)) list.classList.remove("open");
-          });
-        });
-      }
+      document.addEventListener("click", e => { if (!wrap.contains(e.target)) list.classList.remove("open"); });
     }
 
     form.addEventListener("submit", e => {
