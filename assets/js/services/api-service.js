@@ -78,6 +78,21 @@ export const ApiService = {
     return request("/api/me");
   },
 
+  saveMyProfile({ name, phone, country }) {
+    return request("/api/me", {
+      method: "PATCH",
+      body: JSON.stringify({ name, phone, country }),
+    });
+  },
+
+  /* Guests cancel their own booking: reference + the email it was made with. */
+  cancelBooking({ reference, email }) {
+    return request("/api/bookings", {
+      method: "POST",
+      body: JSON.stringify({ action: "cancel", reference, email }),
+    });
+  },
+
   adminStats() {
     return request("/api/admin-stats");
   },

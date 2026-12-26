@@ -170,7 +170,7 @@ if (editForm) {
   qs("#edit-email").value = profile.email || "";
   qs("#edit-phone").value = profile.phone || "";
   qs("#edit-country").value = profile.country || "Nigeria";
-  editForm.addEventListener("submit", e => {
+  editForm.addEventListener("submit", async e => {
     e.preventDefault();
     let ok = true;
     ok = setFieldError(qs("#edit-first"), isRequired(qs("#edit-first").value) ? "" : "Enter your first name") && ok;
@@ -178,11 +178,29 @@ if (editForm) {
     ok = setFieldError(qs("#edit-phone"),
       !qs("#edit-phone").value || isPhone(qs("#edit-phone").value) ? "" : "Enter a valid phone number") && ok;
     if (!ok) return;
-    StorageService.saveProfile({ firstName: qs("#edit-first").value.trim(),
-      lastName: qs("#edit-last").value.trim(), email: qs("#edit-email").value.trim(),
-      phone: qs("#edit-phone").value.trim(), country: qs("#edit-country").value });
-    toast("Profile updated.");
-    setTimeout(() => location.href = pageUrl("profile.html"), 600);
+
+    const firstName = qs("#edit-first").value.trim();
+    const lastName = qs("#edit-last").value.trim();
+    const email = qs("#edit-email").value.trim();
+    const phone = qs("#edit-phone").value.trim();
+    const country = qs("#edit-country").value;
+    const saveBtn = editForm.querySelector('button[type="submit"]');
+    const originalText = saveBtn?.textContent || "Save changes";
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = "Saving…"; }
+
+    try {
+      /* Save to Postgres first, then mirror it locally. */
+      await ApiService.saveMyProfile({ name: `${firstName} ${lastName}`.trim(), phone, country });
+      StorageService.saveProfile({
+        ...(StorageService.getProfile() || {}),
+        firstName, lastName, email, phone, country,
+      });
+      toast("Profile updated.");
+      setTimeout(() => location.href = pageUrl("profile.html"), 600);
+    } catch (err) {
+      if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = originalText; }
+      toast(err.message || "Could not save your profile. Please try again.");
+    }
   });
 }
 
@@ -191,6 +209,8 @@ const bookingsRoot = qs("#my-bookings-root");
 if (bookingsRoot) {
   let tab = "upcoming";
   let serverBookings = [];
+  let renderedBookings = [];
+  const profileEmail = String(StorageService.getProfile()?.email || "").toLowerCase();
 
   /* Pull confirmed bookings (and their payment timestamps) from Neon so the
      guest sees the same payment date + time as Admin and the receipt. */
@@ -236,9 +256,13 @@ if (bookingsRoot) {
       b.textContent = `${b.dataset.label} (${groups[b.dataset.bookingTab].length})`;
     });
     const list = groups[tab];
+    renderedBookings = list;
     bookingsRoot.innerHTML = list.length ? list.map(b => {
       const a = ApartmentService.getById(b.apartmentId);
       const isStored = StorageService.getBookings().some(x => x.reference === b.reference);
+      const mineOnServer = Boolean(b.fromServer && profileEmail
+        && String(b.guest?.email || "").toLowerCase() === profileEmail);
+      const canCancel = tab === "upcoming" && (isStored || mineOnServer);
       return `<article class="card booking-row" style="margin-bottom:1rem">
         ${a?.images?.[0] ? `<img src="${assetUrl(a.images[0].src)}" alt="${escapeHtml(a.images[0].alt)}" loading="lazy">` : `<div></div>`}
         <div>
@@ -256,7 +280,7 @@ if (bookingsRoot) {
         <div style="display:grid;gap:.5rem">
           ${tab !== "cancelled" ? `<a class="btn btn-primary btn-sm" href="${pageUrl("booking-success.html")}?ref=${encodeURIComponent(b.reference)}">View receipt</a>` : ""}
           ${a ? `<a class="btn btn-outline btn-sm" href="${pageUrl("apartment-details.html")}?slug=${a.slug}">View apartment</a>` : ""}
-          ${tab === "upcoming" && isStored ? `<button class="btn btn-outline btn-sm" data-cancel="${escapeHtml(b.reference)}">Cancel booking</button>` : ""}
+          ${canCancel ? `<button class="btn btn-outline btn-sm" data-cancel="${escapeHtml(b.reference)}">Cancel booking</button>` : ""}
         </div>
       </article>`;
     }).join("")
@@ -264,10 +288,41 @@ if (bookingsRoot) {
          <p>${tab === "upcoming" ? "When you book a stay, it will appear here." : "Nothing here yet."}</p>
          <a class="btn btn-primary" href="${pageUrl("apartments.html")}">Explore apartments</a></div>`;
     qsa("[data-cancel]").forEach(btn => btn.onclick = async () => {
+      const reference = btn.dataset.cancel;
+      const booking = renderedBookings.find(b => b.reference === reference) || {};
+      const email = String(booking.guest?.email || profileEmail || "").trim();
+
+      if (booking.fromServer && !email) {
+        toast("Sign in with the email you booked with, or message us on WhatsApp to cancel.");
+        return;
+      }
+
       const ok = await confirmModal({ title: "Cancel this booking?",
-        message: `Booking ${btn.dataset.cancel} will be marked cancelled.`,
+        message: `Booking ${reference} will be cancelled and the dates released.`,
         confirmText: "Yes, cancel it" });
-      if (ok) { BookingService.cancel(btn.dataset.cancel); toast("Booking cancelled."); render(); }
+      if (!ok) return;
+
+      const originalText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "Cancelling…";
+
+      try {
+        if (email) {
+          await ApiService.cancelBooking({ reference, email });
+          serverBookings = serverBookings.map(b =>
+            b.reference === reference ? { ...b, status: "cancelled" } : b);
+        }
+        /* Keep the browser's copy in step with the server. */
+        if (StorageService.getBookings().some(b => b.reference === reference)) {
+          StorageService.updateBooking(reference, { status: "cancelled" });
+        }
+        toast("Booking cancelled.");
+        render();
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = originalText;
+        toast(err.message || "Could not cancel this booking. Please message us on WhatsApp.");
+      }
     });
   }
   qsa("[data-booking-tab]").forEach(b => b.onclick = () => { tab = b.dataset.bookingTab; render(); });

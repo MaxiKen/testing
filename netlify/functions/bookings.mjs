@@ -30,6 +30,59 @@ async function ensureTable(sql) {
   await sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ`;
 }
 
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/* Today in Abuja, so "is this date in the past?" matches what the guest sees. */
+export function lagosToday() {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
+}
+
+export function addDaysISO(iso, days) {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+export function nightsBetween(checkIn, checkOut) {
+  const ms = Date.parse(`${checkOut}T00:00:00Z`) - Date.parse(`${checkIn}T00:00:00Z`);
+  return Number.isFinite(ms) ? Math.round(ms / 86400000) : 0;
+}
+
+export function toISODate(value) {
+  if (!value) return "";
+  if (value instanceof Date) return value.toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
+  return String(value).slice(0, 10);
+}
+
+/* Admin blocks are stored as single days ("2026-01-01") or ranges ("a:b"/"a-b"). */
+export function expandBlockedDates(list) {
+  const out = new Set();
+  (Array.isArray(list) ? list : []).forEach((raw) => {
+    const s = String(raw || "").trim();
+    if (!s) return;
+    if (DATE_RE.test(s)) { out.add(s); return; }
+    const m = s.match(/^(\d{4}-\d{2}-\d{2})\s*[:\u2013-]\s*(\d{4}-\d{2}-\d{2})$/);
+    if (!m) return;
+    let d = m[1];
+    let guard = 0;
+    while (d <= m[2] && guard++ < 400) { out.add(d); d = addDaysISO(d, 1); }
+  });
+  return out;
+}
+
+/* Same arithmetic the booking page shows, so the guest is charged exactly
+   what they were quoted — but calculated here, never taken from the browser. */
+export function quoteTotal(apartment, nights) {
+  const extra = apartment?.data && typeof apartment.data === "object" ? apartment.data : {};
+  const nightly = Number(apartment?.price_per_night ?? extra.pricePerNight ?? 0) || 0;
+  const discountPercent = Number(extra.discountPercent) || 0;
+  const cleaningFee = Number(extra.cleaningFee) || 0;
+  const subtotal = nightly * nights;
+  const discount = Math.round((subtotal * discountPercent) / 100);
+  const cleaning = nights ? cleaningFee : 0;
+  return { nightly, nights, subtotal, discount, cleaning, total: subtotal - discount + cleaning };
+}
+
 function makeReference() {
   return "MSP-" + crypto.randomBytes(3).toString("hex").toUpperCase();
 }
@@ -66,9 +119,79 @@ export default async (req) => {
       const body = await req.json().catch(() => null);
       if (!body) return badRequest("Invalid JSON body.");
 
-      const { apartmentId, guestName, guestEmail, guestPhone, checkIn, checkOut, guests, totalAmount, notes } = body;
+      /* A guest cancelling their own booking. Only the matching reference +
+         email can cancel, and only before the stay has started. */
+      if (body.action === "cancel") {
+        const reference = String(body.reference || "").trim();
+        const email = String(body.email || "").trim();
+        if (!reference) return badRequest("Provide the booking reference to cancel.");
+        if (!email) return badRequest("Provide the email the booking was made with.");
+
+        const found = await sql`SELECT * FROM bookings WHERE UPPER(reference) = UPPER(${reference}) LIMIT 1`;
+        if (!found.length) return badRequest("We could not find that booking reference.", 404);
+        const booking = found[0];
+        if (String(booking.guest_email || "").trim().toLowerCase() !== email.toLowerCase()) {
+          return badRequest("That reference and email do not match a booking.", 403);
+        }
+        if (booking.status === "cancelled") return json({ ok: true, booking });
+        if (booking.status === "completed" || booking.status === "checked_in") {
+          return badRequest("This stay has already started, so it cannot be cancelled online. Please contact us.", 409);
+        }
+        if (toISODate(booking.check_in) <= lagosToday()) {
+          return badRequest("This stay has already started, so it cannot be cancelled online. Please contact us.", 409);
+        }
+
+        const cancelled = await sql`
+          UPDATE bookings SET status = 'cancelled' WHERE id = ${booking.id} RETURNING *
+        `;
+        return json({ ok: true, booking: cancelled[0] });
+      }
+
+      const { apartmentId, guestName, guestEmail, guestPhone, checkIn, checkOut, guests, notes } = body;
       if (!apartmentId || !guestName || !guestEmail || !checkIn || !checkOut) {
         return badRequest("Missing required booking fields.");
+      }
+
+      /* Dates are validated here, not just in the calendar. */
+      if (!DATE_RE.test(String(checkIn)) || !DATE_RE.test(String(checkOut))) {
+        return badRequest("Dates must be in YYYY-MM-DD format.");
+      }
+      const nights = nightsBetween(checkIn, checkOut);
+      if (!(nights > 0)) return badRequest("Check-out must be after check-in.");
+      if (nights > 90) return badRequest("Stays longer than 90 nights need a quick message to us first.");
+      if (checkIn < lagosToday()) return badRequest("Check-in cannot be in the past.");
+
+      const guestCount = Number(guests) || 1;
+      if (!Number.isInteger(guestCount) || guestCount < 1) return badRequest("Enter how many guests are staying.");
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(guestEmail).trim())) {
+        return badRequest("Enter a valid email address.");
+      }
+      if (String(guestName).trim().length < 2) return badRequest("Enter the guest's full name.");
+
+      /* The price comes from the apartment row, never from the browser. */
+      const aptRows = await sql`
+        SELECT id, price_per_night, max_guests, data FROM apartments WHERE id = ${apartmentId} LIMIT 1
+      `;
+      if (!aptRows.length) return badRequest("That apartment could not be found.", 404);
+      const apt = aptRows[0];
+      const aptExtra = apt.data && typeof apt.data === "object" ? apt.data : {};
+      if (aptExtra.available === false) {
+        return badRequest("This apartment is not taking bookings at the moment.", 409);
+      }
+      const maxGuests = Number(apt.max_guests ?? aptExtra.maxGuests ?? 1) || 1;
+      if (guestCount > maxGuests) {
+        return badRequest(`This apartment sleeps up to ${maxGuests} guest${maxGuests === 1 ? "" : "s"}.`);
+      }
+      const blocked = expandBlockedDates(aptExtra.blockedDates);
+      for (let i = 0; i < nights; i++) {
+        const night = addDaysISO(checkIn, i);
+        if (blocked.has(night)) {
+          return badRequest(`The night of ${night} is not available. Please choose different dates.`, 409);
+        }
+      }
+      const priced = quoteTotal(apt, nights);
+      if (!(priced.total > 0)) {
+        return badRequest("This apartment's price is not set up yet. Please contact us to book.", 409);
       }
 
       // Prevent double-booking against confirmed / checked-in bookings
@@ -89,10 +212,10 @@ export default async (req) => {
 
       const rows = await sql`
         INSERT INTO bookings (id, reference, apartment_id, guest_name, guest_email, guest_phone, check_in, check_out, guests, total_amount, notes)
-        VALUES (${id}, ${reference}, ${apartmentId}, ${guestName}, ${guestEmail}, ${guestPhone || null}, ${checkIn}, ${checkOut}, ${Number(guests || 1)}, ${totalAmount != null ? Number(totalAmount) : null}, ${notes || null})
+        VALUES (${id}, ${reference}, ${apartmentId}, ${guestName}, ${guestEmail}, ${guestPhone || null}, ${checkIn}, ${checkOut}, ${guestCount}, ${priced.total}, ${notes || null})
         RETURNING *
       `;
-      return json({ ok: true, booking: rows[0] }, 201);
+      return json({ ok: true, booking: rows[0], quoted: priced }, 201);
     }
 
     // Admin-only mutations

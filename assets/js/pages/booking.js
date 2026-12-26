@@ -126,21 +126,12 @@ if (form) {
     }
 
     try {
-      const localBooking = BookingService.create({
-        apartmentId: a.id, checkIn, checkOut, adults, children, nights,
-        specialRequests: qs("#special-requests").value.trim(),
-        paymentMethod: "Paystack",
-        guest: {
-          firstName: qs("#guest-first").value.trim(),
-          lastName: qs("#guest-last").value.trim(),
-          email: guestEmail, phone: guestPhone,
-          country: qs("#guest-country").value
-        },
-        total: q.total
-      });
+      const specialRequests = qs("#special-requests").value.trim();
 
+      /* The server prices and validates the stay. Nothing is stored in this
+         browser until it has accepted the booking, so a rejected request can
+         never leave a phantom booking in My Bookings. */
       const created = await ApiService.createBooking({
-        reference: localBooking.reference,
         apartmentId: a.id,
         guestName,
         guestEmail,
@@ -149,9 +140,24 @@ if (form) {
         checkOut,
         guests: adults + children,
         totalAmount: q.total,
-        notes: qs("#special-requests").value.trim(),
+        notes: specialRequests,
       });
-      const bookingRef = created.booking?.reference || localBooking.reference;
+      const bookingRef = created.booking?.reference;
+      if (!bookingRef) throw new Error("The booking could not be saved. Please try again.");
+
+      BookingService.create({
+        reference: bookingRef,
+        apartmentId: a.id, checkIn, checkOut, adults, children, nights,
+        specialRequests,
+        paymentMethod: "Paystack",
+        guest: {
+          firstName: qs("#guest-first").value.trim(),
+          lastName: qs("#guest-last").value.trim(),
+          email: guestEmail, phone: guestPhone,
+          country: qs("#guest-country").value
+        },
+        total: Number(created.booking?.total_amount ?? q.total)
+      });
 
       const payment = await ApiService.paystackInit({
         email: guestEmail,
