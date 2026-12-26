@@ -1,4 +1,4 @@
-import { qs, qsa, escapeHtml, getParam, debounce, pageSignal } from "../utils/helpers.js";
+import { qs, qsa, escapeHtml, getParam, debounce } from "../utils/helpers.js";
 import { CONFIG } from "../config.js";
 import { ApartmentService } from "../services/apartment-service.js";
 import { LocationService } from "../services/location-service.js";
@@ -139,5 +139,5 @@ filtersToggle.setAttribute("aria-expanded", "false");
 filtersToggle.addEventListener("click", () => setFiltersOpen(true));
 qs("#filters-close").addEventListener("click", () => setFiltersOpen(false));
 filtersBackdrop.addEventListener("click", () => setFiltersOpen(false));
-document.addEventListener("keydown", e => { if (e.key === "Escape") setFiltersOpen(false); }, { signal: pageSignal() });
+document.addEventListener("keydown", e => { if (e.key === "Escape") setFiltersOpen(false); });
 render();

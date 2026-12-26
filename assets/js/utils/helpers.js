@@ -19,9 +19,3 @@ export function addDaysISO(iso, days) {
   const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + days); return toISO(d);
 }
 export const nightsBetween = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 86400000);
-
-/* Aborted automatically when the in-app router moves to another page, so page
-   scripts can add document listeners without leaking them. */
-export function pageSignal() {
-  return (typeof window !== "undefined" && window.MOSPHAT_NAV?.signal) || undefined;
-}

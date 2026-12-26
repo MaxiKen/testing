@@ -1,4 +1,4 @@
-import { qs, qsa, escapeHtml, getParam, pageUrl, assetUrl, todayISO, nightsBetween, pageSignal } from "../utils/helpers.js";
+import { qs, qsa, escapeHtml, getParam, pageUrl, assetUrl, todayISO, nightsBetween } from "../utils/helpers.js";
 import { ApartmentService } from "../services/apartment-service.js";
 import { LocationService } from "../services/location-service.js";
 import { AvailabilityService } from "../services/availability-service.js";
@@ -203,7 +203,7 @@ if (!apartment) {
   document.addEventListener("wishlist-changed", () => {
     const btn = qs("#save-btn");
     if (btn) btn.textContent = StorageService.isWishlisted(a.id) ? "♥ Saved" : "♡ Save";
-  }, { signal: pageSignal() });
+  });
 
   /* Booking panel + calendar stay in sync */
   const inEl = qs("#bk-checkin"), outEl = qs("#bk-checkout"), guestsEl = qs("#bk-guests");

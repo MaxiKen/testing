@@ -3,7 +3,6 @@ import { ApiService } from "../services/api-service.js";
 import { StorageService } from "../services/storage-service.js";
 import { toast } from "../components/notifications.js";
 import { confirmModal } from "../components/modal.js";
-import { applyPromo } from "../components/notice.js";
 import { formatDateTime } from "../utils/formatters.js";
 
 const gateEl = qs("#admin-gate");
@@ -736,15 +735,6 @@ function bindEvents() {
           top: qs("#hero-top").value.trim(),
           bottom: qs("#hero-bottom").value.trim(),
         },
-      });
-      /* Show the bar immediately, and clear any old dismissal so the admin can
-         see exactly what a first-time visitor will see. */
-      try { localStorage.removeItem("mosphat_promo_dismissed_v1"); } catch {}
-      applyPromo({
-        enabled: qs("#promo-enabled").checked,
-        text: qs("#promo-text").value.trim(),
-        linkText: qs("#promo-link-text").value.trim(),
-        linkUrl: qs("#promo-link-url").value.trim(),
       });
       toast("Site settings, colors & promo saved.");
       await loadAllData();
