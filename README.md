@@ -300,3 +300,27 @@ one-tap install prompt. It is not a pop-up and never covers content.
 
 Styling lives in `assets/css/fixes.css` (`.install-note`), using the editorial
 style: serif heading, small-caps labels, numbered steps, one column on phones.
+## Booking rules that live on the server
+
+Anything a guest could tamper with is decided in `netlify/functions/bookings.mjs`:
+
+- dates must be `YYYY-MM-DD`, in the future (Abuja time), and check-out after check-in;
+- stays longer than 90 nights are refused and asked to contact us;
+- nights the admin blocked (`blockedDates`, single days or `start:end` ranges) are refused;
+- the apartment must exist, be bookable (`data.available`), and sleep the number of guests asked for;
+- the price is **recomputed** from the apartment row (nightly × nights − discount + cleaning), so the
+  browser's `totalAmount` can never lower what Paystack charges. `paystack-init` then charges the stored
+  amount, and `paystack-verify` only confirms when the payment covers it.
+
+## Cancelling and editing
+
+- Guests cancel with `POST /api/bookings` and `{ action: "cancel", reference, email }`. Both must match
+  the booking, the stay must not have started, and cancelling twice is harmless (it returns the row).
+  The dates are released the moment the row becomes `cancelled`.
+- A guest's My Bookings page shows the cancel button for their own server bookings as well as the local
+  copy, calls the API first, and only then updates the browser — so a failure is visible instead of
+  pretending the booking was cancelled.
+- A booking is mirrored into the browser only **after** the server accepts it, so a rejected request
+  cannot leave a phantom booking behind.
+- `PATCH /api/me` saves name, phone and country for the signed-in guest. The sign-in email stays owned
+  by the auth provider and is read-only in the form.

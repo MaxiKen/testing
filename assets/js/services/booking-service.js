@@ -3,7 +3,7 @@ import { DEMO_BOOKINGS } from "../data/bookings.js";
 /* DEMO booking service. Later: POST /api/bookings etc. */
 export const BookingService = {
   create(data) {
-    const reference = "MA-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+    const reference = data.reference || "MA-" + Math.random().toString(36).slice(2, 8).toUpperCase();
     const booking = { ...data, reference, status: "pending", createdAt: new Date().toISOString().slice(0, 10), demo: true };
     StorageService.saveBooking(booking);
     return booking;
