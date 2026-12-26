@@ -47,6 +47,45 @@ if ("serviceWorker" in navigator) {
   });
 }
 
+/* Safety net for page scripts.
+   If a page's own script fails to arrive, throws, or its data request stalls,
+   the visitor would otherwise stare at a "Loading …" line forever. Any page
+   that shows a .page-loading placeholder gets a plain-language rescue message
+   with a reload link instead — and any successful render replaces it. */
+const pageLoadStartedAt = Date.now();
+function rescueStalledPage(reason, { minWait = 0 } = {}) {
+  const placeholder = qs(".page-loading");
+  if (!placeholder || !placeholder.isConnected) return;
+  /* Ignore harmless early errors: give the page its normal moment to paint. */
+  if (minWait && Date.now() - pageLoadStartedAt < minWait) return;
+  const url = location.pathname + location.search;
+  const host = placeholder.parentElement || placeholder;
+  host.innerHTML = `<div class="container section"><div class="empty-state">
+      <h3>This page did not finish loading</h3>
+      <p>Something interrupted it — your connection is probably fine. Reloading usually sorts it out.</p>
+      <div style="display:flex;gap:.7rem;justify-content:center;flex-wrap:wrap">
+        <a class="btn btn-primary" href="${url}">Reload this page</a>
+        <a class="btn btn-outline" href="/pages/apartments.html">Browse apartments</a>
+      </div>
+    </div></div>`;
+  console.warn("Page loading did not finish:", reason);
+}
+
+let pageWatchdog = 0;
+function armPageWatchdog(delay = 12000) {
+  clearTimeout(pageWatchdog);
+  pageWatchdog = setTimeout(() => rescueStalledPage("timed out"), delay);
+}
+armPageWatchdog(12000);
+document.addEventListener("spa:navigated", () => armPageWatchdog(10000));
+window.addEventListener("error", event => {
+  if (event?.target && event.target !== window && event.target.tagName) return; // resource error
+  rescueStalledPage(event?.message || "script error", { minWait: 2500 });
+});
+window.addEventListener("unhandledrejection", event => {
+  rescueStalledPage(event?.reason?.message || String(event?.reason || "promise rejection"), { minWait: 2500 });
+});
+
 /* Non-intrusive PWA install prompt (bottom-left pill) */
 (function initPwaInstallPrompt() {
   if (isStandalone()) return;

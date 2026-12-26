@@ -320,6 +320,26 @@ guest sees the hold on the receipt and in My Bookings, and the admin dashboard s
 Cancelling is `POST /api/bookings` with `{ action: "cancel", reference, email }` — it only
 matches a booking whose stored guest email matches, and refuses stays that already started.
 
+## A page can never sit on "Loading …"
+
+The apartment page once froze on its loading line. Three things made that possible, and all three
+are now gone:
+
+- **One request, not two.** `data/locations.js` used to fire its own `/api/apartments` call, so every
+  visit hit the API twice — and the header, footer, search bar and page scripts all waited on it.
+  Locations are now derived from the single apartment load in `data/apartments.js`.
+- **Nothing waits forever.** That request is capped at 9 seconds, and its last good answer is cached
+  in `localStorage` for 3 minutes, so a repeat visit paints immediately and a slow API can only cost
+  one first load. Prices are still recomputed on the server, so a cached price can never underpay.
+- **A visible rescue.** Any page that shows a `.page-loading` placeholder gets a plain-language
+  "this page did not finish loading" card with a reload link if its script throws, its data stalls,
+  or the page is still loading after ~12 seconds (10 after an in-app navigation). A successful render
+  replaces it automatically, so it can never block a page that was merely slow.
+
+Page scripts also avoid depending on brand-new helpers in other files — a browser holding an
+older cached copy of a service file used to break the whole page. The small matching helpers they
+need now live in the page itself.
+
 ## The promo bar stays one line
 
 The announcement bar (`assets/js/components/notice.js`) is deliberately boring to look at, because
