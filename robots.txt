@@ -1,7 +1,0 @@
-# TODO: confirm mosphatluxuryapartment.com is the real domain
-User-agent: *
-Allow: /
-Disallow: /pages/profile.html
-Disallow: /pages/my-bookings.html
-Disallow: /pages/wishlist.html
-Sitemap: https://mosphatluxuryapartment.com/sitemap.xml

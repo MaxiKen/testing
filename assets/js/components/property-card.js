@@ -12,7 +12,7 @@ export function propertyCardHTML(a) {
   const detailsUrl = `${pageUrl("apartment-details.html")}?slug=${encodeURIComponent(a.slug)}`;
   return `<article class="property-card" data-card-gallery="${encodedGallery}" data-card-index="0">
     <div class="property-media">
-      <a href="${detailsUrl}" aria-label="View ${escapeHtml(a.name)}">${img ? `<img data-card-image src="${escapeHtml(img.src)}" alt="${escapeHtml(img.alt)}" loading="lazy">` : `<div class="empty-state">No photo yet</div>`}</a>
+      <a href="${detailsUrl}" aria-label="View ${escapeHtml(a.name)}">${img ? `<img data-card-image src="${escapeHtml(img.src)}" alt="${escapeHtml(img.alt)}" loading="lazy" decoding="async" width="800" height="600">` : `<div class="empty-state">No photo yet</div>`}</a>
       ${a.featured ? `<span class="badge featured-badge">Featured</span>` : ""}
       ${a.videos?.length ? `<span class="video-badge">▶ Video tour</span>` : ""}
       <button class="wishlist-btn ${saved ? "active" : ""}" data-wishlist="${a.id}" aria-label="${saved ? "Remove from" : "Save to"} wishlist" aria-pressed="${saved}">${saved ? "♥" : "♡"}</button>
@@ -23,7 +23,7 @@ export function propertyCardHTML(a) {
       <h3><a href="${detailsUrl}">${escapeHtml(a.name)}</a></h3>
       ${a.highlights?.[0] ? `<p class="property-highlight">${escapeHtml(a.highlights[0])}</p>` : ""}
       <div class="property-meta"><span>${bedrooms}</span><span>${plural(a.bathrooms, "bathroom")}</span><span>Sleeps ${a.maxGuests}</span></div>
-      ${gallery.length > 1 ? `<div class="property-thumbs" aria-label="More photos of ${escapeHtml(a.name)}">${gallery.slice(0, 5).map((im, i) => `<button type="button" class="${i === 0 ? "active" : ""}" data-card-thumb="${i}" aria-label="Show photo ${i + 1} of ${escapeHtml(a.name)}"><img src="${escapeHtml(sized(im.src, 160))}" alt="" loading="lazy" decoding="async"></button>`).join("")}${gallery.length > 5 ? `<a href="${detailsUrl}" aria-label="View all ${gallery.length} photos">+${gallery.length - 5}</a>` : ""}</div>` : ""}
+      ${gallery.length > 1 ? `<div class="property-thumbs" aria-label="More photos of ${escapeHtml(a.name)}">${gallery.slice(0, 5).map((im, i) => `<button type="button" class="${i === 0 ? "active" : ""}" data-card-thumb="${i}" aria-label="Show photo ${i + 1} of ${escapeHtml(a.name)}"><img src="${escapeHtml(sized(im.src, 160))}" alt="" loading="lazy" decoding="async" width="160" height="160"></button>`).join("")}${gallery.length > 5 ? `<a href="${detailsUrl}" aria-label="View all ${gallery.length} photos">+${gallery.length - 5}</a>` : ""}</div>` : ""}
       <div class="property-foot"><span class="price">${formatPrice(a.pricePerNight)} <span>/ night</span></span><a class="btn btn-outline btn-sm" href="${detailsUrl}">View details</a></div>
     </div>
   </article>`;

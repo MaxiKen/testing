@@ -26,16 +26,9 @@ async function request(path, options = {}) {
 }
 
 export const ApiService = {
-  health() {
-    return request("/api/health");
-  },
 
   listApartments() {
     return request("/api/apartments");
-  },
-
-  getApartment(id) {
-    return request(`/api/apartments?id=${encodeURIComponent(id)}`);
   },
 
   lookupBooking({ reference, email }) {
@@ -50,10 +43,6 @@ export const ApiService = {
       method: "POST",
       body: JSON.stringify(payload),
     });
-  },
-
-  authSession() {
-    return request("/api/auth/get-session");
   },
 
   authSignIn(email, password) {
@@ -191,23 +180,6 @@ export const ApiService = {
 
   deleteUser(userId) {
     return request(`/api/admin-users?userId=${encodeURIComponent(userId)}`, {
-      method: "DELETE",
-    });
-  },
-
-  listLocations() {
-    return request("/api/locations");
-  },
-
-  saveLocation(payload) {
-    return request("/api/locations", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-  },
-
-  deleteLocation(id) {
-    return request(`/api/locations?id=${encodeURIComponent(id)}`, {
       method: "DELETE",
     });
   },

@@ -1,4 +1,5 @@
 import { escapeHtml } from "../utils/helpers.js";
+import { trapFocus } from "../utils/a11y.js";
 export function confirmModal({ title, message, confirmText = "Confirm", cancelText = "Cancel" }) {
   return new Promise(resolve => {
     const backdrop = document.createElement("div");
@@ -10,10 +11,15 @@ export function confirmModal({ title, message, confirmText = "Confirm", cancelTe
         <button class="btn btn-primary" data-confirm>${escapeHtml(confirmText)}</button>
       </div></div>`;
     document.body.append(backdrop);
-    const close = v => { backdrop.remove(); resolve(v); };
+    const dialog = backdrop.querySelector(".modal");
+    let release = () => {};
+    const close = v => { release(); backdrop.remove(); resolve(v); };
     backdrop.querySelector("[data-confirm]").onclick = () => close(true);
     backdrop.querySelector("[data-cancel]").onclick = () => close(false);
     backdrop.addEventListener("click", e => { if (e.target === backdrop) close(false); });
-    backdrop.querySelector("[data-confirm]").focus();
+    release = trapFocus(dialog, {
+      initial: backdrop.querySelector("[data-confirm]"),
+      onEscape: () => close(false),
+    });
   });
 }

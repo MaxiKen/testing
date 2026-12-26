@@ -36,3 +36,7 @@ body{background:var(--color-bg)}
 .modal h3{margin-bottom:var(--space-3)}
 .modal-actions{display:flex;gap:var(--space-3);justify-content:flex-end;margin-top:var(--space-5);flex-wrap:wrap}
 .notice{background:#fbf0d7;border:1px solid #ecd9a8;color:#6b4e0e;border-radius:var(--radius);padding:var(--space-4);font-size:var(--fs-sm)}
+
+/* Keyboard-only skip link: hidden until it is focused. */
+.skip-link{position:absolute;left:1rem;top:-3rem;z-index:9999;background:var(--color-primary,#2b1710);color:#fff;padding:.75rem 1.2rem;border-radius:0 0 var(--radius,8px) var(--radius,8px);font-weight:700;text-decoration:none;transition:top .18s ease}
+.skip-link:focus{top:0;outline:3px solid var(--color-accent,#c89b3c);outline-offset:2px}
