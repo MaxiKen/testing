@@ -68,6 +68,7 @@ export default async (req) => {
       paidAt: tx.paid_at,
     });
   } catch (err) {
-    return badRequest(err.message || "Paystack verification failed.", 502);
+    console.error(err);
+    return badRequest("Paystack verification failed.", 502);
   }
 };

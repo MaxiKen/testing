@@ -63,6 +63,7 @@ export default async (req) => {
       headers: responseHeaders,
     });
   } catch (err) {
-    return json({ ok: false, error: err.message || "Auth proxy failed." }, 502);
+    console.error(err);
+    return json({ ok: false, error: "Auth proxy failed." }, 502);
   }
 };

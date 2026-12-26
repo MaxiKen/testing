@@ -14,7 +14,9 @@ export default async () => {
       await sql`SELECT 1 AS ok`;
       dbConnected = true;
     } catch (err) {
-      dbError = err.message;
+      /* Log it, never return it: connection errors can contain host names. */
+      console.error("health: postgres check failed", err);
+      dbError = true;
     }
   }
 
@@ -24,7 +26,7 @@ export default async () => {
       postgres: {
         configured: Boolean(dbUrl),
         connected: dbConnected,
-        ...(dbError ? { error: dbError } : {}),
+        ...(dbError ? { error: "unreachable" } : {}),
       },
       auth: {
         configured: Boolean(auth.baseUrl && auth.jwksUrl),

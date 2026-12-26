@@ -1,7 +1,7 @@
 import { neon } from "@neondatabase/serverless";
 import crypto from "node:crypto";
 import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
-import { requireAdmin } from "./_lib/auth.mjs";
+import { getSession, requireAdmin } from "./_lib/auth.mjs";
 
 const ALLOWED_STATUSES = new Set(["pending", "confirmed", "checked_in", "completed", "cancelled"]);
 
@@ -83,8 +83,20 @@ export function quoteTotal(apartment, nights) {
   return { nightly, nights, subtotal, discount, cleaning, total: subtotal - discount + cleaning };
 }
 
+/* A receipt without the guest's private details: what a public reference
+   lookup is allowed to show. */
+export function redactBooking(row) {
+  const copy = { ...row };
+  delete copy.guest_email;
+  delete copy.guest_phone;
+  delete copy.notes;
+  return copy;
+}
+
 function makeReference() {
-  return "MSP-" + crypto.randomBytes(3).toString("hex").toUpperCase();
+  /* 8 hex characters (4+ billion) so a booking reference cannot realistically
+     be guessed by anyone trying to read someone else's receipt. */
+  return "MSP-" + crypto.randomBytes(4).toString("hex").toUpperCase();
 }
 
 export default async (req) => {
@@ -104,15 +116,39 @@ export default async (req) => {
         return json({ ok: true, bookings: rows });
       }
 
-      const reference = url.searchParams.get("reference");
-      const email = url.searchParams.get("email");
+      const reference = (url.searchParams.get("reference") || "").trim();
+      const email = (url.searchParams.get("email") || "").trim();
       if (!reference && !email) {
         return badRequest("Provide ?reference=... or ?email=... to look up bookings.");
       }
-      const rows = reference
-        ? await sql`SELECT * FROM bookings WHERE UPPER(reference) = UPPER(${reference}) ORDER BY created_at DESC`
-        : await sql`SELECT * FROM bookings WHERE LOWER(guest_email) = LOWER(${email}) ORDER BY created_at DESC`;
-      return json({ ok: true, bookings: rows });
+
+      const session = await getSession(req);
+      const sessionEmail = String(session?.user?.email || "").trim().toLowerCase();
+
+      /* Reference + email: the guest-facing lookup. Both must match. */
+      if (reference && email) {
+        const rows = await sql`SELECT * FROM bookings WHERE UPPER(reference) = UPPER(${reference}) ORDER BY created_at DESC`;
+        if (!rows.length) return badRequest("We could not find that booking reference.", 404);
+        if (String(rows[0].guest_email || "").trim().toLowerCase() !== email.toLowerCase()) {
+          return badRequest("That reference and email do not match a booking.", 403);
+        }
+        return json({ ok: true, bookings: rows });
+      }
+
+      /* Email only: private. Only the signed-in owner may list their bookings. */
+      if (email) {
+        if (!sessionEmail) return badRequest("Please sign in to see your bookings.", 401);
+        if (email.toLowerCase() !== sessionEmail) {
+          return badRequest("You can only view your own bookings.", 403);
+        }
+        const rows = await sql`SELECT * FROM bookings WHERE LOWER(guest_email) = LOWER(${email}) ORDER BY created_at DESC`;
+        return json({ ok: true, bookings: rows });
+      }
+
+      /* Reference only: a public receipt. Enough to confirm a stay, never the
+         guest's contact details. */
+      const rows = await sql`SELECT * FROM bookings WHERE UPPER(reference) = UPPER(${reference}) ORDER BY created_at DESC`;
+      return json({ ok: true, bookings: rows.map(redactBooking) });
     }
 
     if (req.method === "POST") {
@@ -248,6 +284,7 @@ export default async (req) => {
 
     return badRequest("Method not allowed.", 405);
   } catch (err) {
-    return badRequest(err.message || "Database error.", 500);
+    console.error("bookings:", err);
+    return badRequest("Something went wrong on our side. Please try again.", 500);
   }
 };

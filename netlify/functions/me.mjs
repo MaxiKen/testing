@@ -57,6 +57,7 @@ export default async (req) => {
     if (!rows.length) return badRequest("Your profile could not be updated.", 500);
     return json({ ok: true, user: shape(rows[0]) });
   } catch (err) {
-    return badRequest(err.message || "Could not save your profile.", 500);
+    console.error(err);
+    return badRequest("Could not save your profile.", 500);
   }
 };

@@ -64,6 +64,7 @@ export default async (req) => {
       contentType,
     }, 201);
   } catch (err) {
-    return badRequest(err.message || "Upload failed.", 500);
+    console.error(err);
+    return badRequest("Upload failed.", 500);
   }
 };
