@@ -8,6 +8,21 @@ import { StorageService } from "../services/storage-service.js";
 import { formatDate, plural } from "../utils/formatters.js";
 import { videoFrameHTML, videoKind } from "../components/video.js";
 
+/* Reviews store their apartment as an id, a slug or a name — match any of them
+   locally so this page never depends on a helper that may not be cached yet. */
+function matchApartment(ref) {
+  const key = String(ref || "").trim();
+  if (!key) return null;
+  const lower = key.toLowerCase();
+  try {
+    const list = ApartmentService.getAll();
+    return list.find(a => a.id === key)
+      || list.find(a => a.slug === key)
+      || list.find(a => String(a.name || "").toLowerCase() === lower)
+      || null;
+  } catch { return null; }
+}
+
 /* Search */
 const searchSlot = qs("#home-search");
 if (searchSlot) { searchSlot.innerHTML = searchBarHTML(); initSearchForms(); }
@@ -103,7 +118,7 @@ if (reviewsSlot) {
     reviewsSlot.innerHTML = `
       <p class="reviews-summary"><strong>${average} / 5</strong> average from ${plural(REVIEWS.length, "review")} · <a class="text-link" href="${pageUrl("reviews.html")}">read every review</a></p>
       <div class="grid-3">${latest.map(r => {
-        const apartment = ApartmentService.resolve(r.apartmentId);
+        const apartment = matchApartment(r.apartmentId);
         return `<article class="card review-card">
           <p class="rating">${r.rating} / 5</p>
           <p style="margin-block:.7rem">“${escapeHtml(r.comment)}”</p>
