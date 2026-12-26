@@ -252,7 +252,7 @@ from single components (`components/header.js`, `components/footer.js`,
 | Layer | Setting | Effect |
 |---|---|---|
 | `router.js` | no HTML memoisation, `fetch(..., {cache: "no-store"})` | Soft navigation always gets the current HTML |
-| `sw.js` (`mosphat-v4`) | network-first for HTML/JS/CSS/JSON, `cache: "no-store"` | Deploys appear immediately |
+| `sw.js` (`mosphat-v11`) | network-first for HTML/JS/CSS/JSON, `cache: "no-store"` | Deploys appear immediately |
 | `sw.js` offline fallback | cached copy of **that exact URL** only | No longer shows the home page (or another page) when a request fails |
 | `_headers` | `/*.html` and `/assets/*`: `max-age=0, must-revalidate` | Browsers and the Netlify CDN revalidate, so old JS/CSS is not served for days |
 | `assets/js/version.js` | `APP_VERSION` | Check the console (`Mosphat build …`) or `<html data-app-version>` to confirm a tab runs the latest deploy |
@@ -347,3 +347,36 @@ provider errors no longer reach the browser. `/api/health` reports only whether 
 service is reachable. Uploaded media is served with a strict media content-type
 (anything else is forced to download) plus `nosniff` and a sandboxing CSP, so an
 uploaded file can never run as page content on our domain.
+
+## When the network is slow (and what the page does about it)
+
+Four reliability rules are now built in. They are the reason a page can no longer
+sit on "Loading…" forever.
+
+| Rule | Where | What it means for a guest |
+|---|---|---|
+| **One request for apartments** | `assets/js/data/apartments.js` | The whole site asks `/api/apartments` exactly once per page view. Locations, filters and cards all derive from that one answer, and the last answer is kept for 3 minutes so a repeat visit paints instantly. |
+| **Nothing waits forever** | same file | The request gives up after 9 seconds, so a stalled connection ends in a clear message instead of a spinner. |
+| **A failed load is never called "not found"** | `assets/js/components/load-error.js` | If the list did not arrive, pages say *"We couldn't load this apartment — try again"* with a **Try again** button and a WhatsApp link. "Apartment not found" now only ever means the apartment really is not there. |
+| **Last line of defence** | `assets/js/boot-guard.js` | A tiny plain script in every page. If the page is still stuck after 12 seconds it replaces the empty placeholder with a retry card — it works even when the page's own scripts never got to run. |
+
+The promo/announcement bar now has a single renderer (`assets/js/components/notice.js`).
+It is painted from the browser's copy on the first frame (so it never pops in and
+pushes the page down), sits outside `<main>` so it survives in-app navigation, is
+always exactly one line tall (long messages scroll, they never wrap), and a
+dismissal is remembered for that exact message — publish new text in **Admin →
+Site Settings** and it appears again. Saving the promo in Admin also previews it
+immediately.
+
+Listeners a page adds to `document` (Escape key, `wishlist-changed`) are now
+attached with the page's abort signal (`pageSignal()`), so moving between pages
+releases the old ones instead of stacking a new copy on every navigation.
+
+### Booking lookup rate limit
+
+`GET /api/bookings` and the guest "cancel my booking" action allow **10 failed
+attempts per IP per 10 minutes**; successes are never counted, and a database
+problem fails open (guests are never locked out by our own outage). Over the
+limit the answer is HTTP 429 with: *"Too many attempts. Please wait a few
+minutes and try again, or message us on WhatsApp."* Attempts live in the
+`lookup_attempts` table, which is pruned as it is written.

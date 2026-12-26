@@ -2,6 +2,7 @@ import { neon } from "@neondatabase/serverless";
 import crypto from "node:crypto";
 import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
 import { getSession, requireAdmin } from "./_lib/auth.mjs";
+import { clientIp, rateLimitMessage, recordFailure, tooManyFailures } from "./_lib/rate-limit.mjs";
 
 const ALLOWED_STATUSES = new Set(["pending", "confirmed", "checked_in", "completed", "cancelled"]);
 
@@ -125,11 +126,20 @@ export default async (req) => {
       const session = await getSession(req);
       const sessionEmail = String(session?.user?.email || "").trim().toLowerCase();
 
+      /* Guessing references is rate-limited per IP. Only misses count, so a
+         guest checking their own booking is never locked out. */
+      const lookupKey = `lookup:${clientIp(req)}`;
+      if (await tooManyFailures(sql, lookupKey)) return badRequest(rateLimitMessage(), 429);
+
       /* Reference + email: the guest-facing lookup. Both must match. */
       if (reference && email) {
         const rows = await sql`SELECT * FROM bookings WHERE UPPER(reference) = UPPER(${reference}) ORDER BY created_at DESC`;
-        if (!rows.length) return badRequest("We could not find that booking reference.", 404);
+        if (!rows.length) {
+          await recordFailure(sql, lookupKey);
+          return badRequest("We could not find that booking reference.", 404);
+        }
         if (String(rows[0].guest_email || "").trim().toLowerCase() !== email.toLowerCase()) {
+          await recordFailure(sql, lookupKey);
           return badRequest("That reference and email do not match a booking.", 403);
         }
         return json({ ok: true, bookings: rows });
@@ -137,8 +147,12 @@ export default async (req) => {
 
       /* Email only: private. Only the signed-in owner may list their bookings. */
       if (email) {
-        if (!sessionEmail) return badRequest("Please sign in to see your bookings.", 401);
+        if (!sessionEmail) {
+          await recordFailure(sql, lookupKey);
+          return badRequest("Please sign in to see your bookings.", 401);
+        }
         if (email.toLowerCase() !== sessionEmail) {
+          await recordFailure(sql, lookupKey);
           return badRequest("You can only view your own bookings.", 403);
         }
         const rows = await sql`SELECT * FROM bookings WHERE LOWER(guest_email) = LOWER(${email}) ORDER BY created_at DESC`;
@@ -163,10 +177,17 @@ export default async (req) => {
         if (!reference) return badRequest("Provide the booking reference to cancel.");
         if (!email) return badRequest("Provide the email the booking was made with.");
 
+        const cancelKey = `cancel:${clientIp(req)}`;
+        if (await tooManyFailures(sql, cancelKey)) return badRequest(rateLimitMessage(), 429);
+
         const found = await sql`SELECT * FROM bookings WHERE UPPER(reference) = UPPER(${reference}) LIMIT 1`;
-        if (!found.length) return badRequest("We could not find that booking reference.", 404);
+        if (!found.length) {
+          await recordFailure(sql, cancelKey);
+          return badRequest("We could not find that booking reference.", 404);
+        }
         const booking = found[0];
         if (String(booking.guest_email || "").trim().toLowerCase() !== email.toLowerCase()) {
+          await recordFailure(sql, cancelKey);
           return badRequest("That reference and email do not match a booking.", 403);
         }
         if (booking.status === "cancelled") return json({ ok: true, booking });

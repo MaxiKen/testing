@@ -1,4 +1,4 @@
-import { qs, qsa, escapeHtml, getParam, debounce } from "../utils/helpers.js";
+import { qs, qsa, escapeHtml, getParam, debounce, pageSignal } from "../utils/helpers.js";
 import { CONFIG } from "../config.js";
 import { ApartmentService } from "../services/apartment-service.js";
 import { LocationService } from "../services/location-service.js";
@@ -7,6 +7,8 @@ import { searchBarHTML, initSearchForms } from "../components/search.js";
 import { renderPagination, paginate } from "../components/pagination.js";
 import { amenityCheckboxesHTML, typeCheckboxesHTML } from "../components/filters.js";
 import { formatPrice } from "../utils/formatters.js";
+import { APARTMENTS_STATUS } from "../data/apartments.js";
+import { loadErrorHTML } from "../components/load-error.js";
 
 const priceBounds = ApartmentService.priceRange();
 const state = {
@@ -94,8 +96,11 @@ function render() {
   qs("#result-count").textContent =
     `${results.length} apartment${results.length === 1 ? "" : "s"} found`;
   const pageItems = paginate(results, state.page, state.pageSize);
+  qs("#apartments-grid").classList.remove("page-loading");   // filled: not a stuck page
   qs("#apartments-grid").innerHTML = pageItems.length ? propertyGridHTML(pageItems)
-    : `<div class="empty-state" style="grid-column:1/-1">
+    : APARTMENTS_STATUS.failed
+      ? loadErrorHTML({ title: "We couldn't load the apartments", message: "Our list did not arrive — your connection dropped part-way. Try again in a moment.", inline: true })
+      : `<div class="empty-state" style="grid-column:1/-1">
          <h3>No apartments match those filters</h3>
          <p>Try widening your price range, removing an amenity, or clearing all filters.</p>
          <button class="btn btn-primary" data-clear-all>Clear all filters</button>
@@ -139,5 +144,5 @@ filtersToggle.setAttribute("aria-expanded", "false");
 filtersToggle.addEventListener("click", () => setFiltersOpen(true));
 qs("#filters-close").addEventListener("click", () => setFiltersOpen(false));
 filtersBackdrop.addEventListener("click", () => setFiltersOpen(false));
-document.addEventListener("keydown", e => { if (e.key === "Escape") setFiltersOpen(false); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") setFiltersOpen(false); }, { signal: pageSignal() });
 render();

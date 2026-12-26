@@ -68,15 +68,61 @@ function normalizeApartment(row) {
   };
 }
 
-async function fetchApartments() {
+/* Bounded: a stalled request must never leave a page stuck on its skeleton. */
+async function fetchApartmentRows() {
   try {
-    const res = await fetch("/api/apartments", { cache: "no-store" });
-    if (!res.ok) return [];
+    const signal = typeof AbortSignal?.timeout === "function" ? AbortSignal.timeout(9000) : undefined;
+    const res = await fetch("/api/apartments", { cache: "no-store", signal });
+    if (!res.ok) return null;
     const data = await res.json();
-    return Array.isArray(data.apartments) ? data.apartments.map(normalizeApartment) : [];
+    return Array.isArray(data.apartments) ? data.apartments : null;
   } catch {
-    return [];
+    return null;
   }
 }
 
-export const APARTMENTS = await fetchApartments();
+/* Every page — header, footer, search and page scripts — waits on this one
+   request, so it is cached briefly and refreshed in place. A repeat visit paints
+   immediately, and a slow API can only cost the first load. Prices shown from
+   the cache can never be underpaid: bookings are priced again on the server. */
+const CACHE_KEY = "mosphat_apartments_cache_v1";
+const CACHE_TTL_MS = 3 * 60 * 1000;
+
+function readCache() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+    if (!parsed || !Array.isArray(parsed.rows)) return null;
+    if (!parsed.at || Date.now() - Number(parsed.at) > CACHE_TTL_MS) return null;
+    return parsed.rows;
+  } catch {
+    return null;
+  }
+}
+
+function writeCache(rows) {
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), rows })); } catch {}
+}
+
+/* Pages ask this before saying "not found" — a failed request is not the same
+   as an apartment that does not exist, and must never be reported as one. */
+export const APARTMENTS_STATUS = { failed: false };
+
+const cachedRows = readCache();
+const fetchedRows = cachedRows ? null : await fetchApartmentRows();
+const initialRows = cachedRows || fetchedRows || [];
+if (!cachedRows && fetchedRows === null) APARTMENTS_STATUS.failed = true;
+
+export const APARTMENTS = initialRows.map(normalizeApartment);
+
+if (cachedRows) {
+  /* Refresh quietly behind the cached paint. */
+  fetchApartmentRows().then(rows => {
+    if (!rows || !rows.length) return;
+    writeCache(rows);
+    const next = rows.map(normalizeApartment);
+    APARTMENTS.length = 0;
+    APARTMENTS.push(...next);
+  }).catch(() => {});
+} else if (initialRows.length) {
+  writeCache(initialRows);
+}

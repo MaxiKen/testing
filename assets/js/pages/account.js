@@ -1,4 +1,4 @@
-import { qs, qsa, escapeHtml, pageUrl, assetUrl, todayISO } from "../utils/helpers.js";
+import { qs, qsa, escapeHtml, pageUrl, assetUrl, todayISO, pageSignal } from "../utils/helpers.js";
 import { StorageService } from "../services/storage-service.js";
 import { ApiService } from "../services/api-service.js";
 import { BookingService } from "../services/booking-service.js";
@@ -346,6 +346,6 @@ if (wishlistRoot) {
            <p>Tap the heart on any apartment to save it here for later.</p>
            <a class="btn btn-primary" href="${pageUrl("apartments.html")}">Explore apartments</a></div>`;
   }
-  document.addEventListener("wishlist-changed", render);
+  document.addEventListener("wishlist-changed", render, { signal: pageSignal() });
   render();
 }
