@@ -6,7 +6,7 @@ import { escapeHtml } from "../utils/helpers.js";
 
 export function loadErrorHTML({
   title = "We couldn't load this page",
-  message = "The connection dropped part-way through. Try again — it usually works on the second go.",
+  message = "Our listings did not arrive in time — this is usually a slow connection. Try again in a moment.",
   inline = false,
 } = {}) {
   const wa = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(CONFIG.whatsappMessage || "Hello, I need help with the website.")}`;

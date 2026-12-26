@@ -9,6 +9,11 @@ import { isEmail, isPhone, isRequired, setFieldError } from "../utils/validators
 import { toast } from "../components/notifications.js";
 import { confirmModal } from "../components/modal.js";
 import { installAppCardHTML, initInstallAppCard } from "../components/install-app.js";
+import { APARTMENTS_READY } from "../data/apartments.js";
+
+/* Wait for the live list (never longer than the data layer allows) so this
+   page renders exactly once, with real data. */
+await APARTMENTS_READY;
 
 /* Role-based authentication powered by Neon Auth + Postgres user_profiles. */
 

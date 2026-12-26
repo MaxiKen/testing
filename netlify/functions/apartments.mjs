@@ -37,7 +37,14 @@ export default async (req) => {
         return json({ ok: true, apartment: rows[0] });
       }
       const rows = await sql`SELECT id, title, location, price_per_night, bedrooms, bathrooms, max_guests, data, created_at, updated_at FROM apartments ORDER BY created_at DESC`;
-      return json({ ok: true, apartments: rows });
+      /* The public list is the first thing every page asks for, and a cold
+         database makes that the slowest request on the site. Let Netlify's CDN
+         answer it for 20s and serve a slightly stale copy while it refreshes;
+         browsers still always revalidate with us. Only successful reads are
+         cached, so a failure is never stored. */
+      return json({ ok: true, apartments: rows }, 200, {
+        "netlify-cdn-cache-control": "public, max-age=20, stale-while-revalidate=60",
+      });
     }
 
     // All write methods require Admin role

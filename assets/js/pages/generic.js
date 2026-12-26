@@ -6,6 +6,11 @@ import { formatDate } from "../utils/formatters.js";
 import { isEmail, isRequired, setFieldError } from "../utils/validators.js";
 import { toast } from "../components/notifications.js";
 import { CONFIG } from "../config.js";
+import { APARTMENTS_READY } from "../data/apartments.js";
+
+/* Only the reviews page needs apartment names; policy and error pages must
+   never wait on the live list. */
+if (qs("#reviews-root")) await APARTMENTS_READY;
 
 /* Contact form — opens WhatsApp directly with name, subject, and message */
 const contactForm = qs("#contact-form");
