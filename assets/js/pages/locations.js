@@ -5,18 +5,38 @@ import { ApartmentService } from "../services/apartment-service.js";
 import { propertyGridHTML } from "../components/property-card.js";
 import { renderPagination, paginate } from "../components/pagination.js";
 
-/* Directory page */
+/* Directory page — derived live from Postgres apartments */
 const directory = qs("#locations-directory");
 if (directory) {
-  const locations = LocationService.getBookable();
+  const allApts = ApartmentService.getAll();
+  const grouped = new Map();
+  for (const a of allApts) {
+    const name = (a.neighbourhood || a.city || "").trim();
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (!grouped.has(key)) {
+      grouped.set(key, {
+        name,
+        city: a.city || "Abuja",
+        image: a.images?.[0]?.src || "",
+        count: 0,
+        lat: a.lat ?? null,
+        lng: a.lng ?? null,
+      });
+    }
+    const g = grouped.get(key);
+    g.count++;
+    if (!g.image && a.images?.[0]?.src) g.image = a.images[0].src;
+  }
+  const locations = [...grouped.values()];
   directory.innerHTML = locations.length ? locations.map(l => `
     <article class="location-card">
-      <img src="${assetUrl(l.image)}" alt="${escapeHtml(l.name)}, ${escapeHtml(l.city)}" loading="lazy">
+      ${l.image ? `<img src="${assetUrl(l.image)}" alt="${escapeHtml(l.name)}, ${escapeHtml(l.city)}" loading="lazy">` : ""}
       <div class="location-card-body">
         <h3>${escapeHtml(l.name)}</h3>
-        <p>${escapeHtml(l.address || `${l.city}, ${l.state}, ${l.country}`)}</p>
-        <p>${l.apartmentCount} apartment${l.apartmentCount === 1 ? "" : "s"} available</p>
-        <div class="location-card-actions"><a class="btn btn-white btn-sm" href="${pageUrl("location-details.html")}?slug=${encodeURIComponent(l.slug)}">Explore</a>${l.mapsUrl ? `<a class="btn btn-outline btn-sm location-map-btn" href="${escapeHtml(l.mapsUrl)}" target="_blank" rel="noopener">Google Maps</a>` : ""}</div>
+        <p>${escapeHtml(l.city)}</p>
+        <p>${l.count} apartment${l.count === 1 ? "" : "s"} available</p>
+        <div class="location-card-actions"><a class="btn btn-white btn-sm" href="${pageUrl("apartments.html")}?q=${encodeURIComponent(l.name)}">Explore</a>${l.lat != null && l.lng != null ? `<a class="btn btn-outline btn-sm location-map-btn" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l.lat + "," + l.lng)}" target="_blank" rel="noopener">Google Maps</a>` : ""}</div>
       </div>
     </article>`).join("")
     : `<div class="empty-state"><h3>No locations yet</h3><p>Locations appear here once apartments are available in them.</p></div>`;

@@ -1,10 +1,8 @@
-const CACHE_NAME = "mosphat-v1";
+const CACHE_NAME = "mosphat-v2";
 const PRECACHE = [
   "/",
   "/manifest.webmanifest",
   "/assets/icons/icon.svg",
-  "/assets/js/app.js",
-  "/assets/js/config.js",
 ];
 
 self.addEventListener("install", (event) => {
@@ -30,15 +28,28 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/")) return;
 
-  // Network-first for HTML pages so users always get fresh content
-  if (req.mode === "navigate" || req.headers.get("accept")?.includes("text/html")) {
+  // Network-first for HTML, JS, CSS, and JSON so updates deploy immediately without stale cache
+  const isCodeOrDoc =
+    req.mode === "navigate" ||
+    /\.(html|js|mjs|css|json)$/i.test(url.pathname) ||
+    req.headers.get("accept")?.includes("text/html");
+
+  if (isCodeOrDoc) {
     event.respondWith(
-      fetch(req).catch(() => caches.match(req).then((r) => r || caches.match("/")))
+      fetch(req)
+        .then((res) => {
+          if (res.ok && res.type === "basic") {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((r) => r || caches.match("/")))
     );
     return;
   }
 
-  // Cache-first for static assets
+  // Cache-first for static images/icons/fonts
   event.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;
