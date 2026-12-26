@@ -61,8 +61,10 @@ if ("serviceWorker" in navigator) {
             try { localStorage.setItem("mosphat_pwa_dismissed", "1"); } catch {}
           }
           pill.remove();
+        } else if (isIos) {
+          toast("Tap Share → Add to Home Screen.");
         } else {
-          toast("Tap your browser menu (⋮) → Install app / Add to Home screen.");
+          toast("Open your browser menu (⋮ or Share) → Install app / Add to Home Screen.");
         }
       };
     }
@@ -79,10 +81,8 @@ if ("serviceWorker" in navigator) {
     document.getElementById("pwa-install-pill")?.remove();
   });
 
-  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent) && /safari/i.test(navigator.userAgent) && !/crios|fxios/i.test(navigator.userAgent);
-  const isAndroid = /android/i.test(navigator.userAgent);
-  if (isIos) setTimeout(() => renderPill(true), 2000);
-  else if (isAndroid) setTimeout(() => renderPill(false), 2000);
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  setTimeout(() => renderPill(isIos), 2000);
 })();
 
 /* Password visibility eye-toggle on every password input across the site */
