@@ -307,12 +307,33 @@ Anything a guest could tamper with is decided in `netlify/functions/bookings.mjs
 
 - dates must be `YYYY-MM-DD`, in the future, and check-out after check-in;
 - dates the admin blocked (`blockedDates`, single days or `start:end` ranges) are refused;
-- overlapping `confirmed` / `checked_in` bookings are refused;
+- overlapping `confirmed` / `checked_in` bookings are refused, and so is an unpaid booking whose
+  30-minute date hold (`hold_expires_at`) has not run out yet;
 - the price is **recomputed** from the apartment row (nightly × nights − discount + cleaning),
   so the browser's `totalAmount` can never lower what Paystack charges.
 
+An unpaid booking holds its dates for **30 minutes**. Payment confirmation clears the hold, a
+failed or cancelled payment releases it immediately, and cancelling the booking clears it too. The
+guest sees the hold on the receipt and in My Bookings, and the admin dashboard shows
+"dates held until …" in the payment column, so two guests never pay for the same nights.
+
 Cancelling is `POST /api/bookings` with `{ action: "cancel", reference, email }` — it only
 matches a booking whose stored guest email matches, and refuses stays that already started.
+
+## Content that fills itself in
+
+Home page sections appear only when there is something to show, so nothing looks broken while the
+catalogue grows:
+
+- **Hero collage** — reads the three photos from Admin → Site Settings (uploads are served through
+  `/api/media`). With no photos set, the hero stays text-only.
+- **Video tour** — shown on the home page and on each apartment when that apartment has a video.
+  Either upload an MP4 in Admin (the upload button fills the field) or paste a YouTube / Vimeo link;
+  `assets/js/components/video.js` renders the right player, and a line may carry a title after a
+  pipe: `https://…/tour.mp4 | Full apartment tour`.
+- **Guest reviews** — the home page and the reviews page read `/api/reviews`; reviews posted in
+  Admin appear immediately, with a plain empty state until the first one exists.
+- **Recently viewed** — stays hidden until the guest's browser has some history.
 
 The client mirrors these rules in `assets/js/services/availability-service.js`
 (`blockedDates`, live `unavailableDates`, legacy `blockedOffsets`), so the calendar disables

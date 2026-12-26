@@ -47,7 +47,10 @@ export default async (req) => {
     const bRows = await sql`
       SELECT check_in, check_out FROM bookings
       WHERE apartment_id = ${apartmentId}
-        AND status IN ('confirmed', 'checked_in')
+        AND (
+          status IN ('confirmed', 'checked_in')
+          OR (status = 'pending' AND hold_expires_at IS NOT NULL AND hold_expires_at > NOW())
+        )
     `;
     bRows.forEach(r => {
       const ci = String(r.check_in).slice(0, 10);

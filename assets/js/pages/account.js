@@ -4,7 +4,7 @@ import { ApiService } from "../services/api-service.js";
 import { BookingService } from "../services/booking-service.js";
 import { ApartmentService } from "../services/apartment-service.js";
 import { propertyGridHTML } from "../components/property-card.js";
-import { formatPrice, formatDate, formatDateTime, plural } from "../utils/formatters.js";
+import { formatPrice, formatDate, formatDateTime, formatTime, plural } from "../utils/formatters.js";
 import { isEmail, isPhone, isRequired, setFieldError } from "../utils/validators.js";
 import { toast } from "../components/notifications.js";
 import { confirmModal } from "../components/modal.js";
@@ -221,6 +221,8 @@ if (bookingsRoot) {
 
   /* Pull confirmed bookings (and their payment timestamps) from Neon so the
      guest sees the same payment date + time as Admin and the receipt. */
+  const holdActive = (b) => Boolean(b.holdExpiresAt) &&
+    new Date(String(b.holdExpiresAt).replace(" ", "T")).getTime() > Date.now();
   const normalizeServerBooking = (b) => {
     const name = String(b.guest_name || "").trim();
     const [firstName, ...rest] = name.split(" ");
@@ -233,6 +235,7 @@ if (bookingsRoot) {
       total: b.total_amount != null ? Number(b.total_amount) : 0,
       guest: { firstName, lastName: rest.join(" "), email: b.guest_email, phone: b.guest_phone },
       paidAt: b.paid_at || null,
+      holdExpiresAt: b.hold_expires_at || null,
       createdAt: b.created_at || null,
       fromServer: true,
     };
@@ -276,7 +279,7 @@ if (bookingsRoot) {
           ${b.paidAt
             ? `<p class="small">Payment <strong>${escapeHtml(formatDateTime(b.paidAt))}</strong> · ${escapeHtml(formatPrice(b.total))}</p>`
             : b.status === "pending"
-              ? `<p class="small">Payment <em>not completed yet</em></p>`
+              ? `<p class="small">Payment <em>not completed yet</em>${holdActive(b) ? ` — dates held until <strong>${escapeHtml(formatTime(b.holdExpiresAt))}</strong>` : ""}</p>`
               : ""}
           <p class="price">${formatPrice(b.total)}</p>
         </div>

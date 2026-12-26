@@ -40,19 +40,21 @@ export default async (req) => {
           try {
             await sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS paystack_ref TEXT`;
             await sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ`;
+            await sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS hold_expires_at TIMESTAMPTZ`;
           } catch {}
           await sql`
             UPDATE bookings
             SET status = 'confirmed',
                 paid_at = COALESCE(paid_at, ${paidAt}::timestamptz),
-                paystack_ref = COALESCE(paystack_ref, ${reference})
+                paystack_ref = COALESCE(paystack_ref, ${reference}),
+                hold_expires_at = NULL
             WHERE (UPPER(reference) = UPPER(${bookingRef}) OR notes LIKE ${"%[paystack_ref:" + reference + "]%"})
               AND (total_amount IS NULL OR ${paidAmountNaira} >= total_amount)
           `;
         } else {
           await sql`
             UPDATE bookings
-            SET status = 'cancelled'
+            SET status = 'cancelled', hold_expires_at = NULL
             WHERE UPPER(reference) = UPPER(${bookingRef}) OR notes LIKE ${"%[paystack_ref:" + reference + "]%"}
           `;
         }

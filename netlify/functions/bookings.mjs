@@ -22,12 +22,14 @@ async function ensureTable(sql) {
       notes TEXT,
       paystack_ref TEXT,
       paid_at TIMESTAMPTZ,
+      hold_expires_at TIMESTAMPTZ,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `;
   // Existing databases: add the payment timestamp columns in place.
   await sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS paystack_ref TEXT`;
   await sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ`;
+  await sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS hold_expires_at TIMESTAMPTZ`;
 }
 
 function makeReference() {
@@ -86,7 +88,8 @@ export default async (req) => {
           return badRequest("This stay has already started — please contact us to cancel.", 409);
         }
         const cancelled = await sql`
-          UPDATE bookings SET status = 'cancelled' WHERE id = ${booking.id} RETURNING *
+          UPDATE bookings SET status = 'cancelled', hold_expires_at = NULL
+          WHERE id = ${booking.id} RETURNING *
         `;
         return json({ ok: true, booking: cancelled[0] });
       }
@@ -157,25 +160,35 @@ export default async (req) => {
         }
       } catch {}
 
-      // Prevent double-booking against confirmed / checked-in bookings
+      // Prevent double-booking: confirmed stays plus unpaid bookings still
+      // holding their dates for the payment window.
       const overlap = await sql`
-        SELECT reference FROM bookings
+        SELECT reference, status, hold_expires_at FROM bookings
         WHERE apartment_id = ${apartmentId}
-          AND status IN ('confirmed', 'checked_in')
+          AND (
+            status IN ('confirmed', 'checked_in')
+            OR (status = 'pending' AND hold_expires_at IS NOT NULL AND hold_expires_at > NOW())
+          )
           AND check_in < ${checkOut}::date
           AND check_out > ${checkIn}::date
         LIMIT 1
       `;
       if (overlap.length) {
-        return badRequest("Sorry, this apartment is already booked for those dates. Please pick different dates.", 409);
+        const held = overlap[0].status === "pending";
+        return badRequest(
+          held
+            ? "Someone is completing payment for those dates right now. Please try again in a few minutes or pick different dates."
+            : "Sorry, this apartment is already booked for those dates. Please pick different dates.",
+          409
+        );
       }
 
       const id = crypto.randomUUID();
       const reference = body.reference || makeReference();
 
       const rows = await sql`
-        INSERT INTO bookings (id, reference, apartment_id, guest_name, guest_email, guest_phone, check_in, check_out, guests, total_amount, notes)
-        VALUES (${id}, ${reference}, ${apartmentId}, ${guestName}, ${guestEmail}, ${guestPhone || null}, ${checkIn}, ${checkOut}, ${Number(guests || 1)}, ${serverTotal != null && Number.isFinite(serverTotal) ? serverTotal : null}, ${notes || null})
+        INSERT INTO bookings (id, reference, apartment_id, guest_name, guest_email, guest_phone, check_in, check_out, guests, total_amount, notes, hold_expires_at)
+        VALUES (${id}, ${reference}, ${apartmentId}, ${guestName}, ${guestEmail}, ${guestPhone || null}, ${checkIn}, ${checkOut}, ${Number(guests || 1)}, ${serverTotal != null && Number.isFinite(serverTotal) ? serverTotal : null}, ${notes || null}, NOW() + INTERVAL '30 minutes')
         RETURNING *
       `;
       return json({ ok: true, booking: rows[0] }, 201);

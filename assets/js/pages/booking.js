@@ -5,7 +5,7 @@ import { AvailabilityService } from "../services/availability-service.js";
 import { BookingService } from "../services/booking-service.js";
 import { ApiService } from "../services/api-service.js";
 import { StorageService } from "../services/storage-service.js";
-import { formatPrice, formatDate, formatDateTime, plural } from "../utils/formatters.js";
+import { formatPrice, formatDate, formatDateTime, formatTime, plural } from "../utils/formatters.js";
 import { isEmail, isPhone, isRequired, setFieldError } from "../utils/validators.js";
 import { toast } from "../components/notifications.js";
 
@@ -253,6 +253,9 @@ if (successRoot) {
     const paidAtISO = verification?.paidAt || booking?.paid_at || booking?.paidAt || (paid ? new Date().toISOString() : "");
     const paidAtText = paidAtISO ? formatDateTime(paidAtISO) : "";
     const bookedAtText = booking?.created_at || booking?.createdAt ? formatDateTime(booking.created_at || booking.createdAt) : "";
+    const holdRaw = booking?.hold_expires_at || booking?.holdExpiresAt || "";
+    const holdActive = !paid && holdRaw && new Date(String(holdRaw).replace(" ", "T")).getTime() > Date.now();
+    const holdText = holdActive ? formatTime(holdRaw) : "";
     const totalFormatted = formatPrice(Number(totalVal));
     const waText = paid
       ? [
@@ -275,6 +278,7 @@ if (successRoot) {
       <p>${paid
         ? "Your payment has been verified by our server and your reservation is confirmed."
         : (verification?.error ? escapeHtml(verification.error) : "Complete payment to confirm your reservation.")}</p>
+      ${holdActive ? `<p class="form-note">We are holding these dates for you until <strong>${escapeHtml(holdText)}</strong>. After that they return to general availability.</p>` : ""}
       <p style="margin-block:1rem">Reference<br><strong style="font-size:1.4rem">${escapeHtml(refText)}</strong></p>
       <span class="badge ${badgeClass}">Status: ${escapeHtml(statusLabel)}</span>
       <dl class="kv" style="text-align:left;margin-top:1.6rem">
