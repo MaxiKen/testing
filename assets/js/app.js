@@ -6,6 +6,7 @@ import { renderNotice } from "./components/notice.js";
 import { renderHeader, updateWishlistCount } from "./components/header.js";
 import { renderFooter } from "./components/footer.js";
 import { renderSocialDock } from "./components/social-dock.js";
+import { initNewsletterForms } from "./components/newsletter.js";
 import { initSearchForms } from "./components/search.js";
 import { initRouter } from "./components/router.js";
 import { ApiService } from "./services/api-service.js";
@@ -159,9 +160,23 @@ function applyLiveSettings(settings) {
     qsa("[data-config-maps]").forEach(el => { el.href = settings.mapsUrl; });
   }
   if (settings.heroImages) {
-    if (settings.heroImages.main) qsa(".collage-main").forEach(img => { img.src = settings.heroImages.main; });
-    if (settings.heroImages.top) qsa(".collage-top").forEach(img => { img.src = settings.heroImages.top; });
-    if (settings.heroImages.bottom) qsa(".collage-bottom").forEach(img => { img.src = settings.heroImages.bottom; });
+    const hero = settings.heroImages;
+    const put = (selector, url) => qsa(selector).forEach(img => {
+      if (url) { img.src = url; img.hidden = false; }
+      else { img.removeAttribute("src"); img.hidden = true; }
+    });
+    put(".collage-main", hero.main);
+    put(".collage-top", hero.top);
+    put(".collage-bottom", hero.bottom);
+    /* Only shown when the owner turns it on AND at least one photo is set, so
+       the hero never reserves space it cannot fill. */
+    const hasPhoto = Boolean(hero.main || hero.top || hero.bottom);
+    const hasSide = Boolean(hero.top || hero.bottom);
+    qsa("#hero-collage").forEach(box => {
+      box.hidden = !(hero.enabled === true && hasPhoto);
+      /* One photo alone would leave a hole in the two-column grid. */
+      box.classList.toggle("single", !hasSide);
+    });
   }
   if (settings.promo) {
     const existing = qs(".notice-bar, #notice-bar");
@@ -256,11 +271,7 @@ document.addEventListener("click", async e => {
   }
 });
 
-qsa("[data-newsletter]").forEach(form => form.addEventListener("submit", e => {
-  e.preventDefault();
-  toast("Thanks for joining! We'll keep you updated with new stays and offers.");
-  form.reset();
-}));
+initNewsletterForms();
 
 /* FAQ / generic accordions */
 qsa(".accordion-item").forEach(item => {

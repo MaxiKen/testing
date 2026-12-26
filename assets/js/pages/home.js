@@ -5,6 +5,7 @@ import { propertyGridHTML } from "../components/property-card.js";
 import { searchBarHTML, initSearchForms } from "../components/search.js";
 import { REVIEWS } from "../data/reviews.js";
 import { StorageService } from "../services/storage-service.js";
+import { videoHTML, isEmbedded } from "../components/video-embed.js";
 
 /* Search */
 const searchSlot = qs("#home-search");
@@ -60,52 +61,50 @@ if (locGrid) {
     : `<div class="empty-state"><h3>Locations coming soon</h3></div>`;
 }
 
-/* Featured video — section only exists when a video exists */
+/* Featured video — the section only appears when an apartment has a video.
+   A YouTube or Vimeo link becomes an embed; an uploaded file keeps its player. */
 const withVideo = all.find(a => a.videos?.length);
 const videoSection = qs("#video-section");
 if (videoSection && withVideo) {
   const v = withVideo.videos[0];
+  const embedded = isEmbedded(v.src);
   videoSection.hidden = false;
   qs("#video-slot").innerHTML = `
     <div class="split">
-      <div class="video-frame">
-        <video id="featured-video" controls preload="none" poster="${assetUrl(v.poster || withVideo.images[0]?.src || "")}">
-          <source src="${assetUrl(v.src)}" type="video/mp4">
-          Your browser does not support video playback.
-        </video>
-      </div>
+      ${videoHTML({ src: v.src, title: v.title || `${withVideo.name} tour`, poster: v.poster || withVideo.images[0]?.src || "", id: "featured-video" })}
       <div>
         <p class="eyebrow">Video tour</p>
         <h2 style="margin-block:.6rem">${escapeHtml(withVideo.name)}</h2>
         <p>${escapeHtml(withVideo.neighbourhood)}, ${escapeHtml(withVideo.city)}. ${escapeHtml(v.title || "")}</p>
         <div style="display:flex;gap:.7rem;margin-top:1.4rem;flex-wrap:wrap">
-          <button class="btn btn-primary" id="video-toggle">▶ Play tour</button>
+          ${embedded
+            ? `<a class="btn btn-primary" href="${escapeHtml(v.src)}" target="_blank" rel="noopener">▶ Watch the tour</a>`
+            : `<button class="btn btn-primary" id="video-toggle">▶ Play tour</button>`}
           <a class="btn btn-outline" href="${pageUrl("apartment-details.html")}?slug=${encodeURIComponent(withVideo.slug)}">View apartment</a>
         </div>
       </div>
     </div>`;
   const video = qs("#featured-video"), toggle = qs("#video-toggle");
-  toggle.onclick = () => video.paused ? video.play() : video.pause();
-  video.addEventListener("play", () => toggle.textContent = "❚❚ Pause");
-  video.addEventListener("pause", () => toggle.textContent = "▶ Play tour");
-  video.addEventListener("error", () => { qs("#video-slot").innerHTML =
-    `<div class="empty-state"><h3>Video unavailable</h3><p>The tour video could not be loaded. Photos are on the apartment page.</p></div>`; }, true);
+  if (video && toggle) {
+    toggle.onclick = () => video.paused ? video.play() : video.pause();
+    video.addEventListener("play", () => toggle.textContent = "❚❚ Pause");
+    video.addEventListener("pause", () => toggle.textContent = "▶ Play tour");
+    video.addEventListener("error", () => { qs("#video-slot").innerHTML =
+      `<div class="empty-state"><h3>Video unavailable</h3><p>The tour video could not be loaded. Photos are on the apartment page.</p></div>`; }, true);
+  }
 }
 
-/* Reviews — genuine only; neutral placeholder until supplied */
+/* Reviews — the section stays hidden until there is genuine feedback to show */
 const reviewsSlot = qs("#home-reviews");
-if (reviewsSlot) {
-  reviewsSlot.innerHTML = REVIEWS.length
-    ? `<div class="grid-3">${REVIEWS.slice(0, 3).map(r => `
+if (reviewsSlot && REVIEWS.length) {
+  const reviewsSection = qs("#reviews-section");
+  if (reviewsSection) reviewsSection.hidden = false;
+  reviewsSlot.innerHTML = `<div class="grid-3">${REVIEWS.slice(0, 3).map(r => `
         <article class="card review-card">
           <p class="rating">${r.rating} / 5</p>
           <p style="margin-block:.7rem">“${escapeHtml(r.comment)}”</p>
           <strong>${escapeHtml(r.guestName)}</strong>
-        </article>`).join("")}</div>`
-    : `<div class="empty-state">
-         <h3>Guest reviews will appear here</h3>
-         <p>We only publish genuine feedback from completed stays, so this space stays empty until our first guests have stayed and shared their experience.</p>
-       </div>`;
+        </article>`).join("")}</div>`;
 }
 
 /* Recently viewed */

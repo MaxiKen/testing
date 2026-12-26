@@ -4,7 +4,7 @@
 import { qs, qsa } from "../utils/helpers.js";
 import { CONFIG } from "../config.js";
 import { initSearchForms } from "./search.js";
-import { toast } from "./notifications.js";
+import { initNewsletterForms } from "./newsletter.js";
 
 let navSeq = 0;
 let currentAbort = null;
@@ -99,11 +99,7 @@ function rebindMainHooks(main) {
   qsa("[data-config-instagram]", main).forEach(el => { el.textContent = CONFIG.instagramHandle; el.href = CONFIG.socials.instagram; });
   qsa("[data-config-maps]", main).forEach(el => { el.href = CONFIG.mapsUrl; });
 
-  qsa("[data-newsletter]", main).forEach(form => form.addEventListener("submit", e => {
-    e.preventDefault();
-    toast("Thanks for joining! We'll keep you updated with new stays and offers.");
-    form.reset();
-  }));
+  initNewsletterForms(main);
 
   qsa(".accordion-item", main).forEach(item => {
     const btn = item.querySelector(".accordion-btn");

@@ -121,6 +121,42 @@ function renderAptPreviews() {
   });
 }
 
+/* Newsletter list — read-only here so the owner can copy addresses out. */
+async function renderNewsletter() {
+  const list = qs("#newsletter-list");
+  const count = qs("#newsletter-count");
+  if (!list) return;
+  try {
+    const { subscribers = [] } = await ApiService.listNewsletter();
+    if (count) count.textContent = String(subscribers.length);
+    list.innerHTML = subscribers.length
+      ? `<table class="admin-table"><thead><tr><th>Email</th><th>Joined</th><th></th></tr></thead><tbody>
+          ${subscribers.map(s => `<tr>
+            <td>${escapeHtml(s.email)}</td>
+            <td class="small">${escapeHtml(formatDateTime(s.created_at))}</td>
+            <td><button class="btn btn-outline btn-sm" data-del-newsletter="${escapeHtml(s.email)}">Remove</button></td>
+          </tr>`).join("")}
+        </tbody></table>`
+      : `<p class="small">No subscribers yet.</p>`;
+  } catch {
+    if (count) count.textContent = "0";
+    list.innerHTML = `<p class="small">Could not load subscribers.</p>`;
+  }
+}
+
+/* The review form picks an apartment by name — never by pasting an internal id. */
+function renderReviewApartmentOptions() {
+  const select = qs("#rev-apt");
+  if (!select) return;
+  const current = select.value;
+  const options = state.apartments.map(a => {
+    const where = a.location || a.data?.city || "";
+    return `<option value="${escapeHtml(a.id)}">${escapeHtml(a.title)}${where ? ` — ${escapeHtml(where)}` : ""}</option>`;
+  }).join("");
+  select.innerHTML = `<option value="">General review (not tied to an apartment)</option>${options}`;
+  if (current && select.querySelector(`option[value="${current.replace(/"/g, '\\"')}"]`)) select.value = current;
+}
+
 function renderApartments() {
   const wrap = qs("#apartments-table-wrap");
   const pagEl = qs("#apt-pagination");
@@ -455,6 +491,7 @@ function renderSettings() {
   qs("#promo-text").value = s.promo?.text || "";
   qs("#promo-link-text").value = s.promo?.linkText || "";
   qs("#promo-link-url").value = s.promo?.linkUrl || "";
+  qs("#hero-enabled").checked = s.heroImages?.enabled === true;
   qs("#hero-main").value = s.heroImages?.main || "";
   qs("#hero-top").value = s.heroImages?.top || "";
   qs("#hero-bottom").value = s.heroImages?.bottom || "";
@@ -479,11 +516,14 @@ async function loadAllData() {
   state.settings = val(5, {}).settings || {};
 
   renderAnalytics();
+  renderReviewApartmentOptions();
   renderApartments();
   renderBookings();
   renderReviews();
   renderUsers();
   renderSettings();
+
+  renderNewsletter();
 
   const failed = results.filter(r => r.status === "rejected");
   if (failed.length) toast(`Loaded with ${failed.length} warning(s).`);
@@ -491,6 +531,26 @@ async function loadAllData() {
 
 function bindEvents() {
   qsa(".admin-tab").forEach(btn => btn.onclick = () => switchTab(btn.dataset.tab));
+  qs("#newsletter-refresh")?.addEventListener("click", renderNewsletter);
+  qs("#newsletter-copy")?.addEventListener("click", async () => {
+    try {
+      const { subscribers = [] } = await ApiService.listNewsletter();
+      const text = subscribers.map(s => s.email).join("\n");
+      if (!text) { toast("No subscribers yet."); return; }
+      await navigator.clipboard.writeText(text);
+      toast(`${subscribers.length} email(s) copied.`);
+    } catch { toast("Could not copy the list."); }
+  });
+  qs("#newsletter-list")?.addEventListener("click", async e => {
+    const btn = e.target.closest("[data-del-newsletter]");
+    if (!btn) return;
+    try {
+      await ApiService.removeNewsletter(btn.dataset.delNewsletter);
+      toast("Removed.");
+      renderNewsletter();
+    } catch (err) { toast(err.message || "Could not remove that address."); }
+  });
+
   qs("#admin-refresh-btn").onclick = async () => {
     try { await loadAllData(); toast("Dashboard refreshed."); }
     catch (err) { toast(err.message || "Refresh failed."); }
@@ -731,6 +791,7 @@ function bindEvents() {
           linkUrl: qs("#promo-link-url").value.trim(),
         },
         heroImages: {
+          enabled: qs("#hero-enabled").checked,
           main: qs("#hero-main").value.trim(),
           top: qs("#hero-top").value.trim(),
           bottom: qs("#hero-bottom").value.trim(),
