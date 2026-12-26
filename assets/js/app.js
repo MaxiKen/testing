@@ -2,7 +2,7 @@
    newsletter, FAQ accordions, demo reset. Loaded on every page. */
 import { qs, qsa } from "./utils/helpers.js";
 import { CONFIG } from "./config.js";
-import { applyPromo, renderNotice } from "./components/notice.js";
+import { renderNotice } from "./components/notice.js";
 import { renderHeader, updateWishlistCount } from "./components/header.js";
 import { renderFooter } from "./components/footer.js";
 import { renderSocialDock } from "./components/social-dock.js";
@@ -163,7 +163,17 @@ function applyLiveSettings(settings) {
     if (settings.heroImages.top) qsa(".collage-top").forEach(img => { img.src = settings.heroImages.top; });
     if (settings.heroImages.bottom) qsa(".collage-bottom").forEach(img => { img.src = settings.heroImages.bottom; });
   }
-  if (settings.promo) applyPromo(settings.promo);
+  if (settings.promo) {
+    const existing = qs(".notice-bar, #notice-bar");
+    if (existing) {
+      if (settings.promo.enabled && settings.promo.text) {
+        existing.hidden = false;
+        existing.innerHTML = `<div class="notice-track">${settings.promo.text} ${settings.promo.linkUrl ? `<a href="${settings.promo.linkUrl}" class="text-link">${settings.promo.linkText || "Learn more"}</a>` : ""}</div>`;
+      } else if (settings.promo.enabled === false) {
+        existing.hidden = true;
+      }
+    }
+  }
 }
 
 ApiService.getSiteSettings().then(({ settings }) => {

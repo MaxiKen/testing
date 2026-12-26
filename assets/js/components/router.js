@@ -9,24 +9,6 @@ import { toast } from "./notifications.js";
 let navSeq = 0;
 let currentAbort = null;
 
-/* Every navigation gets a fresh AbortController. Page scripts attach their
-   document-level listeners with `{ signal: pageSignal() }`, so the previous
-   page's listeners are removed instead of piling up as the visitor browses. */
-let navListenerController = new AbortController();
-
-export function beginNavigation() {
-  try { navListenerController.abort(); } catch {}
-  navListenerController = new AbortController();
-  window.MOSPHAT_NAV = { signal: navListenerController.signal, at: Date.now() };
-  return window.MOSPHAT_NAV.signal;
-}
-
-export function pageSignal() {
-  return window.MOSPHAT_NAV?.signal;
-}
-
-beginNavigation();
-
 function isInternalHtmlLink(a) {
   if (!a || a.tagName !== "A") return false;
   if (a.hasAttribute("download") || a.hasAttribute("data-no-spa")) return false;
@@ -176,7 +158,6 @@ async function performNavigation(url, { push = true } = {}) {
     normalizeRelativeUrls(newMain, url);
 
     const applySwap = () => {
-      beginNavigation();
       syncMeta(newDoc);
       const wasScrolled = document.body.classList.contains("is-scrolled");
       document.body.className = newDoc.body.className || document.body.className;
