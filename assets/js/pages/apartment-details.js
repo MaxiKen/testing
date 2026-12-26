@@ -1,7 +1,7 @@
 import { qs, qsa, escapeHtml, getParam, pageUrl, assetUrl, todayISO, nightsBetween } from "../utils/helpers.js";
 import { ApartmentService } from "../services/apartment-service.js";
 import { LocationService } from "../services/location-service.js";
-import { AvailabilityService } from "../services/availability-service.js";
+import { AvailabilityService, invalidateAvailability } from "../services/availability-service.js";
 import { StorageService } from "../services/storage-service.js";
 import { AMENITIES } from "../data/amenities.js";
 import { REVIEWS } from "../data/reviews.js";
@@ -236,14 +236,19 @@ if (!apartment) {
     .then(data => {
       if (data && Array.isArray(data.unavailableDates) && data.unavailableDates.length) {
         a.unavailableDates = [...new Set([...(a.unavailableDates || []), ...data.unavailableDates])];
+        invalidateAvailability(a);
         drawCalendar();
+        renderQuote();
       }
     })
     .catch(() => {});
 
   function validateDates() {
-    if (!inEl.value || !outEl.value) { toast("Please select check-in and check-out dates."); 
-      qs("#calendar-section").scrollIntoView({ behavior: "smooth" }); return false; }
+    if (!inEl.value || !outEl.value) {
+      toast("Please select check-in and check-out dates.");
+      (qs("#calendar-slot") || qs(".booking-card"))?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return false;
+    }
     const check = AvailabilityService.check(a, inEl.value, outEl.value);
     if (!check.available) { toast(check.reason || "Those dates are unavailable."); return false; }
     return true;

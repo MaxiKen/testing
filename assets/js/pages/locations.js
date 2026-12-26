@@ -34,7 +34,7 @@ if (directory) {
       ${l.image ? `<img src="${assetUrl(l.image)}" alt="${escapeHtml(l.name)}, ${escapeHtml(l.city)}" loading="lazy">` : ""}
       <div class="location-card-body">
         <h3>${escapeHtml(l.name)}</h3>
-        <p>${escapeHtml(l.city)}</p>
+        <p>${escapeHtml([l.city, l.state].filter(Boolean).join(", "))}</p>
         <p>${l.count} apartment${l.count === 1 ? "" : "s"} available</p>
         <div class="location-card-actions"><a class="btn btn-white btn-sm" href="${pageUrl("apartments.html")}?q=${encodeURIComponent(l.name)}">Explore</a>${l.lat != null && l.lng != null ? `<a class="btn btn-outline btn-sm location-map-btn" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(l.lat + "," + l.lng)}" target="_blank" rel="noopener">Google Maps</a>` : ""}</div>
       </div>
@@ -56,11 +56,11 @@ if (root) {
     const state = { query: "", guests: "", sort: "recommended", page: 1, pageSize: CONFIG.pageSize };
     root.innerHTML = `
       <section class="hero">
-        <div class="hero-media"><img src="${assetUrl(loc.image)}" alt="${escapeHtml(loc.name)}, ${escapeHtml(loc.city)}"></div>
+        ${loc.image ? `<div class="hero-media"><img src="${assetUrl(loc.image)}" alt="${escapeHtml(loc.name)}, ${escapeHtml(loc.city)}"></div>` : ""}
         <div class="container hero-inner">
           <p class="eyebrow" style="color:var(--color-secondary)">${escapeHtml(loc.city)}, ${escapeHtml(loc.state)}</p>
           <h1>Stay in ${escapeHtml(loc.name)}</h1>
-          <p class="lead">${escapeHtml(loc.description)}</p>
+          <p class="lead">${escapeHtml(loc.description || `Serviced apartments in ${loc.name}, ${loc.city} — ${loc.state}. Every stay below can be booked today.`)}</p>
           ${loc.mapsUrl ? `<p style="margin-top:1.2rem"><a class="btn btn-accent" href="${escapeHtml(loc.mapsUrl)}" target="_blank" rel="noopener">Open location in Google Maps</a></p>` : ""}
         </div>
       </section>

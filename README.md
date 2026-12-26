@@ -300,3 +300,20 @@ one-tap install prompt. It is not a pop-up and never covers content.
 
 Styling lives in `assets/css/fixes.css` (`.install-note`), using the editorial
 style: serif heading, small-caps labels, numbered steps, one column on phones.
+
+## Booking rules that live on the server
+
+Anything a guest could tamper with is decided in `netlify/functions/bookings.mjs`:
+
+- dates must be `YYYY-MM-DD`, in the future, and check-out after check-in;
+- dates the admin blocked (`blockedDates`, single days or `start:end` ranges) are refused;
+- overlapping `confirmed` / `checked_in` bookings are refused;
+- the price is **recomputed** from the apartment row (nightly × nights − discount + cleaning),
+  so the browser's `totalAmount` can never lower what Paystack charges.
+
+Cancelling is `POST /api/bookings` with `{ action: "cancel", reference, email }` — it only
+matches a booking whose stored guest email matches, and refuses stays that already started.
+
+The client mirrors these rules in `assets/js/services/availability-service.js`
+(`blockedDates`, live `unavailableDates`, legacy `blockedOffsets`), so the calendar disables
+dates that cannot be booked instead of failing later.

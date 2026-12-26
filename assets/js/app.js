@@ -168,7 +168,9 @@ function applyLiveSettings(settings) {
     if (existing) {
       if (settings.promo.enabled && settings.promo.text) {
         existing.hidden = false;
-        existing.innerHTML = `<div class="notice-track">${settings.promo.text} ${settings.promo.linkUrl ? `<a href="${settings.promo.linkUrl}" class="text-link">${settings.promo.linkText || "Learn more"}</a>` : ""}</div>`;
+        const promoText = String(settings.promo.text || "");
+        const promoUrl = String(settings.promo.linkUrl || "");
+        existing.innerHTML = `<div class="notice-track">${promoText.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]))} ${promoUrl ? `<a href="${promoUrl.replace(/"/g, "&quot;")}" class="text-link">${String(settings.promo.linkText || "Learn more").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]))}</a>` : ""}</div>`;
       } else if (settings.promo.enabled === false) {
         existing.hidden = true;
       }

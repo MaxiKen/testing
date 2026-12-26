@@ -8,6 +8,12 @@ const icons = {
   pin: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-5.1 7-11a7 7 0 1 0-14 0c0 5.9 7 11 7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>`,
   close: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`
 };
+/* Short address for the dock, taken from the Admin-managed setting. */
+function shortAddress() {
+  const parts = String(CONFIG.address || "").split(",").map(s => s.trim()).filter(Boolean);
+  return parts.slice(0, 3).join(", ") || CONFIG.tagline || "Abuja, Nigeria";
+}
+
 /* Permanent contact/social dock shown on every page. */
 export function renderSocialDock() {
   if (document.querySelector(".social-dock")) return;
@@ -20,7 +26,7 @@ export function renderSocialDock() {
       <a class="social-dock-link whatsapp" href="${whatsappUrl}" target="_blank" rel="noopener"><span class="social-dock-icon">${icons.whatsapp}</span><span><strong>WhatsApp</strong><small>Chat on ${escapeHtml(CONFIG.phone)}</small></span></a>
       <a class="social-dock-link instagram" href="${escapeHtml(CONFIG.socials.instagram)}" target="_blank" rel="noopener"><span class="social-dock-icon">${icons.instagram}</span><span><strong>Instagram</strong><small>${escapeHtml(CONFIG.instagramHandle)}</small></span></a>
       <a class="social-dock-link email" href="mailto:${escapeHtml(CONFIG.email)}"><span class="social-dock-icon">${icons.mail}</span><span><strong>Email</strong><small>${escapeHtml(CONFIG.email)}</small></span></a>
-      <a class="social-dock-link location" href="${escapeHtml(CONFIG.mapsUrl)}" target="_blank" rel="noopener"><span class="social-dock-icon">${icons.pin}</span><span><strong>Location</strong><small>Boya Street, behind Item 7, Mabushi</small></span></a>
+      <a class="social-dock-link location" href="${escapeHtml(CONFIG.mapsUrl)}" target="_blank" rel="noopener"><span class="social-dock-icon">${icons.pin}</span><span><strong>Location</strong><small>${escapeHtml(shortAddress())}</small></span></a>
     </div>
     <button class="social-dock-toggle" type="button" aria-label="Open contact and social links" aria-expanded="false" aria-controls="social-dock-panel">
       <span class="social-dock-toggle-open">${icons.chat}</span><span class="social-dock-toggle-close">${icons.close}</span><span class="social-dock-toggle-label">Contact</span>

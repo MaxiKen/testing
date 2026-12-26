@@ -4,8 +4,8 @@ import { AvailabilityService } from "./availability-service.js";
    calls (e.g. GET /api/apartments) without touching page code. */
 export const ApartmentService = {
   getAll: () => APARTMENTS.filter(a => a.status === "active"),
-  getById: id => APARTMENTS.find(a => a.id === id) || null,
-  getBySlug: slug => APARTMENTS.find(a => a.slug === slug) || null,
+  getById: id => APARTMENTS.find(a => a.id === id && a.status === "active") || null,
+  getBySlug: slug => APARTMENTS.find(a => a.slug === slug && a.status === "active") || null,
   getFeatured: () => ApartmentService.getAll().filter(a => a.featured),
   getByLocation: locationId => ApartmentService.getAll().filter(a => a.locationId === locationId),
   priceRange() {

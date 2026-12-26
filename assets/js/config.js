@@ -1,7 +1,12 @@
 /* Merges live admin-configured settings from /api/site-settings over /data/site.json defaults. */
 import { loadJSON } from "./utils/load-json.js";
 
-const baseConfig = await loadJSON("site");
+let baseConfig = {};
+try {
+  baseConfig = await loadJSON("site");
+} catch (err) {
+  console.warn("data/site.json could not be loaded — using defaults.", err);
+}
 
 let liveSettings = {};
 try {
@@ -14,7 +19,30 @@ try {
   /* Fallback to static data/site.json when offline or unavailable */
 }
 
-const merged = { ...baseConfig };
+/* Emergency defaults: if data/site.json is ever missing or corrupt the layout,
+   navigation and contact links must still render instead of throwing. */
+const DEFAULTS = {
+  businessName: "Mosphat Luxury Apartment",
+  logoText: "M", logoImage: "", tagline: "Luxury shortlet stays in Abuja.",
+  phone: "", phoneHref: "", email: "", whatsapp: "",
+  whatsappMessage: "Hello, I would like to ask about an apartment.",
+  address: "", mapsUrl: "", instagramHandle: "",
+  socials: { instagram: "" },
+  currency: "NGN", currencySymbol: "₦", locale: "en-NG", country: "Nigeria",
+  pageSize: 9, defaultGuests: 2, maxGuestsSearch: 16,
+  booking: { minStayDefault: 1, requirePaymentOnline: false },
+  nav: [
+    { label: "Home", page: "index.html", root: true },
+    { label: "Apartments", page: "apartments.html" },
+    { label: "Locations", page: "locations.html" },
+    { label: "About", page: "about.html" },
+    { label: "Contact", page: "contact.html" },
+  ],
+};
+
+const merged = { ...DEFAULTS, ...baseConfig };
+if (Array.isArray(baseConfig?.nav) && baseConfig.nav.length) merged.nav = baseConfig.nav;
+if (!Array.isArray(merged.nav) || !merged.nav.length) merged.nav = DEFAULTS.nav;
 
 // Override contact & location fields when set in Admin Panel
 for (const key of ["businessName", "phone", "email", "whatsapp", "address", "mapsUrl", "instagramHandle"]) {

@@ -10,10 +10,26 @@ export function confirmModal({ title, message, confirmText = "Confirm", cancelTe
         <button class="btn btn-primary" data-confirm>${escapeHtml(confirmText)}</button>
       </div></div>`;
     document.body.append(backdrop);
-    const close = v => { backdrop.remove(); resolve(v); };
+    const previousFocus = document.activeElement;
+    const onKey = e => {
+      if (e.key === "Escape") { e.preventDefault(); close(false); }
+      if (e.key !== "Tab") return;
+      const items = [...backdrop.querySelectorAll("button")];
+      if (!items.length) return;
+      const first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    const close = v => {
+      backdrop.remove();
+      document.removeEventListener("keydown", onKey);
+      try { previousFocus?.focus?.(); } catch {}
+      resolve(v);
+    };
     backdrop.querySelector("[data-confirm]").onclick = () => close(true);
     backdrop.querySelector("[data-cancel]").onclick = () => close(false);
     backdrop.addEventListener("click", e => { if (e.target === backdrop) close(false); });
-    backdrop.querySelector("[data-confirm]").focus();
+    document.addEventListener("keydown", onKey);
+    backdrop.querySelector("[data-cancel]").focus();
   });
 }
