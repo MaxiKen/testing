@@ -33,9 +33,9 @@ body:has(input:focus,select:focus,textarea:focus) .social-dock{display:none}
  .design-3 .masthead-top a[href*="instagram"]{display:none}
  .social-dock-toggle-label{display:none}
  footer{padding-bottom:5rem!important}
- .notice{flex-wrap:wrap}
- .notice .notice-track{order:3;flex-basis:100%}
- .notice button{margin-left:auto}
+ #notice-bar{flex-wrap:wrap}
+ #notice-bar .notice-track{order:3;flex-basis:100%}
+ #notice-bar button{margin-left:auto}
 }
 .design-2 .site-header,.design-3 .masthead-main,.design-3 .masthead-top{animation:none}
 

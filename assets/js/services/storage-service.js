@@ -33,6 +33,8 @@ export const StorageService = {
     write("recentlyViewed", list);
   },
   saveSearchPrefs: p => write("searchPrefs", p),
+  getDismissedPromo: () => read("dismissedPromo", ""),
+  dismissPromo: signature => write("dismissedPromo", String(signature || "")),
   getSearchPrefs: () => read("searchPrefs", {}),
   resetDemo() {
     Object.keys(localStorage).filter(k => k.startsWith(PREFIX)).forEach(k => localStorage.removeItem(k));

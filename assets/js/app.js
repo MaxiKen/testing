@@ -25,7 +25,6 @@ renderHeader(qs("#site-header"));
 renderFooter(qs("#site-footer"));
 initSearchForms();
 renderSocialDock();
-renderNotice();
 initRouter();
 import "./components/polish.js";
 
@@ -178,23 +177,20 @@ function applyLiveSettings(settings) {
       box.classList.toggle("single", !hasSide);
     });
   }
-  if (settings.promo) {
-    const existing = qs(".notice-bar, #notice-bar");
-    if (existing) {
-      if (settings.promo.enabled && settings.promo.text) {
-        existing.hidden = false;
-        existing.innerHTML = `<div class="notice-track">${settings.promo.text} ${settings.promo.linkUrl ? `<a href="${settings.promo.linkUrl}" class="text-link">${settings.promo.linkText || "Learn more"}</a>` : ""}</div>`;
-      } else if (settings.promo.enabled === false) {
-        existing.hidden = true;
-      }
-    }
-  }
+  /* The promo bar is rendered by components/notice.js only — see below. */
 }
 
-ApiService.getSiteSettings().then(({ settings }) => {
-  cachedLiveSettings = settings || null;
-  applyLiveSettings(cachedLiveSettings);
-}).catch(() => {});
+/* One promise, one render: the bar is drawn from the live promo when the request
+   succeeds and from data/notice.json when it does not. Doing both used to draw it
+   twice with different markup. */
+ApiService.getSiteSettings()
+  .then(({ settings }) => {
+    cachedLiveSettings = settings || null;
+    applyLiveSettings(cachedLiveSettings);
+    return settings?.promo;
+  })
+  .catch(() => null)
+  .then(promo => renderNotice(promo));
 
 document.addEventListener("spa:navigated", () => {
   if (cachedLiveSettings) applyLiveSettings(cachedLiveSettings);
