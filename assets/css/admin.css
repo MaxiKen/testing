@@ -357,3 +357,18 @@
 .avail-legend .avail-blocked { background: #ef4444; }
 .avail-legend .avail-booked { background: #991b1b; }
 
+
+/* Activity log: the pager sits under the table, summary cards above it. */
+.admin-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+.admin-table td .badge {
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+}
+#log-hint { margin-block: 0 .75rem; }

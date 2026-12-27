@@ -49,6 +49,7 @@
       <button class="admin-tab" data-tab="bookings" type="button">Bookings</button>
       <button class="admin-tab" data-tab="reviews" type="button">Reviews</button>
       <button class="admin-tab" data-tab="users" type="button">Users</button>
+      <button class="admin-tab" data-tab="logs" type="button">Activity Log</button>
       <button class="admin-tab" data-tab="settings" type="button">Site, Colors &amp; Promo</button>
     </div>
 
@@ -215,6 +216,29 @@
       <div class="admin-card">
         <h3>All Users</h3>
         <div class="table-wrap" id="users-table-wrap"></div>
+      </div>
+    </section>
+
+    <section class="admin-panel" data-panel="logs" hidden>
+      <div class="admin-card">
+        <div class="admin-toolbar">
+          <h2 style="margin:0">Activity Log</h2>
+          <div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center">
+            <input type="search" id="log-search" aria-label="Search the activity log by user, email or activity" placeholder="Search user, email, activity…">
+            <select id="log-type-filter" aria-label="Filter activity by type">
+              <option value="all">All activity</option>
+            </select>
+            <label class="small" for="log-from">From</label>
+            <input type="date" id="log-from" aria-label="Show activity from this date">
+            <label class="small" for="log-to">To</label>
+            <input type="date" id="log-to" aria-label="Show activity up to this date">
+            <button class="btn btn-outline btn-sm" type="button" id="log-export-btn">Export CSV</button>
+          </div>
+        </div>
+        <div class="kpi-grid" id="log-summary"></div>
+        <p class="small" id="log-hint">Every sign-in, search, apartment view, booking and payment, newest first. Administrators browsing the admin panel are not logged.</p>
+        <div class="table-wrap" id="logs-table-wrap"></div>
+        <div class="admin-pager" id="logs-pager"></div>
       </div>
     </section>
 
