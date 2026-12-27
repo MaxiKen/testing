@@ -14,10 +14,15 @@
   },
   "scripts": {
     "start": "netlify dev",
+    "build": "npm run build:css && npm run build:js && npm run build:sitemap",
+    "build:css": "node scripts/build-css.mjs",
+    "build:js": "node scripts/build-js.mjs",
+    "build:sitemap": "node scripts/build-sitemap.mjs",
     "test": "node --test",
-    "check": "node --test tests/site.test.mjs"
+    "check": "node --test tests/site.test.mjs tests/build.test.mjs tests/bundle.test.mjs tests/a11y.test.mjs"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "jsdom": "^31.3.0"
   }
 }

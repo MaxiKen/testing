@@ -94,6 +94,26 @@ test("subscribers are told every time the answer changes", async () => {
   }
 });
 
+test("a session answer is reused for a minute instead of on every page", async () => {
+  const net = mockFetch(() => ({ status: 200, body: { ok: true, user: { id: "u5", name: "Bisi" } } }));
+  try {
+    await SessionService.refresh();
+    assert.equal(net.calls.length, 1);
+
+    await SessionService.refresh();
+    assert.equal(net.calls.length, 1, "the second page load uses the cached answer");
+
+    await SessionService.refresh({ force: true });
+    assert.equal(net.calls.length, 2, "force still asks the server");
+
+    SessionService.clear();
+    await SessionService.refresh();
+    assert.equal(net.calls.length, 3, "signing out drops the cache");
+  } finally {
+    net.restore();
+  }
+});
+
 test("clear() signs the browser out immediately", () => {
   SessionService.setUser({ id: "u4", email: "x@example.com", name: "Tunde" });
   assert.equal(SessionService.isSignedIn(), true);

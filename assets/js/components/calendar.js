@@ -31,13 +31,13 @@ export function renderCalendar(el, { apartment, checkIn = "", checkOut = "", onC
     }
     el.innerHTML = `<div class="calendar">
       <div class="calendar-head">
-        <h3>${MONTH_NAMES[month]} ${year}</h3>
+        <h3 aria-live="polite">${MONTH_NAMES[month]} ${year}</h3>
         <div class="calendar-nav">
           <button type="button" data-nav="-1" ${canPrev ? "" : "disabled"} aria-label="Previous month">‹</button>
           <button type="button" data-nav="1" aria-label="Next month">›</button>
         </div>
       </div>
-      <div class="calendar-grid">${cells}</div>
+      <div class="calendar-grid" role="grid" aria-label="Available nights, ${MONTH_NAMES[month]} ${year}">${cells}</div>
       <div class="calendar-legend">
         <span>● Selected</span><span><s>${now.getDate()}</s> Unavailable / past</span>
         <span>Minimum stay: ${apartment.minStay || 1} night(s)</span>
@@ -48,6 +48,44 @@ export function renderCalendar(el, { apartment, checkIn = "", checkOut = "", onC
       view = new Date(view.getFullYear(), view.getMonth() + (+b.dataset.nav), 1); draw();
     });
     el.querySelectorAll("[data-date]").forEach(b => b.onclick = () => pick(b.dataset.date));
+
+    /* One stop in the tab order for the whole grid, and arrows to move inside it.
+       Tabbing through 30 buttons to reach next month is not keyboard support. */
+    const days = [...el.querySelectorAll("[data-date]")];
+    const anchor = days.find(b => b.dataset.date === selIn) || days.find(b => !b.disabled) || days[0];
+    days.forEach(b => { b.tabIndex = b === anchor ? 0 : -1; });
+    const grid = el.querySelector(".calendar-grid");
+    grid.addEventListener("keydown", event => {
+      const current = event.target.closest("[data-date]");
+      if (!current) return;
+      const index = days.indexOf(current);
+      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
+      if (step != null) {
+        event.preventDefault();
+        let next = index + step;
+        while (next >= 0 && next < days.length && days[next].disabled) next += step > 0 ? 1 : -1;
+        if (next >= 0 && next < days.length) {
+          days.forEach(b => { b.tabIndex = -1; });
+          days[next].tabIndex = 0;
+          days[next].focus();
+        }
+        return;
+      }
+      if (event.key === "Home" || event.key === "End") {
+        event.preventDefault();
+        const target = event.key === "Home" ? days.find(b => !b.disabled) : [...days].reverse().find(b => !b.disabled);
+        days.forEach(b => { b.tabIndex = -1; });
+        if (target) { target.tabIndex = 0; target.focus(); }
+        return;
+      }
+      if (event.key === "PageUp" || event.key === "PageDown") {
+        event.preventDefault();
+        const dir = event.key === "PageUp" ? -1 : 1;
+        view = new Date(view.getFullYear(), view.getMonth() + dir, 1);
+        draw();
+        el.querySelector("[data-date]:not([disabled])")?.focus();
+      }
+    });
   }
   function pick(iso) {
     if (iso < todayISO()) return;

@@ -97,7 +97,7 @@ export function updateWishlistCount(){const n=StorageService.getWishlist().lengt
 
 /* Single-row compact luxury header */
 export function renderHeader(el){if(!el)return;const d=headerData();
- const links=CONFIG.nav.map(n=>`<a href="${n.root?homeUrl():pageUrl(n.page)}" class="${d.here===n.page?"active":""}">${n.label}</a>`).join("");
+ const links=CONFIG.nav.map(n=>`<a href="${n.root?homeUrl():pageUrl(n.page)}" class="${d.here===n.page?"active":""}"${d.here===n.page?' aria-current="page"':""}>${n.label}</a>`).join("");
  el.className="site-header header-compact";
  el.innerHTML=`
   <div class="container compact-header-row">

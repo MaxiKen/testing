@@ -20,45 +20,27 @@
   <link rel="icon" href="/assets/icons/icon-32.png" sizes="32x32" type="image/png">
   <link rel="icon" href="/assets/icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="../assets/css/site.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../assets/css/variables.css">
-  <link rel="stylesheet" href="../assets/css/reset.css">
-  <link rel="stylesheet" href="../assets/css/typography.css">
-  <link rel="stylesheet" href="../assets/css/global.css">
-  <link rel="stylesheet" href="../assets/css/layout.css">
-  <link rel="stylesheet" href="../assets/css/components.css">
-  <link rel="stylesheet" href="../assets/css/header.css">
-  <link rel="stylesheet" href="../assets/css/footer.css">
-  <link rel="stylesheet" href="../assets/css/property-cards.css">
-  <link rel="stylesheet" href="../assets/css/search.css">
-  <link rel="stylesheet" href="../assets/css/filters.css">
-  <link rel="stylesheet" href="../assets/css/pagination.css">
-  <link rel="stylesheet" href="../assets/css/forms.css">
-  <link rel="stylesheet" href="../assets/css/gallery.css">
-  <link rel="stylesheet" href="../assets/css/calendar.css">
-  <link rel="stylesheet" href="../assets/css/booking.css">
-  <link rel="stylesheet" href="../assets/css/responsive.css">
-  <link rel="stylesheet" href="../assets/css/pages/pages.css">
-  <link rel="stylesheet" href="../assets/css/design.css">
+  <script src="../assets/js/fonts.js"></script>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@400..800&display=swap" media="print" data-web-fonts>
   <link rel="preconnect" href="https://images.unsplash.com">
-  <link rel="stylesheet" href="../assets/css/notice.css">
-  <link rel="stylesheet" href="../assets/css/fixes.css">
 </head>
 <body class="design design-3">
+  <a class="skip-link" href="#main">Skip to content</a>
 <header id="site-header"></header>
-<main>
+<main id="main" tabindex="-1">
 
 <div class="container section"><div class="auth-wrap" style="max-width:560px">
   <div class="form-card">
     <h1 style="font-size:2rem">Edit profile</h1>
     <form id="edit-profile-form" novalidate style="margin-top:1.4rem"><div class="form-grid">
-      <div class="field"><label>First name</label><input id="edit-first" type="text" autocomplete="given-name"><p class="field-error"></p></div>
-      <div class="field"><label>Last name</label><input id="edit-last" type="text" autocomplete="family-name"><p class="field-error"></p></div>
-      <div class="field"><label>Email</label><input id="edit-email" type="email" autocomplete="email" readonly aria-describedby="edit-email-note"><p class="small muted" id="edit-email-note">Your sign-in email — message us if it needs changing.</p><p class="field-error"></p></div>
-      <div class="field"><label>Phone</label><input id="edit-phone" type="tel" autocomplete="tel"><p class="field-error"></p></div>
-      <div class="field full"><label>Country</label><select id="edit-country"><option selected>Nigeria</option><option>Ghana</option><option>Kenya</option><option>South Africa</option><option>United Kingdom</option><option>United States</option><option>Canada</option><option>United Arab Emirates</option><option>Other</option></select><p class="field-error"></p></div>
+      <div class="field"><label for="edit-first">First name</label><input id="edit-first" type="text" autocomplete="given-name"><p class="field-error"></p></div>
+      <div class="field"><label for="edit-last">Last name</label><input id="edit-last" type="text" autocomplete="family-name"><p class="field-error"></p></div>
+      <div class="field"><label for="edit-email">Email</label><input id="edit-email" type="email" autocomplete="email" readonly aria-describedby="edit-email-note"><p class="small muted" id="edit-email-note">Your sign-in email — message us if it needs changing.</p><p class="field-error"></p></div>
+      <div class="field"><label for="edit-phone">Phone</label><input id="edit-phone" type="tel" autocomplete="tel"><p class="field-error"></p></div>
+      <div class="field full"><label>Country</label><select id="edit-country" aria-label="edit-country"><option selected>Nigeria</option><option>Ghana</option><option>Kenya</option><option>South Africa</option><option>United Kingdom</option><option>United States</option><option>Canada</option><option>United Arab Emirates</option><option>Other</option></select><p class="field-error"></p></div>
     </div>
     <div style="display:flex;gap:.7rem;margin-top:1.3rem;flex-wrap:wrap">
       <button class="btn btn-primary" type="submit">Save changes</button>
@@ -69,7 +51,7 @@
 </main>
 <footer id="site-footer"></footer>
 <div id="toast-root" class="toast-root"></div>
-<script type="module" src="../assets/js/app.js"></script>
-<script type="module" src="../assets/js/pages/account.js"></script>
+<script type="module" src="../assets/js/bundles/app.js"></script>
+<script type="module" src="../assets/js/bundles/pages/account.js"></script>
 </body>
 </html>

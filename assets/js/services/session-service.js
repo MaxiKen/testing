@@ -20,6 +20,32 @@ let state = {
 
 const listeners = new Set();
 
+/* A /api/me answer that is 60 seconds old is still the truth on every page the
+   guest navigates to in that minute. Without this, every single navigation paid
+   for a session request before the header could settle. Held in sessionStorage
+   (not localStorage) so it dies with the tab, and never used to *grant* access —
+   only to paint. Any 401 clears it. */
+const CACHE_KEY = "mosphat_session";
+const CACHE_TTL = 60 * 1000;
+let inFlight = null;
+
+function readCache() {
+  try {
+    const raw = sessionStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const { user, at } = JSON.parse(raw);
+    if (!at || Date.now() - at > CACHE_TTL) return null;
+    return { user: user || null, at };
+  } catch { return null; }
+}
+
+function writeCache(user) {
+  try {
+    if (!user) sessionStorage.removeItem(CACHE_KEY);
+    else sessionStorage.setItem(CACHE_KEY, JSON.stringify({ user, at: Date.now() }));
+  } catch { /* storage disabled: just ask the server every time */ }
+}
+
 function emit() {
   for (const fn of listeners) {
     try { fn(state); } catch (err) { console.warn(err); }
@@ -79,7 +105,19 @@ export const SessionService = {
 
   /* Ask the server. Bounded by utils/net.js; a failure is not a sign-out — it
      leaves the cached hint in place and says what happened. */
-  async refresh() {
+  async refresh({ force = false } = {}) {
+    if (!force) {
+      const cached = readCache();
+      if (cached) {
+        state = { user: cached.user, loaded: true, error: null };
+        emit();
+        return state;
+      }
+    }
+    /* Two things asking at once (the shell and a page script) share one request. */
+    if (inFlight) return inFlight;
+
+    inFlight = (async () => {
     try {
       const data = await ApiService.me();
       const user = data?.user || null;
@@ -97,8 +135,12 @@ export const SessionService = {
         console.warn("Session check failed:", friendlyMessage(err));
       }
     }
+    writeCache(state.user);
     emit();
     return state;
+    })();
+
+    try { return await inFlight; } finally { inFlight = null; }
   },
 
   /* Called by the sign-in / register / profile-edit flows once the server has
@@ -106,6 +148,7 @@ export const SessionService = {
   setUser(user) {
     if (user) rememberProfile(user);
     state = { user: user || null, loaded: true, error: null };
+    writeCache(state.user);
     emit();
   },
 
@@ -113,6 +156,7 @@ export const SessionService = {
     StorageService.setLoggedIn(false);
     StorageService.saveProfile(null);
     state = { user: null, loaded: true, error: null };
+    writeCache(null);
     emit();
   },
 };

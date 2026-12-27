@@ -15,10 +15,33 @@ export function setupDom(html = "<!doctype html><html><body></body></html>", url
     sessionStorage: dom.window.sessionStorage,
     location: dom.window.location,
     history: dom.window.history,
+    navigator: dom.window.navigator,
     HTMLElement: dom.window.HTMLElement,
+    HTMLInputElement: dom.window.HTMLInputElement,
     Event: dom.window.Event,
     CustomEvent: dom.window.CustomEvent,
     Node: dom.window.Node,
+    NodeList: dom.window.NodeList,
+    MutationObserver: dom.window.MutationObserver,
+    IntersectionObserver: dom.window.IntersectionObserver || class {
+      observe() {} unobserve() {} disconnect() {} takeRecords() { return []; }
+    },
+    getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+    requestAnimationFrame: cb => setTimeout(() => cb(Date.now()), 0),
+    cancelAnimationFrame: id => clearTimeout(id),
+    scrollTo: () => {},
+    AbortController: dom.window.AbortController,
+    AbortSignal: dom.window.AbortSignal,
+    matchMedia: query => ({
+      matches: false,
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+      onchange: null,
+      dispatchEvent() { return false; },
+    }),
   };
 
   const saved = new Map();

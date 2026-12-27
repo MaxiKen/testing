@@ -42,23 +42,65 @@ SessionService.onChange(() => updateAccountState());
 SessionService.refresh();
 import "./components/polish.js";
 
+/* ---------- updates, without throwing away what the guest is doing ----------
+
+   A deploy used to reload every open tab the moment the new worker activated —
+   including a tab in the middle of a booking form. Now:
+     - the new worker installs and waits (sw.js no longer calls skipWaiting),
+     - a quiet "new version" pill appears, and reloading is the guest's choice,
+     - a tab in the background reloads by itself, because nobody is looking at it,
+     - a click sends SKIP_WAITING and reloads once the new worker takes over. */
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker
       .register("/sw.js", { updateViaCache: "none" })
-      .then((reg) => reg.update().catch(() => {}))
+      .then((reg) => {
+        reg.update().catch(() => {});
+        announceWaitingWorker(reg);
+        reg.addEventListener("updatefound", () => {
+          const installing = reg.installing;
+          installing?.addEventListener("statechange", () => {
+            if (installing.state === "installed") announceWaitingWorker(reg);
+          });
+        });
+      })
       .catch(() => {});
   });
 
-  // When a newly deployed service worker takes over, reload once so the tab
-  // is guaranteed to be running the newest HTML/JS instead of the old copy.
   let reloading = false;
-  const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (!hadController || reloading) return;
+    if (reloading) return;
     reloading = true;
     location.reload();
   });
+
+  function announceWaitingWorker(reg) {
+    if (!reg.waiting || !navigator.serviceWorker.controller) return;
+    /* Background tab: nobody is looking, so just take the update. */
+    if (document.visibilityState === "hidden") {
+      reg.waiting.postMessage({ type: "SKIP_WAITING" });
+      return;
+    }
+    showUpdatePill(() => reg.waiting?.postMessage({ type: "SKIP_WAITING" }));
+  }
+}
+
+function showUpdatePill(applyUpdate) {
+  if (document.getElementById("update-pill")) return;
+  const pill = document.createElement("div");
+  pill.id = "update-pill";
+  pill.className = "update-pill";
+  pill.setAttribute("role", "status");
+  pill.innerHTML = `<span>A new version of the site is ready.</span>
+    <button type="button" class="btn btn-sm btn-primary">Reload</button>
+    <button type="button" class="btn btn-sm btn-outline" data-dismiss>Later</button>`;
+  pill.querySelector("button").addEventListener("click", () => {
+    pill.querySelector("button").disabled = true;
+    pill.querySelector("button").textContent = "Reloading…";
+    applyUpdate();
+  });
+  pill.querySelector("[data-dismiss]").addEventListener("click", () => pill.remove());
+  document.body.append(pill);
 }
 
 /* Non-intrusive PWA install prompt (bottom-left pill).

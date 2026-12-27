@@ -11,38 +11,20 @@
   <link rel="icon" href="/assets/icons/icon-32.png" sizes="32x32" type="image/png">
   <link rel="icon" href="/assets/icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="../assets/css/site.css">
+  <link rel="stylesheet" href="../assets/css/admin.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../assets/css/variables.css">
-  <link rel="stylesheet" href="../assets/css/reset.css">
-  <link rel="stylesheet" href="../assets/css/typography.css">
-  <link rel="stylesheet" href="../assets/css/global.css">
-  <link rel="stylesheet" href="../assets/css/layout.css">
-  <link rel="stylesheet" href="../assets/css/components.css">
-  <link rel="stylesheet" href="../assets/css/header.css">
-  <link rel="stylesheet" href="../assets/css/footer.css">
-  <link rel="stylesheet" href="../assets/css/property-cards.css">
-  <link rel="stylesheet" href="../assets/css/search.css">
-  <link rel="stylesheet" href="../assets/css/filters.css">
-  <link rel="stylesheet" href="../assets/css/pagination.css">
-  <link rel="stylesheet" href="../assets/css/gallery.css">
-  <link rel="stylesheet" href="../assets/css/calendar.css">
-  <link rel="stylesheet" href="../assets/css/booking.css">
-  <link rel="stylesheet" href="../assets/css/pages/pages.css">
-  <link rel="stylesheet" href="../assets/css/forms.css">
-  <link rel="stylesheet" href="../assets/css/responsive.css">
-  <link rel="stylesheet" href="../assets/css/design.css">
-  <link rel="stylesheet" href="../assets/css/notice.css">
-  <link rel="stylesheet" href="../assets/css/fixes.css">
-  <link rel="stylesheet" href="../assets/css/admin.css">
+  <script src="../assets/js/fonts.js"></script>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400..800&display=swap" media="print" data-web-fonts>
 </head>
 <body data-page="admin" class="design-3">
+  <a class="skip-link" href="#main">Skip to content</a>
 <header id="site-header"></header>
-<main class="container admin-shell">
+<main id="main" tabindex="-1" class="container admin-shell">
   <div id="admin-gate">
     <div class="admin-card">
-      <h2>Checking admin access…</h2>
+      <p class="data-state-title"><strong>Checking admin access…</strong></p>
       <p class="small">Verifying your session with Neon Auth.</p>
     </div>
   </div>
@@ -74,16 +56,16 @@
       <div class="kpi-grid" id="kpi-grid"></div>
       <div class="analytics-grid">
         <div class="admin-card">
-          <h3>Monthly Revenue (Last 6 Months)</h3>
+          <h2 class="admin-card-title">Monthly Revenue (Last 6 Months)</h2>
           <div id="monthly-chart"></div>
         </div>
         <div class="admin-card">
-          <h3>Bookings by Status</h3>
+          <h2 class="admin-card-title">Bookings by Status</h2>
           <div id="status-breakdown"></div>
         </div>
       </div>
       <div class="admin-card">
-        <h3>Top Performing Apartments</h3>
+        <h2 class="admin-card-title">Top Performing Apartments</h2>
         <div class="table-wrap" id="top-apartments-wrap"></div>
       </div>
     </section>
@@ -132,7 +114,7 @@
               <span class="small" id="apt-map-status">No pin set</span>
             </div>
             <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.6rem">
-              <input type="search" id="apt-map-search" placeholder="Search street or place (e.g. Mabushi, Abuja)" style="flex:1;min-width:180px">
+              <input type="search" id="apt-map-search" aria-label="Search for a street or place" placeholder="Search street or place (e.g. Mabushi, Abuja)" style="flex:1;min-width:180px">
               <button class="btn btn-outline btn-sm" type="button" id="apt-map-search-btn">Search</button>
               <button class="btn btn-outline btn-sm" type="button" id="apt-map-gps-btn">Use my current location</button>
               <button class="btn btn-outline btn-sm" type="button" id="apt-map-clear-btn">Clear pin</button>
@@ -152,7 +134,7 @@
       <div class="admin-card">
         <div class="admin-toolbar">
           <h3 style="margin:0">Apartments List</h3>
-          <input type="search" id="apt-search" placeholder="Search title or location…">
+          <input type="search" id="apt-search" aria-label="Search apartments by title or location" placeholder="Search title or location…">
         </div>
         <div class="table-wrap" id="apartments-table-wrap"></div>
         <div id="apt-pagination" style="display:flex;gap:.6rem;align-items:center;justify-content:flex-end;margin-top:1rem"></div>
@@ -164,8 +146,8 @@
         <div class="admin-toolbar">
           <h2 style="margin:0">All Bookings</h2>
           <div style="display:flex;gap:.6rem;flex-wrap:wrap">
-            <input type="search" id="booking-search" placeholder="Search ref, guest, email…">
-            <select id="booking-status-filter">
+            <input type="search" id="booking-search" aria-label="Search bookings by reference, guest or email" placeholder="Search ref, guest, email…">
+            <select id="booking-status-filter" aria-label="Filter bookings by status">
               <option value="all">All statuses</option>
               <option value="pending">Pending</option>
               <option value="confirmed">Confirmed</option>
@@ -335,7 +317,7 @@
 </div>
 <footer id="site-footer"></footer>
 <div id="toast-root" class="toast-root"></div>
-<script type="module" src="../assets/js/app.js"></script>
-<script type="module" src="../assets/js/pages/admin.js"></script>
+<script type="module" src="../assets/js/bundles/app.js"></script>
+<script type="module" src="../assets/js/bundles/pages/admin.js"></script>
 </body>
 </html>

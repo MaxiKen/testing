@@ -5,8 +5,7 @@ import { neon } from "@neondatabase/serverless";
 import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
 import { requireAdmin } from "./_lib/auth.mjs";
 import { rateLimit, rejectCrossOrigin } from "./_lib/guard.mjs";
-
-const EMAIL = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
+import { isEmail, normalizeEmail } from "./_lib/validate.mjs";
 
 async function ensureTable(sql) {
   await sql`
@@ -32,8 +31,8 @@ export default async (req) => {
     if (req.method === "POST") {
       /* Validate before touching the database: a typo costs nothing. */
       const body = await req.json().catch(() => null);
-      const email = String(body?.email || "").trim().toLowerCase();
-      if (!EMAIL.test(email) || email.length > 254) {
+      const email = normalizeEmail(body?.email);
+      if (!isEmail(email)) {
         return badRequest("Please enter a valid email address.");
       }
       await ensureTable(sql);

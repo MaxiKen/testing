@@ -43,14 +43,15 @@ export default async (req) => {
               UPDATE bookings
               SET status = 'confirmed',
                   paid_at = COALESCE(paid_at, ${paidAt}::timestamptz),
-                  paystack_ref = COALESCE(paystack_ref, ${reference})
+                  paystack_ref = COALESCE(paystack_ref, ${reference}),
+                  expires_at = NULL
               WHERE (UPPER(reference) = UPPER(${bookingRef}) OR notes LIKE ${"%[paystack_ref:" + reference + "]%"})
                 AND (total_amount IS NULL OR ${paidAmountNaira} >= total_amount)
             `;
           } else {
             await sql`
               UPDATE bookings
-              SET status = 'cancelled'
+              SET status = 'cancelled', expires_at = NULL
               WHERE UPPER(reference) = UPPER(${bookingRef}) OR notes LIKE ${"%[paystack_ref:" + reference + "]%"}
             `;
           }

@@ -1,6 +1,7 @@
 import { neon } from "@neondatabase/serverless";
 import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
 import { lagosToday, expandNights } from "./_lib/dates.mjs";
+import { TAKES_NIGHTS } from "./bookings.mjs";
 import { rateLimit } from "./_lib/guard.mjs";
 
 /* Live availability: the nights the owner blocked by hand plus the nights taken
@@ -75,11 +76,14 @@ export default async (req) => {
       if (target) set.forEach(d => target.add(d));
     }
 
-    /* 2. Nights taken by bookings that are confirmed or already in progress. */
+    /* 2. Nights taken by a booking. TAKES_NIGHTS is the same predicate the
+       booking endpoint uses before it accepts a stay, so the calendar never
+       offers a night the server would refuse — including the short hold an
+       unpaid booking keeps while the guest is in Paystack's checkout. */
     const bookingRows = await sql`
       SELECT apartment_id, check_in, check_out FROM bookings
       WHERE apartment_id = ANY(${ids})
-        AND status IN ('confirmed', 'checked_in')
+        AND (${sql.unsafe(TAKES_NIGHTS)})
     `;
     for (const row of bookingRows) {
       const target = blocked.get(row.apartment_id);

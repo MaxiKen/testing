@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
 import { requireAdmin } from "./_lib/auth.mjs";
 import { rateLimit, rejectCrossOrigin } from "./_lib/guard.mjs";
+import { LIMITS, isName } from "./_lib/validate.mjs";
 
 async function ensureTable(sql) {
   await sql`
@@ -47,6 +48,12 @@ export default async (req) => {
       const body = await req.json().catch(() => null);
       if (!body || !body.authorName || !body.comment) {
         return badRequest("Author name and comment are required.");
+      }
+      if (!isName(body.authorName)) {
+        return badRequest(`A reviewer name must be between ${LIMITS.nameMin} and ${LIMITS.nameMax} characters.`);
+      }
+      if (String(body.comment).trim().length > LIMITS.reviewMax) {
+        return badRequest(`Please keep a review under ${LIMITS.reviewMax} characters.`);
       }
       const id = body.id || crypto.randomUUID();
       const rating = Math.min(5, Math.max(1, Number(body.rating || 5)));
