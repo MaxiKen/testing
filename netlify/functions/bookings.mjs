@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
 import { getSession, requireAdmin, requireUser } from "./_lib/auth.mjs";
 import { lagosToday, addDaysISO, nightsBetween, toISODate } from "./_lib/dates.mjs";
+import { ensureOnce } from "./_lib/db.mjs";
 import { rateLimit, rejectCrossOrigin } from "./_lib/guard.mjs";
 import { checkStay, isEmail, isGuestCount, isName, isNotes, normalizeEmail } from "./_lib/validate.mjs";
 import { recordActivity } from "./_lib/activity.mjs";
@@ -122,7 +123,7 @@ export default async (req) => {
 
   const sql = neon(dbUrl);
   try {
-    await ensureTable(sql);
+    await ensureOnce("bookings", () => ensureTable(sql));
 
     if (req.method === "GET") {
       const url = new URL(req.url);

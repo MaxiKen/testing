@@ -2,6 +2,7 @@
    The footer form used to only show a thank-you message; this stores the address
    so the owner actually has a list. GET is admin-only and returns the list. */
 import { neon } from "@neondatabase/serverless";
+import { ensureOnce } from "./_lib/db.mjs";
 import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
 import { requireAdmin } from "./_lib/auth.mjs";
 import { rateLimit, rejectCrossOrigin } from "./_lib/guard.mjs";
@@ -36,7 +37,7 @@ export default async (req) => {
       if (!isEmail(email)) {
         return badRequest("Please enter a valid email address.");
       }
-      await ensureTable(sql);
+      await ensureOnce("newsletter_subscribers", () => ensureTable(sql));
       const source = String(body?.source || "").slice(0, 60) || null;
       const rows = await sql`
         INSERT INTO newsletter_subscribers (email, source)
@@ -56,7 +57,7 @@ export default async (req) => {
       return json({ ok: true, alreadySubscribed: rows.length === 0 });
     }
 
-    await ensureTable(sql);
+    await ensureOnce("newsletter_subscribers", () => ensureTable(sql));
 
     if (req.method === "GET") {
       const admin = await requireAdmin(req);

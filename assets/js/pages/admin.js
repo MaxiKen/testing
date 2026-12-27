@@ -4,6 +4,8 @@ import { SessionService } from "../services/session-service.js";
 import { toast } from "../components/notifications.js";
 import { confirmModal } from "../components/modal.js";
 import { formatDateTime } from "../utils/formatters.js";
+import { friendlyMessage } from "../utils/net.js";
+import { APP_VERSION } from "../version.js";
 
 const gateEl = qs("#admin-gate");
 const appEl = qs("#admin-app");
@@ -545,14 +547,56 @@ async function loadLogs({ keepOffset = false } = {}) {
     logTypeOptions(res.types);
     renderLogs();
   } catch (err) {
+    /* "Request failed (502)" is not a message anyone can act on. Say what
+       happened in words, offer the retry, and offer a check that actually
+       answers "is the server's database reachable?" — the answer the owner
+       needs before calling anyone. */
+    const message = friendlyMessage(err, "The activity log could not be read.");
     wrap.innerHTML = `<div class="empty-state">
       <h3>We could not load the activity log</h3>
-      <p>${escapeHtml(err.message || "Please try again.")}</p>
-      <button class="btn btn-outline btn-sm" type="button" data-log-retry>Try again</button>
+      <p>${escapeHtml(message)}</p>
+      <p class="small">If this keeps happening, check the connection below. The other tabs keep working while it is checked.</p>
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap;justify-content:center">
+        <button class="btn btn-primary btn-sm" type="button" data-log-retry>Try again</button>
+        <button class="btn btn-outline btn-sm" type="button" data-log-check>Check connection</button>
+      </div>
+      <div class="small" data-log-check-result style="margin-top:.6rem"></div>
     </div>`;
     qs("[data-log-retry]")?.addEventListener("click", () => loadLogs());
+    qs("[data-log-check]")?.addEventListener("click", event => checkConnection(event.currentTarget));
+    state.logs.loading = false;
+    return;
   } finally {
     state.logs.loading = false;
+  }
+}
+
+/* One button that answers "is it us or the server?": /api/health reports whether
+   the database, auth and storage are configured and reachable. */
+async function checkConnection(button) {
+  const result = qs("[data-log-check-result]");
+  if (button) { button.disabled = true; button.textContent = "Checking…"; }
+  try {
+    const data = await ApiService.health();
+    const services = data?.services || {};
+    const line = (label, service) => {
+      if (!service) return `${label}: unknown`;
+      if (service.configured === false) return `${label}: not configured`;
+      if (service.connected === false) return `${label}: not reachable`;
+      return `${label}: OK`;
+    };
+    const summary = [
+      line("Database", services.postgres),
+      line("Sign-in", services.auth),
+      line("File storage", services.objectStorage),
+    ].join(" · ");
+    if (result) result.innerHTML = `<strong>${escapeHtml(summary)}</strong><br>
+      <span class="small">Build ${escapeHtml(APP_VERSION)}. If the database says “not reachable”, the site's database is not answering — try again in a minute.</span>`;
+  } catch (err) {
+    if (result) result.innerHTML = `<strong>${escapeHtml(friendlyMessage(err, "Could not run the check."))}</strong><br>
+      <span class="small">The API itself did not answer, so the problem is upstream of the site.</span>`;
+  } finally {
+    if (button) { button.disabled = false; button.textContent = "Check connection"; }
   }
 }
 

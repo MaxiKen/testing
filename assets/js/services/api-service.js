@@ -6,12 +6,15 @@
    that never answers can no longer leave a button saying "Saving…" forever or a
    page waiting on data that will not come. GETs are retried once; writes are
    not, so a booking or a payment is never submitted twice. */
-import { fetchJSON } from "../utils/net.js";
+import { DEFAULT_TIMEOUT, WRITE_TIMEOUT, fetchJSON } from "../utils/net.js";
 
 function request(path, options = {}) {
   const { headers: optHeaders, timeout, retry, ...rest } = options;
+  /* A read is allowed 8 seconds, a write 20: nobody wants a page stuck on a
+     spinner, but nobody wants a half-sent payment either. */
+  const method = String(rest.method || "GET").toUpperCase();
   return fetchJSON(path, {
-    timeout: timeout ?? 15000,
+    timeout: timeout ?? (method === "GET" ? DEFAULT_TIMEOUT : WRITE_TIMEOUT),
     ...(retry != null ? { retry } : {}),
     headers: {
       ...(rest.body ? { "content-type": "application/json" } : {}),

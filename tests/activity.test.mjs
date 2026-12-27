@@ -29,11 +29,15 @@ import { fakeRequest, mockFetch, setupDom } from "./helpers/env.mjs";
    test can see whether the database was touched at all. */
 function sqlSpy({ fail = false } = {}) {
   const calls = [];
-  const sql = async (strings, ...values) => {
-    calls.push({ text: strings.join("?"), values });
+  const record = (text, values) => {
+    calls.push({ text, values });
     if (fail) throw new Error("database is down");
     return [];
   };
+  const sql = async (strings, ...values) => record(strings.join("?"), values);
+  /* The read paths use sql.query(text, params) — plain $1 placeholders — so the
+     spy has to speak both. */
+  sql.query = async (text, params = []) => record(text, params);
   return { sql, calls };
 }
 
@@ -236,4 +240,58 @@ test("the admin page has an Activity Log tab with the four requested columns", (
   for (const column of ["Date &amp; time", "User", "Activity type", "Activity or interest"]) {
     assert.ok(header.includes(column), `missing column: ${column}`);
   }
+});
+
+/* ---------- the SQL is built here, so it can be checked here ---------- */
+
+test("an unfiltered read never touches a date cast or a type comparison", async () => {
+  const { buildListQuery } = await import("../netlify/functions/_lib/activity.mjs");
+  const { text, params } = buildListQuery({});
+  /* Two FILTER (WHERE …) clauses are part of the SELECT list; what must be
+     absent is a WHERE on the table. */
+  assert.ok(!/FROM activity_log\s+WHERE/.test(text), "no WHERE when nothing is filtered");
+  assert.ok(!/::date/.test(text), "no date cast without a date");
+  assert.deepEqual(params, [50, 0], "only LIMIT and OFFSET are passed");
+
+  /* The old query compared an empty string to a date column: with a real
+     database that is `invalid input syntax for type date: ""`, which is one of
+     the ways this endpoint used to answer 500/502. */
+  const filtered = buildListQuery({ type: "all", q: "", from: "", to: "" });
+  assert.ok(!/::date/.test(filtered.text));
+  assert.deepEqual(filtered.params, [50, 0]);
+});
+
+test("filters become placeholders in a predictable order", async () => {
+  const { buildListQuery } = await import("../netlify/functions/_lib/activity.mjs");
+  const { text, params } = buildListQuery({ type: "Payment ", q: " ada ", from: "2026-12-01", to: "2026-12-31", limit: 25, offset: 50 });
+
+  assert.deepEqual(params, ["payment", "%ada%", "2026-12-01", "2026-12-31", 25, 50]);
+  assert.match(text, /type = \$1/);
+  assert.match(text, /ILIKE \$2/);
+  /* The search term is one parameter reused for three columns. */
+  assert.equal((text.match(/\$2/g) || []).length, 3);
+  assert.match(text, /created_at >= \$3::date/);
+  assert.match(text, /created_at < \(\$4::date \+ INTERVAL '1 day'\)/);
+  assert.match(text, /LIMIT \$5 OFFSET \$6/);
+  /* Rows, total and the four counts in one statement. */
+  assert.match(text, /COUNT\(\*\) OVER \(\)/);
+  assert.match(text, /FILTER \(WHERE type = 'payment'\) OVER \(\)/);
+});
+
+test("a nonsense filter is ignored instead of breaking the page", async () => {
+  const { buildListQuery } = await import("../netlify/functions/_lib/activity.mjs");
+  const { text, params } = buildListQuery({ type: "not-a-type", from: "yesterday", to: "2026-13-45", limit: 9999, offset: -5 });
+  assert.ok(!/FROM activity_log\s+WHERE/.test(text));
+  assert.deepEqual(params, [200, 0], "limit clamps to 200, offset to 0");
+});
+
+test("the total is asked for separately only when the page is empty", async () => {
+  const { buildCountQuery, summarise } = await import("../netlify/functions/_lib/activity.mjs");
+  const counted = buildCountQuery({ type: "login" });
+  assert.match(counted.text, /SELECT COUNT\(\*\)::int AS total FROM activity_log WHERE type = \$1/);
+  assert.deepEqual(counted.params, ["login"]);
+
+  const summary = summarise([{ total_count: "12", login_count: 3, search_count: 4, payment_count: 1, view_count: 5 }]);
+  assert.deepEqual(summary, { total: 12, logins: 3, searches: 4, payments: 1, views: 5 });
+  assert.deepEqual(summarise([], 7), { total: 7, logins: 0, searches: 0, payments: 0, views: 0 });
 });

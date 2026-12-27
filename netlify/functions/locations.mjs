@@ -2,6 +2,7 @@ import { neon } from "@neondatabase/serverless";
 import crypto from "node:crypto";
 import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
 import { requireAdmin } from "./_lib/auth.mjs";
+import { ensureOnce } from "./_lib/db.mjs";
 
 async function ensureTable(sql) {
   await sql`
@@ -22,7 +23,7 @@ export default async (req) => {
   const sql = neon(dbUrl);
 
   try {
-    await ensureTable(sql);
+    await ensureOnce("locations", () => ensureTable(sql));
 
     if (req.method === "GET") {
       const rows = await sql`SELECT * FROM locations ORDER BY name ASC`;

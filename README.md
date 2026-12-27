@@ -68,6 +68,7 @@ HTML file plus one page script — never two places.
 | Published reviews | `GET /api/reviews` |
 | Newsletter, uploads | `POST /api/newsletter`, `POST /api/upload`, `GET /api/media` |
 | Activity log (admin only to read) | `POST`/`GET`/`DELETE /api/activity` |
+| Is the server healthy? | `GET /api/health` (database, sign-in, storage) |
 
 Availability, prices and "is this night free" are decided **on the server** and
 the calendar only displays the answer. A failed check is shown as "we could not
@@ -92,6 +93,23 @@ that both the booking endpoint and the availability query use.
 | `data/notice.json` | The top notice bar |
 | `assets/css/variables.css` | Colours, fonts, spacing, radii, shadows, z-index |
 | `assets/js/config.js` | Business name, currency, page size, booking defaults |
+
+### Fast on a slow connection
+
+Listings, the owner's settings and reviews are saved on the device after every
+successful read, so a repeat visitor sees the real page in the first paint and
+the network refresh replaces it a second later. Reads are bounded (8 s, one
+retry), writes are not retried, and a refresh that fails no longer replaces real
+content with an error — it adds one quiet line ("Showing the apartments saved on
+this device 5 minutes ago") with a Refresh button. A slow first visit escalates
+to "Still trying — the connection is slow" instead of spinning silently. On the
+server, each table is set up once per instance rather than once per request, and
+`GET /api/activity` answers in a single query. Details in
+[docs/reliability.md](docs/reliability.md).
+
+**If something looks stuck**, open `/api/health` (or the admin panel's
+**Activity Log → Check connection**): it reports in a few seconds whether the
+database, sign-in and file storage are configured and reachable.
 
 ### Who visited, and what they did
 

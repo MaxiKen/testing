@@ -4,8 +4,15 @@
    importing this module must not hold up the header, the footer or a page's
    first paint. Pages that render apartments await `apartmentsReady`, which is
    bounded by utils/net.js and always settles — with ok:true or ok:false — so a
-   slow API costs a "try again" panel, never a frozen page. */
+   slow API costs a "try again" panel, never a frozen page.
+
+   The list is also **cache-first**: the last good answer from this device is put
+   into APARTMENTS synchronously, before the request is even made, so a repeat
+   visitor sees real apartments in the first paint. The request then refreshes
+   them and the page repaints. On a slow connection that is the difference
+   between a page and a spinner; on a working one it is invisible. */
 import { fetchJSON } from "../utils/net.js";
+import { readCache, writeCache } from "../services/cache-service.js";
 function slugify(str) {
   return String(str || "apartment")
     .toLowerCase()
@@ -91,6 +98,32 @@ function announce() {
   changeListeners.forEach(fn => { try { fn(APARTMENTS); } catch (err) { console.warn(err); } });
 }
 
+/* How long a saved list may be used as a starting point. A week-old list is
+   still far more useful than a spinner, and the fresh request replaces it a
+   moment later. */
+const CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
+let cachedAt = 0;
+
+/* Paint-ready last known list. Runs before anything can subscribe, so pages see
+   it on their very first render. */
+(function hydrateFromCache() {
+  const saved = readCache("apartments", { maxAge: CACHE_MAX_AGE });
+  if (!saved || !Array.isArray(saved.data) || !saved.data.length) return;
+  const rows = saved.data.map(row => {
+    try { return normalizeApartment(row); } catch { return null; }
+  }).filter(Boolean);
+  if (!rows.length) return;
+  APARTMENTS.push(...rows);
+  cachedAt = saved.at;
+  announce();
+})();
+
+/* When the list on screen came from the device's cache rather than the server
+   (0 when it came from the network). */
+export function apartmentsCachedAt() {
+  return cachedAt;
+}
+
 let inFlight = null;
 
 /* Resolves to { ok, apartments, error }. Never rejects: a failed load is a
@@ -98,7 +131,7 @@ let inFlight = null;
 export function loadApartments({ force = false } = {}) {
   if (force) inFlight = null;
   if (!inFlight) {
-    inFlight = fetchJSON("/api/apartments", { timeout: 8000, retry: 1 })
+    inFlight = fetchJSON("/api/apartments", { timeout: 6000, retry: 1 })
       .then(data => {
         const rows = Array.isArray(data?.apartments) ? data.apartments : [];
         const next = rows.map(row => {
@@ -106,10 +139,20 @@ export function loadApartments({ force = false } = {}) {
         }).filter(Boolean);
         APARTMENTS.length = 0;
         APARTMENTS.push(...next);
+        cachedAt = 0;
+        writeCache("apartments", rows);
         announce();
         return { ok: true, apartments: APARTMENTS, error: null };
       })
-      .catch(error => ({ ok: false, apartments: APARTMENTS, error }));
+      .catch(error => ({
+        ok: false,
+        apartments: APARTMENTS,
+        error,
+        /* Something usable is on screen (from the cache): the page keeps it and
+           says so, instead of replacing real apartments with an error panel. */
+        stale: APARTMENTS.length > 0,
+        cachedAt,
+      }));
   }
   return inFlight;
 }

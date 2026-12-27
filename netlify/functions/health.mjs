@@ -1,5 +1,9 @@
-import { neon } from "@neondatabase/serverless";
 import { getAuthConfig, getDatabaseUrl, getStorageConfig, json } from "./_lib/env.mjs";
+import { getSql, withTimeout } from "./_lib/db.mjs";
+
+/* The check itself must be quick: a health endpoint that hangs for ten seconds
+   and returns a gateway error is worse than no health endpoint. */
+const PING_TIMEOUT_MS = 3500;
 
 export default async () => {
   const dbUrl = getDatabaseUrl();
@@ -10,8 +14,8 @@ export default async () => {
   let dbError = null;
   if (dbUrl) {
     try {
-      const sql = neon(dbUrl);
-      await sql`SELECT 1 AS ok`;
+      const sql = getSql(dbUrl);
+      await withTimeout(sql`SELECT 1 AS ok`, PING_TIMEOUT_MS, "database ping");
       dbConnected = true;
     } catch (err) {
       /* Log it, never return it: connection errors can contain host names. */
