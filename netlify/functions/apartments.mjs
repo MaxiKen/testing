@@ -2,7 +2,6 @@ import { neon } from "@neondatabase/serverless";
 import crypto from "node:crypto";
 import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
 import { requireAdmin } from "./_lib/auth.mjs";
-import { ensureOnce } from "./_lib/db.mjs";
 
 async function ensureTable(sql) {
   await sql`
@@ -27,9 +26,7 @@ export default async (req) => {
 
   const sql = neon(dbUrl);
   try {
-    /* Once per instance, not once per request: the CREATE TABLE used to be a
-       second round trip (and a lock) on every page view. */
-    await ensureOnce("apartments", () => ensureTable(sql));
+    await ensureTable(sql);
 
     if (req.method === "GET") {
       const url = new URL(req.url);

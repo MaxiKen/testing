@@ -3,7 +3,6 @@ import crypto from "node:crypto";
 import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
 import { requireAdmin } from "./_lib/auth.mjs";
 import { rateLimit, rejectCrossOrigin } from "./_lib/guard.mjs";
-import { ensureOnce } from "./_lib/db.mjs";
 import { LIMITS, isName } from "./_lib/validate.mjs";
 
 async function ensureTable(sql) {
@@ -31,7 +30,7 @@ export default async (req) => {
   const sql = neon(dbUrl);
 
   try {
-    await ensureOnce("reviews", () => ensureTable(sql));
+    await ensureTable(sql);
 
     if (req.method === "GET") {
       const url = new URL(req.url);

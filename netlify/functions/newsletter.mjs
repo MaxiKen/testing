@@ -2,12 +2,10 @@
    The footer form used to only show a thank-you message; this stores the address
    so the owner actually has a list. GET is admin-only and returns the list. */
 import { neon } from "@neondatabase/serverless";
-import { ensureOnce } from "./_lib/db.mjs";
 import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
 import { requireAdmin } from "./_lib/auth.mjs";
 import { rateLimit, rejectCrossOrigin } from "./_lib/guard.mjs";
 import { isEmail, normalizeEmail } from "./_lib/validate.mjs";
-import { recordActivity } from "./_lib/activity.mjs";
 
 async function ensureTable(sql) {
   await sql`
@@ -37,7 +35,7 @@ export default async (req) => {
       if (!isEmail(email)) {
         return badRequest("Please enter a valid email address.");
       }
-      await ensureOnce("newsletter_subscribers", () => ensureTable(sql));
+      await ensureTable(sql);
       const source = String(body?.source || "").slice(0, 60) || null;
       const rows = await sql`
         INSERT INTO newsletter_subscribers (email, source)
@@ -45,19 +43,10 @@ export default async (req) => {
         ON CONFLICT (email) DO NOTHING
         RETURNING email
       `;
-      if (rows.length) {
-        await recordActivity(sql, {
-          type: "newsletter",
-          detail: `Newsletter sign-up · ${email}`,
-          path: "/",
-          actorEmail: email,
-          meta: { source },
-        });
-      }
       return json({ ok: true, alreadySubscribed: rows.length === 0 });
     }
 
-    await ensureOnce("newsletter_subscribers", () => ensureTable(sql));
+    await ensureTable(sql);
 
     if (req.method === "GET") {
       const admin = await requireAdmin(req);

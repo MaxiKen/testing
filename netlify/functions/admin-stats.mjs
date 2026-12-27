@@ -1,7 +1,6 @@
 import { neon } from "@neondatabase/serverless";
 import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
 import { ensureUserProfilesTable, requireAdmin } from "./_lib/auth.mjs";
-import { ensureOnce } from "./_lib/db.mjs";
 
 export default async (req) => {
   if (req.method !== "GET") return badRequest("Method not allowed.", 405);
@@ -14,42 +13,38 @@ export default async (req) => {
 
   const sql = neon(dbUrl);
   try {
-    /* All four tables, once per instance rather than four DDL round trips on
-       every dashboard load. */
-    await ensureOnce("admin_stats_schema", async () => {
-      await ensureUserProfilesTable(sql);
-      await sql`
-        CREATE TABLE IF NOT EXISTS apartments (
-          id TEXT PRIMARY KEY,
-          title TEXT NOT NULL,
-          location TEXT,
-          price_per_night NUMERIC,
-          bedrooms INT,
-          bathrooms INT,
-          max_guests INT,
-          data JSONB NOT NULL DEFAULT '{}'::jsonb,
-          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        )
-      `;
-      await sql`
-        CREATE TABLE IF NOT EXISTS bookings (
-          id TEXT PRIMARY KEY,
-          reference TEXT UNIQUE NOT NULL,
-          apartment_id TEXT NOT NULL,
-          guest_name TEXT NOT NULL,
-          guest_email TEXT NOT NULL,
-          guest_phone TEXT,
-          check_in DATE NOT NULL,
-          check_out DATE NOT NULL,
-          guests INT NOT NULL DEFAULT 1,
-          total_amount NUMERIC,
-          status TEXT NOT NULL DEFAULT 'pending',
-          notes TEXT,
-          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        )
-      `;
-    });
+    await ensureUserProfilesTable(sql);
+    await sql`
+      CREATE TABLE IF NOT EXISTS apartments (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        location TEXT,
+        price_per_night NUMERIC,
+        bedrooms INT,
+        bathrooms INT,
+        max_guests INT,
+        data JSONB NOT NULL DEFAULT '{}'::jsonb,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+    await sql`
+      CREATE TABLE IF NOT EXISTS bookings (
+        id TEXT PRIMARY KEY,
+        reference TEXT UNIQUE NOT NULL,
+        apartment_id TEXT NOT NULL,
+        guest_name TEXT NOT NULL,
+        guest_email TEXT NOT NULL,
+        guest_phone TEXT,
+        check_in DATE NOT NULL,
+        check_out DATE NOT NULL,
+        guests INT NOT NULL DEFAULT 1,
+        total_amount NUMERIC,
+        status TEXT NOT NULL DEFAULT 'pending',
+        notes TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
 
     const [summary] = await sql`
       SELECT

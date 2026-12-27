@@ -6,15 +6,12 @@
    that never answers can no longer leave a button saying "Saving…" forever or a
    page waiting on data that will not come. GETs are retried once; writes are
    not, so a booking or a payment is never submitted twice. */
-import { DEFAULT_TIMEOUT, WRITE_TIMEOUT, fetchJSON } from "../utils/net.js";
+import { fetchJSON } from "../utils/net.js";
 
 function request(path, options = {}) {
   const { headers: optHeaders, timeout, retry, ...rest } = options;
-  /* A read is allowed 8 seconds, a write 20: nobody wants a page stuck on a
-     spinner, but nobody wants a half-sent payment either. */
-  const method = String(rest.method || "GET").toUpperCase();
   return fetchJSON(path, {
-    timeout: timeout ?? (method === "GET" ? DEFAULT_TIMEOUT : WRITE_TIMEOUT),
+    timeout: timeout ?? 15000,
     ...(retry != null ? { retry } : {}),
     headers: {
       ...(rest.body ? { "content-type": "application/json" } : {}),
@@ -225,20 +222,6 @@ export const ApiService = {
     return request(`/api/locations?id=${encodeURIComponent(id)}`, {
       method: "DELETE",
     });
-  },
-
-  /* Admin → Activity log: filtered server-side, paginated server-side. */
-  listActivity(params = {}) {
-    const query = new URLSearchParams();
-    for (const [key, value] of Object.entries(params)) {
-      if (value !== "" && value != null) query.set(key, String(value));
-    }
-    const qs = query.toString();
-    return request(`/api/activity${qs ? `?${qs}` : ""}`);
-  },
-
-  clearActivityBefore(date) {
-    return request(`/api/activity?before=${encodeURIComponent(date)}`, { method: "DELETE" });
   },
 
   paystackInit(payload) {

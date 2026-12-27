@@ -14,7 +14,6 @@
       await `siteSettingsReady` or subscribe with `onSettingsChanged()`. */
 import { loadJSON } from "./utils/load-json.js";
 import { fetchJSON } from "./utils/net.js";
-import { readCache, writeCache } from "./services/cache-service.js";
 
 /* Used only if data/site.json cannot be read, so the site always has a usable
    name, phone number and nav instead of crashing on a missing file. */
@@ -106,32 +105,17 @@ export function onSettingsChanged(fn) {
   return () => listeners.delete(fn);
 }
 
-/* The owner's last known settings, applied before the request is made.
-
-   Without this, a returning visitor on a slow connection sees the static
-   defaults (the old phone number, no promo, default colours) until the request
-   lands — and if it never lands, they keep the wrong contact details for the
-   whole visit. With it, the page is correct in the first paint and the request
-   only confirms or corrects it. */
-const savedSettings = readCache("site-settings", { maxAge: 7 * 24 * 60 * 60 * 1000 });
-if (savedSettings && savedSettings.data && typeof savedSettings.data === "object") {
-  cachedSettings = savedSettings.data;
-  applySettings(cachedSettings);
-  applyColors(cachedSettings);
-}
-
 /* Resolves to { ok, settings, error }. Never rejects and never blocks a render:
    the caller decides what to do when live settings are unavailable. */
-export const siteSettingsReady = fetchJSON("/api/site-settings", { timeout: 4000, retry: 1 })
+export const siteSettingsReady = fetchJSON("/api/site-settings", { timeout: 5000, retry: 1 })
   .then(data => {
     const settings = data?.settings || {};
     cachedSettings = settings;
     applySettings(settings);
-    writeCache("site-settings", settings);
     listeners.forEach(fn => { try { fn(CONFIG, settings); } catch (err) { console.warn(err); } });
     return { ok: true, settings, error: null };
   })
-  .catch(error => ({ ok: false, settings: cachedSettings || {}, error }));
+  .catch(error => ({ ok: false, settings: {}, error }));
 
 /* The raw live settings (colours, hero images, promo…), once known. */
 export function liveSettings() {
