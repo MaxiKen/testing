@@ -104,3 +104,24 @@ into a timeout and a timeout into a bare `502`.
   every unfiltered read — a cast error waiting to happen.
 - The session lookup inside the auth helper now gives up after four seconds, so
   a slow sign-in service produces "please sign in", not a hung function.
+
+## When nothing seems to deploy
+
+If pushes stop producing deploys, the site is not necessarily broken:
+
+- **Netlify → Deploys** lists every build. A deploy that turns red in ~13 seconds
+  with no error message, and a commit that produces *no* deploy at all, mean the
+  project is not building — usually an account usage or billing limit rather
+  than the code. Netlify's own status page (`netlifystatus.com`) tells you
+  whether the platform itself is having a bad day.
+- **Netlify → Team → Usage** shows build minutes, bandwidth and function
+  invocations for the month. Exceeding an included allowance can stop builds and
+  can leave function calls answering `502`.
+- **`/api/health`** (or admin → Activity Log → Check connection) answers in a few
+  seconds whether the deployed site can reach its database, sign-in and storage.
+  A healthy answer while pages still fail points at the domain or the network,
+  not the database.
+
+The site now survives the second case: pages render from the device cache with a
+quiet note, the admin panel says what happened, and no endpoint returns an empty
+`502` where a sentence would do.
