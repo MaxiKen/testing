@@ -1,4 +1,4 @@
-const CACHE_NAME = "mosphat-v19";
+const CACHE_NAME = "mosphat-v20";
 const PRECACHE = [
   "/",
   "/manifest.webmanifest",

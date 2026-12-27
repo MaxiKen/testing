@@ -5,6 +5,13 @@
 [functions]
   node_bundler = "esbuild"
 
+# Local development must run the functions too: `npx netlify dev` (not a static
+# file server), otherwise every /api/* call 404s.
+[dev]
+  framework = "#static"
+  functions = "netlify/functions"
+  publish = "."
+
 [[redirects]]
   from = "/api/auth/*"
   to = "/.netlify/functions/auth/:splat"
@@ -14,3 +21,10 @@
   from = "/api/*"
   to = "/.netlify/functions/:splat"
   status = 200
+
+# Anything that is not a real page gets our own 404 page, with a 404 status so
+# search engines drop the URL instead of indexing it.
+[[redirects]]
+  from = "/*"
+  to = "/pages/404.html"
+  status = 404

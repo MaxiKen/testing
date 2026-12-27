@@ -2,7 +2,10 @@ import { todayISO, toISO, nightsBetween } from "../utils/helpers.js";
 import { MONTH_NAMES, DAY_NAMES } from "../utils/date-utils.js";
 import { AvailabilityService } from "../services/availability-service.js";
 import { toast } from "./notifications.js";
-/* Interactive availability calendar (demo data).
+/* Interactive availability calendar.
+
+   The nights it disables come from AvailabilityService, which reads the server
+   (admin blocks + confirmed bookings); see services/availability-service.js.
    onChange({checkIn, checkOut}) fires on every selection. */
 export function renderCalendar(el, { apartment, checkIn = "", checkOut = "", onChange }) {
   if (!el) return;

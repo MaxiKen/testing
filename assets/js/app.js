@@ -8,7 +8,7 @@ import { isStandalone, canPromptInstall, promptInstall, supportsDirectInstall, m
 import { qs, qsa } from "./utils/helpers.js";
 import { CONFIG, siteSettingsReady, onSettingsChanged, applyColors } from "./config.js";
 import { renderNotice } from "./components/notice.js";
-import { renderHeader, updateWishlistCount } from "./components/header.js";
+import { renderHeader, updateWishlistCount, updateAccountState } from "./components/header.js";
 import { renderFooter } from "./components/footer.js";
 import { renderSocialDock } from "./components/social-dock.js";
 import { initNewsletterForms } from "./components/newsletter.js";
@@ -20,6 +20,7 @@ import { confirmModal } from "./components/modal.js";
 import { APP_VERSION } from "./version.js";
 import { ensurePageScope } from "./utils/page-scope.js";
 import { onApartmentsChanged } from "./data/apartments.js";
+import { SessionService } from "./services/session-service.js";
 
 /* Build stamp — lets you verify every tab is on the latest deploy. */
 document.documentElement.setAttribute("data-app-version", APP_VERSION);
@@ -34,6 +35,11 @@ renderSocialDock();
    navigation, so a directly-loaded page is cleaned up like a soft-loaded one. */
 ensurePageScope();
 initRouter();
+
+/* Who is signed in, according to the server. The header paints immediately from
+   the cache and is corrected the moment /api/me answers. */
+SessionService.onChange(() => updateAccountState());
+SessionService.refresh();
 import "./components/polish.js";
 
 if ("serviceWorker" in navigator) {
@@ -312,13 +318,6 @@ document.addEventListener("click", async e => {
       catch { toast(url); }
     }
     return;
-  }
-  const reset = e.target.closest("[data-reset-demo]");
-  if (reset) {
-    const ok = await confirmModal({ title: "Reset demo data?",
-      message: "This clears your wishlist, demo profile, demo bookings and preferences stored in this browser.",
-      confirmText: "Reset everything" });
-    if (ok) { StorageService.resetDemo(); toast("Demo data cleared."); setTimeout(() => location.reload(), 700); }
   }
 });
 

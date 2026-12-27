@@ -2,6 +2,8 @@ import { neon } from "@neondatabase/serverless";
 import crypto from "node:crypto";
 import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
 import { getSession, requireAdmin, requireUser } from "./_lib/auth.mjs";
+import { lagosToday, addDaysISO, nightsBetween, toISODate } from "./_lib/dates.mjs";
+import { rateLimit, rejectCrossOrigin } from "./_lib/guard.mjs";
 
 const ALLOWED_STATUSES = new Set(["pending", "confirmed", "checked_in", "completed", "cancelled"]);
 
@@ -34,28 +36,7 @@ async function ensureTable(sql) {
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-/* Today in Abuja, so "is this date in the past?" matches what the guest sees. */
-export function lagosToday() {
-  return new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
-}
-
-export function addDaysISO(iso, days) {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-
-export function nightsBetween(checkIn, checkOut) {
-  const ms = Date.parse(`${checkOut}T00:00:00Z`) - Date.parse(`${checkIn}T00:00:00Z`);
-  return Number.isFinite(ms) ? Math.round(ms / 86400000) : 0;
-}
-
-export function toISODate(value) {
-  if (!value) return "";
-  if (value instanceof Date) return value.toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
-  return String(value).slice(0, 10);
-}
+export { lagosToday, addDaysISO, nightsBetween, toISODate };
 
 /* Admin blocks are stored as single days ("2026-01-01") or ranges ("a:b"/"a-b"). */
 export function expandBlockedDates(list) {
@@ -104,6 +85,18 @@ function makeReference() {
 }
 
 export default async (req) => {
+  /* A guest booking a stay, cancelling one, or looking one up. Writes are
+     limited harder than lookups, and a write from another site is refused. */
+  const isWrite = String(req.method || "GET").toUpperCase() !== "GET";
+  const limited = rateLimit(req, isWrite
+    ? { name: "bookings:write", limit: 10, windowMs: 10 * 60 * 1000 }
+    : { name: "bookings:read", limit: 120, windowMs: 60 * 1000 });
+  if (limited) return limited;
+  if (isWrite) {
+    const crossSite = rejectCrossOrigin(req);
+    if (crossSite) return crossSite;
+  }
+
   const dbUrl = getDatabaseUrl();
   if (!dbUrl) return badRequest("DATABASE_URL is not configured.", 500);
 

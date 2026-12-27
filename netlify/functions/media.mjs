@@ -1,7 +1,11 @@
 import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { badRequest, getStorageConfig } from "./_lib/env.mjs";
+import { rateLimit } from "./_lib/guard.mjs";
 
 export default async (req) => {
+  const limited = rateLimit(req, { name: "media", limit: 300, windowMs: 60 * 1000 });
+  if (limited) return limited;
+
   if (req.method !== "GET") return badRequest("Method not allowed.", 405);
 
   const storage = getStorageConfig();

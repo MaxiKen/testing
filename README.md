@@ -1,15 +1,14 @@
-# Mosphat Luxury Apartment — Sample 3 — Editorial Masthead (Frontend Only)
+# Mosphat Luxury Apartment
 
-A complete, responsive shortlet apartment website for **Mosphat Luxury
-Apartment, Boya Street, behind Item 7, Mabushi, Abuja**, built with
-**HTML5, CSS3 and vanilla JavaScript (ES modules)** — no frameworks,
-no backend and no build step.
+A responsive shortlet apartment website for **Mosphat Luxury Apartment, Boya
+Street, behind Item 7, Mabushi, Abuja** — **HTML5, CSS3 and vanilla JavaScript
+(ES modules)** in the browser, **Netlify Functions** on the server, **Neon
+Postgres** for the data.
 
-It currently contains **3 placeholder apartments in 1 real location**:
-Luxury One-Bedroom, Luxury Studio and Luxury Two-Bedroom. Each apartment
-has **12 different demo photos**, and no apartment photo is shared with
-another apartment. Apartment cards include previous/next arrows,
-thumbnails and a photo counter; the details page opens the full gallery.
+There is no build step: the files in this repository are the files the browser
+receives. The parts that need a server (apartments, availability, bookings,
+payments, accounts, reviews, uploads) are functions under
+`netlify/functions/`, called over `/api/*`.
 
 Known details already set:
 
@@ -19,12 +18,11 @@ Known details already set:
 - Google Maps search link for that address
 - Permanent contact dock on every page: WhatsApp, Instagram, email and location
 
-> ⚠️ Before going live, replace the placeholder apartment prices,
-> configuration, policies and Unsplash photos with the real details and
-> photographs. Confirm the placeholder email
-> `hello@mosphatluxuryapartment.com` and domain
-> `mosphatluxuryapartment.com` in `assets/js/config.js`, page `<head>`
-> tags, `sitemap.xml` and `robots.txt`.
+> ⚠️ Content that comes from the database (apartments, photos, prices,
+> availability, reviews) is edited in the **Admin panel**, not in this
+> repository. Confirm the email `hello@mosphatluxuryapartment.com` and the
+> domain `mosphatluxuryapartment.com` in `assets/js/config.js`, in the page
+> `<head>` tags, `sitemap.xml` and `robots.txt` before launch.
 
 ## Design notes
 
@@ -32,27 +30,41 @@ Known details already set:
 - Ivory/terracotta palette, Manrope type and Instrument Serif italic accents.
 - Oversized headline and three-photo editorial collage on the homepage.
 - Alternating borderless apartment rows; filters stay visible on desktop.
-- The three samples share the same Mosphat data and booking behaviour,
-  so the chosen design can be kept without rebuilding the content.
+- The layout is driven by the live inventory, so adding or removing an
+  apartment never needs an HTML edit.
 
 ## 1. How to run
 
-ES modules require a local server (opening `index.html` as a file will
-block module imports in most browsers).
+ES modules need a server, and most pages call `/api/*`, so a plain static file
+server is not enough — the pages will load, but nothing from the database will.
 
-- **VS Code:** install the *Live Server* extension → right-click
-  `index.html` → **Open with Live Server**.
-- **Any static server:** `npx serve .` or `python -m http.server 8000`,
-  then open `http://localhost:8000`.
-- **Hosting later:** upload the whole folder to any static host
-  (Netlify, Vercel, Cloudflare Pages, cPanel `public_html`, …).
+```bash
+npm install          # once: the function dependencies + the test runner's jsdom
+npm start            # npx netlify dev — site on http://localhost:8888, /api/* works
+```
+
+The functions need the environment variables from **`## 17. Deploy checklist`**
+below (a `.env.local` file is enough locally). Without `DATABASE_URL` the API
+answers `DATABASE_URL is not configured.` — by design, rather than pretending
+the site is empty.
+
+Checks, exactly what CI runs:
+
+```bash
+npm test             # the whole suite (about 5 seconds)
+npm run check        # the static site only: links, icons, headers, parsing, imports
+```
+
+Opening `index.html` as a file, or serving it with `python -m http.server`,
+loads the shell and then leaves every data-driven page in its "could not load"
+state.
 
 ## 2. Project structure
 
 ```
-shortlet-v3/
+mosphat/
 ├── index.html                  Homepage
-├── pages/                      All inner pages (23)
+├── pages/                      All inner pages (25)
 │   ├── apartments.html         Listing + search/filters/sort/pagination
 │   ├── apartment-details.html  One template for every apartment (?slug=)
 │   ├── locations.html / location-details.html
@@ -60,18 +72,26 @@ shortlet-v3/
 │   ├── login / register / forgot-password / reset-password / profile / edit-profile
 │   ├── my-bookings.html / wishlist.html
 │   ├── about / contact / faq / reviews
+│   ├── admin.html              Owner's control panel (noindex)
 │   └── privacy / terms / cancellation / cookie / 404
 ├── assets/
-│   ├── css/                    variables.css + design.css (this sample) + modular CSS
+│   ├── css/                    variables.css + modular CSS
 │   ├── js/
 │   │   ├── config.js           Business settings (edit me)
-│   │   ├── data/               apartments, locations, amenities, reviews, bookings
-│   │   ├── services/           Data-access layer (swap for API calls later)
-│   │   ├── components/         header, footer, social dock, cards, search…
-│   │   ├── utils/              formatters, validators, date helpers
+│   │   ├── version.js          Build stamp, bumped on every deploy
+│   │   ├── data/               Live data from /api/* (apartments, reviews, locations)
+│   │   ├── services/           Availability, session, API client, storage
+│   │   ├── components/         header, footer, dock, cards, calendar, search…
+│   │   ├── utils/              formatters, validators, date helpers, bounded fetch
 │   │   └── pages/              One script per page type
-│   ├── images/  videos/        Your media (demo photos currently load from Unsplash)
-├── sitemap.xml  robots.txt  README.md
+│   ├── icons/                  favicon, 192/512 app icons, apple-touch-icon
+│   ├── og-image.png            Social preview (1200×630)
+│   └── images/  videos/        Your media (apartments are uploaded in Admin)
+├── data/                       site.json, amenities.json, notice.json
+├── netlify/functions/          /api/* handlers + _lib (auth, dates, env, guard)
+├── tests/                      The committed test suite (node --test + jsdom)
+├── netlify.toml  _headers      Routing (404 too), CSP and cache rules
+└── sitemap.xml  robots.txt  manifest.webmanifest  sw.js  README.md
 ```
 
 ## 3. Change colours and fonts
@@ -98,141 +118,220 @@ permanent social/contact dock read from here automatically.
 
 ## 6. Add an apartment
 
-Open **`assets/js/data/apartments.js`**, copy an existing object,
-paste it, and edit: unique `id`, `slug` (URL), `name`, `locationId`,
-city/state/neighbourhood, `propertyType`, `description`,
-`pricePerNight`, `bedrooms`, `bathrooms`, `maxGuests`, `beds`,
-`amenities` (ids from `data/amenities.js`), `images`, optional
-`videos`, fees (`cleaningFee`, `deposit`, `discountPercent`),
-`minStay`, check-in/out times, `houseRules`, `featured`,
-`status: "active"`. That is all — no HTML edits. Set
-`status: "inactive"` to hide an apartment without deleting it.
-Keep `rating: null, reviewCount: 0` until you have genuine reviews.
+Apartments live in Postgres and are edited in the **Admin panel**
+(`/pages/admin.html`) — name, slug, location, description, price, bedrooms,
+bathrooms, guests, beds, amenities, photos and videos. Set an apartment to
+**inactive** to hide it from guests without deleting its bookings.
+
+Nothing in this repository needs editing to add a listing.
 
 ## 7. Add a location
 
-Open **`assets/js/data/locations.js`**, copy an object, edit `id`,
-`slug`, `name`, city/state/country, `description`, `image`,
-`landmarks`. Then point at least one apartment's `locationId` at it.
-Locations with no active apartments are automatically hidden from
-guests (homepage, directory, search suggestions, filters, footer).
+A location is derived from the apartments that exist: it appears as soon as one
+active apartment is in it, and disappears when the last one leaves. The name,
+city and description come from the apartment records; `assets/js/data/locations.js`
+groups them and adds the map/search detail. Locations with no active apartments
+are never offered to guests (homepage, directory, search suggestions, filters,
+footer).
 
 ## 8. Apartment photographs
 
-Put files in `assets/images/apartments/<apartment-slug>/` and reference
-them in the apartment's `images` array, e.g.
-`{ src: "assets/images/apartments/palm-residence/living-room.jpg", alt: "Living room" }`.
-Paths are resolved from the site root. Recommended: JPG/WebP,
-~1600px wide, first image is the cover. Keep 12 images per apartment if you want the same card thumbnails and “12 photos” presentation. Always write real `alt` text.
+Upload them in the **Admin panel** (Neon Object Storage, served through
+`/api/media`). Recommended: JPG/WebP, ~1600px wide, first photo is the cover,
+12 per apartment if you want the same card thumbnails and “12 photos”
+presentation. Always write real `alt` text — the gallery, cards and the lightbox
+all use it.
 
 ## 9. Apartment videos
 
-Add to the apartment's `videos` array:
-`{ title: "Full tour", src: "assets/videos/apartments/tour.mp4", poster: "assets/images/…/cover.jpg" }`.
-Hosted MP4 URLs also work. Empty array = no video section, no badge.
-The video plays on the apartment's own page; the homepage no longer features one.
+A video is either a hosted MP4 (`assets/videos/apartments/tour.mp4`) or a
+YouTube/Vimeo link, set on the apartment in Admin. No video set = no video
+section and no badge on the card. The video plays on the apartment's own page;
+the homepage does not feature one.
 
 ## 10. Edit prices
 
-`pricePerNight`, `cleaningFee`, `deposit`, `discountPercent` per
-apartment in `data/apartments.js`. Currency is Nigerian Naira (₦),
-formatted with `Intl.NumberFormat` (`en-NG`). Change currency in
-`config.js` (`currency`, `currencySymbol`, `locale`); do not invent
-exchange rates for multi-currency — that needs a backend rates source.
+Price per night, cleaning fee, deposit and discount are edited per apartment in
+**Admin**. Currency is Nigerian Naira (₦), formatted with `Intl.NumberFormat`
+(`en-NG`). Change currency in `config.js` (`currency`, `currencySymbol`,
+`locale`); do not invent exchange rates for multi-currency — that needs a real
+rates source.
 
 ## 11. Add amenities
 
-Add one entry to **`assets/js/data/amenities.js`**
-(`pool: { label: "Swimming pool", category: "Outdoor" }`), then use
-its id in apartments. Filters and grouped amenity lists update alone.
+Add one entry to **`data/amenities.json`**
+(`"pool": { "label": "Swimming pool", "category": "Outdoor" }`), then tick it on
+an apartment in Admin. Filters and the grouped amenity lists pick it up on their
+own.
 
 ## 12. Configure pagination
 
-`pageSize` in `config.js` (default 9). Guests can also switch
-9/12/18 per page on the listing page. Pagination always applies to
-the *filtered* result set and resets to page 1 when filters change.
+`pageSize` in `config.js` (default 9). Guests can also switch 9/12/18 per page on
+the listing page. Pagination always applies to the *filtered* result set and
+resets to page 1 when filters change.
 
 ## 13. Booking settings
 
 `config.js → booking`: default minimum stay, service-fee/tax percents
-(0 = hidden, nothing invented), payment method labels.
-Per-apartment `minStay`, fees and cancellation text live in the
-apartment object. Demo availability is `availability.blockedOffsets`
-(days from today shown as unavailable) — replace via the backend later.
+(0 = hidden, nothing invented), payment method labels. Per-apartment `minStay`,
+fees and cancellation text are edited in Admin.
 
-## 14. Connect a future backend
+**Availability is decided by the server, never by the page.** The calendar, the
+listing's date filter, the "Book now" button and booking step 1 all read
+`GET /api/availability`, which merges the nights the owner blocked with the
+nights a confirmed booking already holds — the same data `POST /api/bookings`
+checks before it accepts a stay. A night is a night from check-in up to, but not
+including, check-out, and "today" is today in Abuja on every device.
 
-Page code never reads data files directly; it calls services in
-**`assets/js/services/`**. Replace their bodies with `fetch()` calls:
+When the answer cannot be fetched the page says **"we could not check
+availability"** and refuses to promise the dates. It never shows a night as free
+because a request failed.
 
-| Service | Future endpoint example |
+## 14. How the front end talks to the server
+
+Page code never touches the database: it calls functions under
+`netlify/functions/`, through `assets/js/services/api-service.js` (every call is
+bounded by `utils/net.js`, so nothing on a page can wait forever).
+
+| What the page needs | Endpoint |
 |---|---|
-| `ApartmentService.getAll/search/getBySlug` | `GET /api/apartments?…` |
-| `LocationService.getBookable` | `GET /api/locations` |
-| `AvailabilityService.check` | `GET /api/apartments/:id/availability` |
-| `BookingService.create` | `POST /api/bookings` |
-| `BookingService.getByReference` | `GET /api/bookings/:reference` |
-| Auth (account.js) | `POST /api/auth/login` etc. |
-| Payments | Paystack / Flutterwave checkout from booking step 3 |
+| Listings, one apartment | `GET /api/apartments` |
+| Free/blocked nights (one, or up to 40 apartments) | `GET /api/availability?apartmentId=…` / `?apartmentIds=a,b,c` |
+| Create a booking | `POST /api/bookings` (signed in; 401 `account_required`, 409 `email_mismatch`) |
+| Look up / cancel a booking | `GET /api/bookings?reference=…&email=…`, `POST /api/bookings/:reference/cancel` |
+| Start a Paystack payment | `POST /api/paystack/init` → `authorization_url` |
+| Confirm a payment | `GET /api/paystack/verify?reference=…` and the signed webhook |
+| Sign in, register, reset a password | `/api/auth/*` (proxied to Neon Auth) |
+| Who am I | `GET /api/me` — the only source of truth for the header and My Bookings |
+| Published reviews | `GET /api/reviews` |
+| Newsletter | `POST /api/newsletter` |
+| Uploads (admin) | `POST /api/upload`, served by `GET /api/media?key=…` |
 
-Designs, filters, calendar and forms stay as they are.
+`_lib/guard.mjs` puts a rate limit on every public write (newsletter, reviews,
+auth, uploads, availability) and refuses a write that arrives from another site;
+`_lib/auth.mjs` checks the Neon Auth session, and the admin endpoints check the
+role as well. Nothing is trusted because the browser said so.
 
-## 15. What is simulated (demo only)
+## 15. What is real, and what is still placeholder
 
-- **Availability** — sample blocked dates, labelled on the calendar.
-- **Bookings** — stored in the browser; status "pending"; no payment.
-  Try lookup: reference `DEMO-123456`, email `guest@example.com`.
-- **Accounts** — profile/login stored in localStorage; **passwords are
-  never stored**; not secure authentication.
-- **Payments** — method selection UI only; no card details collected.
-- **Forgot password** — real: the auth service emails the reset link (see below).
-- **Contact / newsletter** — show a demo confirmation.
-- **Map** — links open a Google Maps search for Boya Street, behind Item 7, Mabushi. Replace `mapsUrl` in `config.js` with the exact Google Business/place link when available.
-- **Reviews** — intentionally empty until genuine reviews are added
-  to `data/reviews.js` (then set each apartment's rating/count).
+**Real, end to end:**
 
-## 16. What fully works on the frontend
+- **Apartments, prices, photos, videos** — Postgres, edited in Admin, uploaded to
+  Neon Object Storage.
+- **Availability** — owner blocks plus confirmed bookings, decided on the server.
+- **Accounts** — Neon Auth (sign up, sign in, password reset by email, session
+  cookie). The header and My Bookings ask `/api/me`; a browser flag can never
+  make the site believe in an account the server does not have.
+- **Bookings** — one row in `bookings`, owned by a signed-in account. A booking
+  can be looked up with reference + email and cancelled while it is upcoming.
+- **Payments** — Paystack: initialize, verify, and a signed webhook. The payment
+  date and time (Abuja time) are stored with the booking; a card number never
+  touches this site.
+- **Reviews** — only what the owner publishes from Admin.
+- **Newsletter** — addresses are stored (`newsletter_subscribers`), not merely
+  thanked.
+- **404** — `netlify.toml` sends unknown paths to `pages/404.html` with a real
+  404 status.
 
-Dynamic listings & counts, location autocomplete search, all filters
-(location hierarchy, price + slider, type, bedrooms, bathrooms,
-guests, amenities, featured/verified/family/pet/offers, date
-availability), sorting, filter chips + clear-all, pagination,
-apartment details with gallery + lightbox (keyboard/swipe), video
-playback on the apartment page, availability calendar with min-stay and price calculation,
-3-step booking with validation and price breakdown, booking lookup,
-wishlist, profile editing, booking history with
-tabs and cancellation, FAQ accordion, share/copy link, toasts,
-confirmation modals, filter drawers/panels, apartment-card photo carousels, permanent WhatsApp/Instagram/email/location dock, mobile booking bar,
-demo-data reset (Profile page).
+**Still placeholder (by design, until the owner supplies them):**
+
+- Business copy in `data/site.json` (address wording, tagline, socials).
+- The seeded apartment photography: stock images, to be replaced with the
+  owner's own photographs in Admin.
+- `sitemap.xml` is written by hand — add a page there when you publish one.
+
+## 16. What the site does in the browser
+
+Live listings and counts, location autocomplete, every filter (location, price
+and slider, type, bedrooms, bathrooms, guests, amenities, featured/verified/
+family/pet/offers, **date availability from the server**), sorting, filter chips
+and clear-all, pagination, apartment details with gallery and lightbox
+(keyboard + swipe), video playback, the availability calendar with min-stay and
+price calculation, 3-step booking with validation and a price breakdown,
+booking lookup, wishlist, profile editing, booking history with tabs and
+cancellation, FAQ accordion, share/copy link, toasts, confirmation modals,
+filter drawers, card photo carousels, the permanent WhatsApp/Instagram/email/
+location dock and the mobile booking bar.
+
+The service worker keeps the last page you visited available offline and never
+serves an old build after a deploy (see *Caching rules* below).
 
 ## Scalability check
 
-The listing logic was tested against 3, 10, 50, 100 and 500 generated
-apartments: search, combined filters, sorting and pagination operate
-on the filtered set at every size. To try it yourself, temporarily
-generate extra objects in `data/apartments.js` — no other file changes.
+The listing is filtered, sorted and paginated in the browser on the set the
+server returned, and the server caps what it sends. Search behaves the same way
+at 3, 10, 50, 100 and 500 apartments: the filter/sort/paginate pipeline never
+depends on the size of the set, and the calendar groups by apartment rather than
+by night, so one long stay cannot slow a page down.
 
 ## Accessibility & SEO notes
 
-Semantic HTML, breadcrumbs, labels + inline errors on forms, visible
-focus states, keyboard-operable lightbox/calendar, reduced-motion
-support, lazy-loaded images, unique titles/meta descriptions, Open
-Graph tags, canonical placeholders, `sitemap.xml`, `robots.txt`, and
-general Schema.org `Apartment` structured data on detail pages
-(no VacationRental rich-result eligibility is assumed).
+Semantic HTML, breadcrumbs, labels + inline errors on forms, visible focus
+states, keyboard-operable lightbox/calendar, reduced-motion support, lazy-loaded
+images, unique titles and meta descriptions, a real canonical URL and Open Graph
+preview (`assets/og-image.png`, 1200×630) on every page, a favicon and a 180×180
+Apple touch icon, `sitemap.xml`, `robots.txt` (private pages excluded), and
+Schema.org `Apartment` structured data on detail pages (no VacationRental
+rich-result eligibility is assumed).
+
+`tests/site.test.mjs` enforces the mechanical half of this on every push: every
+page has a title, a description, a canonical, an icon and an `<h1>`, and every
+internal link, asset and import resolves to a real file.
 
 ## Editing content (this replaces any earlier instructions about editing JS data files)
 
 | File in `data/` | Controls |
 |---|---|
 | notice.json | Top notice: `enabled` true/false, text, link, `scroll`, optional `startDate`/`endDate` (YYYY-MM-DD) |
-| apartments.json | Listings, prices, photos |
-| locations.json | Locations |
-| site.json | Phone, email, address, socials, office (`office.show`) |
+| site.json | Phone, email, address, socials, office (`office.show`) — the Admin panel's Site Settings win over these defaults |
 | amenities.json | Amenities and property types |
 
-Keep the quotes and commas valid: a broken JSON file stops the pages from filling in (the notice alone just hides).
-Before launch: replace the placeholder office address, sample notice and demo photos. Compress real photos to WebP, about 1200px wide and under 200 KB.
+Listings, prices, photos, videos, blocked nights and reviews are **not** files —
+they live in Postgres and are edited in Admin (see sections 6, 8, 10, 13).
+
+Keep the quotes and commas valid: a broken JSON file stops the pages from filling
+in (the notice alone just hides). Before launch, replace the placeholder office
+address and sample notice, and upload the owner's real photographs. Compress real
+photos to WebP, about 1200px wide and under 200 KB.
+
+## 17. Deploy checklist
+
+**Environment variables** (Netlify → Site settings → Environment variables; the
+same names in `.env.local` for `netlify dev`):
+
+| Variable | Used for |
+|---|---|
+| `DATABASE_URL` | Neon Postgres (pooled connection string) |
+| `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL` | Neon Auth: sign-in, sessions, password reset |
+| `PAYSTACK_SECRET_KEY` | initialize + verify + webhook signature |
+| `ADMIN_EMAILS` | comma-separated addresses that get the admin role |
+| `NEON_AWS_ACCESS_KEY_ID`, `NEON_AWS_SECRET_ACCESS_KEY`, `NEON_AWS_REGION`, `NEON_AWS_BUCKET` | photo and video uploads |
+
+**Before the first deploy**
+
+1. `npm install && npm test` — the suite must be green.
+2. Confirm the domain in canonical URLs, `og:url`, `sitemap.xml`, `robots.txt`
+   and `assets/js/config.js`.
+3. Confirm `hello@mosphatluxuryapartment.com` is a real, monitored mailbox.
+4. Set the environment variables above; `ADMIN_EMAILS` must include the owner.
+
+**On Netlify**
+
+5. Build command: **none**. Publish directory: **`.`**. Functions:
+   **`netlify/functions`**. (All three are already in `netlify.toml`.)
+6. Paystack dashboard → Webhook URL:
+   `https://mosphatluxuryapartment.com/api/paystack/webhook`.
+7. Enable HTTPS (automatic) and confirm the `Strict-Transport-Security` header
+   is served from `_headers`.
+
+**Every deploy**
+
+8. Bump `APP_VERSION` in `assets/js/version.js` and `CACHE_NAME` in `sw.js`.
+9. Push; CI runs the suite; Netlify deploys.
+10. Smoke-check in a private window: the home page, the listing, one apartment
+    (calendar shows the server's blocked nights), sign in, a booking, an unknown
+    URL (`/this-does-not-exist` must return 404 with our page), and the share
+    preview (og:image should be the 1200×630 card).
 
 ## One source of truth (SPA + SEO HTML)
 
@@ -253,14 +352,17 @@ from single components (`components/header.js`, `components/footer.js`,
 | Layer | Setting | Effect |
 |---|---|---|
 | `router.js` | no HTML memoisation, `fetch(..., {cache: "no-store"})` | Soft navigation always gets the current HTML |
-| `sw.js` (`mosphat-v4`) | network-first for HTML/JS/CSS/JSON, `cache: "no-store"` | Deploys appear immediately |
+| `sw.js` (`CACHE_NAME`, versioned) | network-first for HTML/JS/CSS/JSON, `cache: "no-store"` | Deploys appear immediately |
 | `sw.js` offline fallback | cached copy of **that exact URL** only | No longer shows the home page (or another page) when a request fails |
 | `_headers` | `/*.html` and `/assets/*`: `max-age=0, must-revalidate` | Browsers and the Netlify CDN revalidate, so old JS/CSS is not served for days |
 | `assets/js/version.js` | `APP_VERSION` | Check the console (`Mosphat build …`) or `<html data-app-version>` to confirm a tab runs the latest deploy |
 | new service worker | reloads the tab once on `controllerchange` | An open tab picks up the new build instead of the old cached one |
 
 When you deploy, bump `APP_VERSION` in `assets/js/version.js` and the
-`CACHE_NAME` in `sw.js` together.
+`CACHE_NAME` in `sw.js` together (the current build is `2026.12.26.5` /
+`mosphat-v20`), and add `Cache-Control: no-cache` for anything new that the
+browser must re-fetch — `/sw.js` and `manifest.webmanifest` already have it in
+`_headers`.
 
 ## Payment records and the owner notification
 

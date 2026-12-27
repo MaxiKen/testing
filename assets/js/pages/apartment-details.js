@@ -126,6 +126,7 @@ if (!apartment) {
 
         <section class="details-section" id="calendar-section">
           <h2>Availability</h2>
+          <p class="form-note" id="availability-note" role="status" aria-live="polite">Checking live availability…</p>
           <div id="calendar-slot"></div>
         </section>
 
@@ -237,36 +238,57 @@ if (!apartment) {
   [inEl, outEl].forEach(el => el.addEventListener("change", () => { drawCalendar(); renderQuote(); }));
   drawCalendar(); renderQuote();
 
-  /* Fetch live unavailable dates (confirmed/checked-in bookings + admin offline blocked dates) */
-  fetch(`/api/availability?apartmentId=${encodeURIComponent(a.id)}`, { cache: "no-store" })
-    .then(r => r.ok ? r.json() : null)
-    .then(data => {
-      if (data && Array.isArray(data.unavailableDates) && data.unavailableDates.length) {
-        a.unavailableDates = [...new Set([...(a.unavailableDates || []), ...data.unavailableDates])];
-        drawCalendar();
-      }
-    })
-    .catch(() => {});
+  /* Live availability — admin-blocked nights plus confirmed bookings — is the
+     same data the booking endpoint checks, so the calendar can no longer offer
+     a night the server would refuse. */
+  const availabilityNote = qs("#availability-note");
+  AvailabilityService.load(a.id).then(result => {
+    if (result.ok) {
+      if (availabilityNote) availabilityNote.hidden = true;
+    } else if (availabilityNote) {
+      availabilityNote.hidden = false;
+      availabilityNote.textContent = "Live availability could not be checked just now — your dates are confirmed again when you book.";
+    }
+    drawCalendar();
+    renderQuote();
+  });
 
-  function validateDates() {
-    if (!inEl.value || !outEl.value) { toast("Please select check-in and check-out dates."); 
-      qs("#calendar-section").scrollIntoView({ behavior: "smooth" }); return false; }
+  /* Always judge dates against a fresh answer, not against whatever happened to
+     be cached when the page opened. */
+  async function ensureLive() {
+    if (AvailabilityService.hasFreshData(a)) return true;
+    const result = await AvailabilityService.load(a.id);
+    return result.ok;
+  }
+
+  async function validateDates() {
+    if (!inEl.value || !outEl.value) {
+      toast("Please select check-in and check-out dates.");
+      qs("#calendar-section").scrollIntoView({ behavior: "smooth" });
+      return false;
+    }
+    const live = await ensureLive();
     const check = AvailabilityService.check(a, inEl.value, outEl.value);
     if (!check.available) { toast(check.reason || "Those dates are unavailable."); return false; }
+    if (!live) toast("We could not re-check availability — your dates are confirmed when you book.");
     return true;
   }
-  qs("#check-availability").onclick = () => {
-    if (validateDates()) toast(`Good news — ${plural(nightsBetween(inEl.value, outEl.value), "night")} available for these dates.`);
+
+  qs("#check-availability").onclick = async () => {
+    if (await validateDates()) {
+      toast(`Good news — ${plural(nightsBetween(inEl.value, outEl.value), "night")} available for these dates.`);
+    }
   };
-  qs("#book-now").onclick = (e) => {
+
+  qs("#book-now").onclick = async (e) => {
+    e.preventDefault();
     const params = new URLSearchParams({ slug: a.slug, guests: guestsEl?.value || "2" });
     if (inEl?.value && outEl?.value) {
-      const check = AvailabilityService.check(a, inEl.value, outEl.value);
-      if (!check.available) { e.preventDefault(); toast(check.reason || "Those dates are unavailable."); return; }
+      if (!(await validateDates())) return;
       params.set("checkIn", inEl.value);
       params.set("checkOut", outEl.value);
     }
-    qs("#book-now").href = `${pageUrl("booking.html")}?${params}`;
+    location.href = `${pageUrl("booking.html")}?${params}`;
   };
 
   /* Mobile booking bar */

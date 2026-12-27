@@ -1,8 +1,17 @@
-# TODO: confirm mosphatluxuryapartment.com is the real domain
+# Private and transactional pages: nothing here is useful in a search result.
 User-agent: *
 Allow: /
+Disallow: /pages/admin.html
 Disallow: /pages/profile.html
+Disallow: /pages/edit-profile.html
 Disallow: /pages/my-bookings.html
 Disallow: /pages/wishlist.html
+Disallow: /pages/booking.html
+Disallow: /pages/booking-success.html
+Disallow: /pages/booking-lookup.html
+Disallow: /pages/login.html
+Disallow: /pages/register.html
+Disallow: /pages/forgot-password.html
 Disallow: /pages/reset-password.html
+
 Sitemap: https://mosphatluxuryapartment.com/sitemap.xml

@@ -2,6 +2,7 @@ import { neon } from "@neondatabase/serverless";
 import crypto from "node:crypto";
 import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
 import { requireAdmin } from "./_lib/auth.mjs";
+import { rateLimit, rejectCrossOrigin } from "./_lib/guard.mjs";
 
 async function ensureTable(sql) {
   await sql`
@@ -18,6 +19,11 @@ async function ensureTable(sql) {
 }
 
 export default async (req) => {
+  const limited = rateLimit(req, { name: "reviews", limit: 5, windowMs: 60 * 60 * 1000 });
+  if (limited) return limited;
+  const crossSite = rejectCrossOrigin(req);
+  if (crossSite) return crossSite;
+
   const dbUrl = getDatabaseUrl();
   if (!dbUrl) return badRequest("DATABASE_URL is not configured.", 500);
   const sql = neon(dbUrl);

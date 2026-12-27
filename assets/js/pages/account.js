@@ -1,7 +1,6 @@
 import { qs, qsa, escapeHtml, pageUrl, assetUrl, todayISO, getParam } from "../utils/helpers.js";
 import { StorageService } from "../services/storage-service.js";
 import { ApiService } from "../services/api-service.js";
-import { BookingService } from "../services/booking-service.js";
 import { ApartmentService } from "../services/apartment-service.js";
 import { propertyGridHTML } from "../components/property-card.js";
 import { formatPrice, formatDate, formatDateTime, plural } from "../utils/formatters.js";
@@ -13,6 +12,7 @@ import { apartmentsReady, onApartmentsChanged, refreshApartments } from "../data
 import { showLoading, showError } from "../components/data-state.js";
 import { friendlyMessage } from "../utils/net.js";
 import { onPage, onPageTeardown } from "../utils/page-scope.js";
+import { SessionService } from "../services/session-service.js";
 
 /* Role-based authentication powered by Neon Auth + Postgres user_profiles. */
 
@@ -30,17 +30,9 @@ loginForm?.addEventListener("submit", async e => {
 
   try {
     await ApiService.authSignIn(email, password);
+    /* The session now belongs to the server; take its word for who we are. */
     const { user } = await ApiService.me();
-    const parts = (user.name || "").trim().split(/\s+/);
-    StorageService.saveProfile({
-      firstName: parts[0] || email.split("@")[0],
-      lastName: parts.slice(1).join(" "),
-      email: user.email,
-      phone: user.phone || "",
-      country: user.country || "Nigeria",
-      role: user.role || "guest",
-    });
-    StorageService.setLoggedIn(true);
+    SessionService.setUser(user);
     toast(user.role === "admin" ? "Welcome back, Admin." : "Welcome back.");
     setTimeout(() => { location.href = pageUrl("profile.html"); }, 450);
   } catch (err) {
@@ -73,8 +65,9 @@ registerForm?.addEventListener("submit", async e => {
 
   try {
     await ApiService.authSignUp(`${firstName} ${lastName}`.trim(), email, password);
-    StorageService.saveProfile({ firstName, lastName, email, phone, country, role: "guest" });
-    StorageService.setLoggedIn(true);
+    /* Ask the server who we are now, rather than assuming the sign-up response. */
+    const { user } = await ApiService.me().catch(() => ({ user: null }));
+    SessionService.setUser(user || { name: `${firstName} ${lastName}`.trim(), email, phone, country, role: "guest" });
     toast("Account created.");
     setTimeout(() => { location.href = pageUrl("profile.html"); }, 500);
   } catch (err) {
@@ -172,7 +165,7 @@ if (profileRoot) {
         <dt>Phone</dt><dd>${escapeHtml(profile.phone || "Not added")}</dd>
         <dt>Country</dt><dd>${escapeHtml(profile.country || "Nigeria")}</dd>
         <dt>Wishlist</dt><dd>${plural(StorageService.getWishlist().length, "saved apartment")}</dd>
-        <dt>Bookings</dt><dd>${plural(BookingService.getGuestBookings().length, "booking")}</dd>
+        <dt>Bookings</dt><dd data-bookings-count>—</dd>
       </dl>
       <div style="display:flex;gap:.7rem;margin-top:1.8rem;flex-wrap:wrap">
         ${isAdmin ? `<a class="btn btn-primary" data-no-spa href="${pageUrl("admin.html")}">Admin Dashboard</a>` : ""}
@@ -186,25 +179,26 @@ if (profileRoot) {
     </div>
     ${installAppCardHTML()}`;
     initInstallAppCard(profileRoot);
+    fillBookingCount(profileRoot, profile.email);
     qs("#logout-btn").onclick = async () => {
       try { await ApiService.authSignOut(); } catch {}
-      StorageService.setLoggedIn(false);
+      SessionService.clear();
       toast("Logged out.");
       setTimeout(() => location.href = "../index.html", 500);
     };
   };
 
   const cached = StorageService.getProfile();
-  if (StorageService.isLoggedIn() && cached) {
-    renderProfile(cached);
-  } else {
-    profileRoot.innerHTML = `<div class="empty-state"><h3>You are not logged in</h3>
-      <p>Log in to see your profile, bookings and wishlist.</p>
-      <a class="btn btn-primary" href="${pageUrl("login.html")}">Log in</a></div>`;
-  }
+  if (cached) renderProfile(cached);
 
   ApiService.me().then(({ user }) => {
-    if (!user) return;
+    if (!user) {
+      SessionService.clear();
+      profileRoot.innerHTML = `<div class="empty-state"><h3>You are not logged in</h3>
+        <p>Log in to see your profile, bookings and wishlist.</p>
+        <a class="btn btn-primary" href="${pageUrl("login.html")}">Log in</a></div>`;
+      return;
+    }
     const parts = (user.name || "").trim().split(/\s+/);
     const fresh = {
       firstName: parts[0] || user.email.split("@")[0],
@@ -214,10 +208,17 @@ if (profileRoot) {
       country: user.country || "Nigeria",
       role: user.role || "guest",
     };
-    StorageService.saveProfile(fresh);
-    StorageService.setLoggedIn(true);
+    SessionService.setUser(user);
     renderProfile(fresh);
-  }).catch(() => {});
+  }).catch(() => {
+    /* The request failed (offline / server down): say so instead of silently
+       showing a cached profile as if it were current. */
+    if (!cached) {
+      profileRoot.innerHTML = `<div class="empty-state"><h3>We could not load your profile</h3>
+        <p>Check your connection and reload the page.</p>
+        <a class="btn btn-primary" href="${pageUrl("profile.html")}">Try again</a></div>`;
+    }
+  });
 }
 
 /* Edit profile */
@@ -290,21 +291,23 @@ if (bookingsRoot) {
     };
   };
 
+  /* Every booking lives in Postgres. This used to merge in a copy kept in the
+     browser, which could hold a status the server had already changed. */
   async function loadServerBookings() {
     const profile = StorageService.getProfile();
-    if (!StorageService.isLoggedIn() || !profile?.email) return [];
+    const email = profile?.email || SessionService.current().user?.email || "";
+    if (!email) return { rows: [], error: null, signedOut: true };
     try {
-      const res = await ApiService.lookupBooking({ email: profile.email });
-      return (res.bookings || []).map(normalizeServerBooking);
-    } catch { return []; }
+      const res = await ApiService.lookupBooking({ email });
+      return { rows: (res.bookings || []).map(normalizeServerBooking), error: null, signedOut: false };
+    } catch (err) {
+      return { rows: [], error: err, signedOut: err?.status === 401 };
+    }
   }
 
   function render() {
     const today = todayISO();
-    const local = BookingService.getGuestBookings();
-    // Server rows win (they hold the real paid_at), local rows fill the gaps.
-    const seen = new Set(serverBookings.map(b => String(b.reference).toUpperCase()));
-    const all = [...serverBookings, ...local.filter(b => !seen.has(String(b.reference).toUpperCase()))];
+    const all = serverBookings;
     const groups = {
       upcoming: all.filter(b => b.status !== "cancelled" && b.checkOut >= today),
       past: all.filter(b => b.status !== "cancelled" && b.checkOut < today),
@@ -318,10 +321,9 @@ if (bookingsRoot) {
     renderedBookings = list;
     bookingsRoot.innerHTML = list.length ? list.map(b => {
       const a = ApartmentService.getById(b.apartmentId);
-      const isStored = StorageService.getBookings().some(x => x.reference === b.reference);
       const mineOnServer = Boolean(b.fromServer && profileEmail
         && String(b.guest?.email || "").toLowerCase() === profileEmail);
-      const canCancel = tab === "upcoming" && (isStored || mineOnServer);
+      const canCancel = tab === "upcoming" && mineOnServer;
       return `<article class="card booking-row" style="margin-bottom:1rem">
         ${a?.images?.[0] ? `<img src="${assetUrl(a.images[0].src)}" alt="${escapeHtml(a.images[0].alt)}" loading="lazy">` : `<div></div>`}
         <div>
@@ -351,7 +353,7 @@ if (bookingsRoot) {
       const booking = renderedBookings.find(b => b.reference === reference) || {};
       const email = String(booking.guest?.email || profileEmail || "").trim();
 
-      if (booking.fromServer && !email) {
+      if (!booking.fromServer || !email) {
         toast("Sign in with the email you booked with, or message us on WhatsApp to cancel.");
         return;
       }
@@ -366,15 +368,9 @@ if (bookingsRoot) {
       btn.textContent = "Cancelling…";
 
       try {
-        if (email) {
-          await ApiService.cancelBooking({ reference, email });
-          serverBookings = serverBookings.map(b =>
-            b.reference === reference ? { ...b, status: "cancelled" } : b);
-        }
-        /* Keep the browser's copy in step with the server. */
-        if (StorageService.getBookings().some(b => b.reference === reference)) {
-          StorageService.updateBooking(reference, { status: "cancelled" });
-        }
+        await ApiService.cancelBooking({ reference, email });
+        serverBookings = serverBookings.map(b =>
+          b.reference === reference ? { ...b, status: "cancelled" } : b);
         toast("Booking cancelled.");
         render();
       } catch (err) {
@@ -385,12 +381,43 @@ if (bookingsRoot) {
     });
   }
   qsa("[data-booking-tab]").forEach(b => b.onclick = () => { tab = b.dataset.bookingTab; render(); });
-  render();
-  loadServerBookings().then(rows => {
-    if (!rows.length) return;
-    serverBookings = rows;
+
+  async function start() {
+    showLoading(bookingsRoot, "Loading your bookings…");
+    const result = await loadServerBookings();
+    if (result.error && !result.signedOut) {
+      showError(bookingsRoot, {
+        title: "We could not load your bookings",
+        message: friendlyMessage(result.error),
+        onRetry: () => start(),
+      });
+      return;
+    }
+    bookingsRoot.removeAttribute("aria-busy");
+    if (result.signedOut) {
+      bookingsRoot.innerHTML = `<div class="empty-state"><h3>Sign in to see your bookings</h3>
+        <p>Your stays, receipts and cancellations live in your account.</p>
+        <a class="btn btn-primary" href="${pageUrl("login.html")}">Log in</a></div>`;
+      return;
+    }
+    serverBookings = result.rows;
     render();
-  });
+  }
+  start();
+}
+
+/* The profile card says how many stays the guest has. That number can only come
+   from the server, so it is filled in when it arrives (and left as "—" if it
+   cannot be fetched, rather than showing a made-up zero). */
+async function fillBookingCount(root, email) {
+  const slot = root.querySelector("[data-bookings-count]");
+  if (!slot || !email) return;
+  try {
+    const res = await ApiService.lookupBooking({ email });
+    slot.textContent = plural((res.bookings || []).length, "booking");
+  } catch {
+    slot.textContent = "—";
+  }
 }
 
 /* Wishlist */
