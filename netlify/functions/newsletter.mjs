@@ -6,6 +6,7 @@ import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
 import { requireAdmin } from "./_lib/auth.mjs";
 import { rateLimit, rejectCrossOrigin } from "./_lib/guard.mjs";
 import { isEmail, normalizeEmail } from "./_lib/validate.mjs";
+import { recordActivity } from "./_lib/activity.mjs";
 
 async function ensureTable(sql) {
   await sql`
@@ -43,6 +44,15 @@ export default async (req) => {
         ON CONFLICT (email) DO NOTHING
         RETURNING email
       `;
+      if (rows.length) {
+        await recordActivity(sql, {
+          type: "newsletter",
+          detail: `Newsletter sign-up · ${email}`,
+          path: "/",
+          actorEmail: email,
+          meta: { source },
+        });
+      }
       return json({ ok: true, alreadySubscribed: rows.length === 0 });
     }
 

@@ -2,6 +2,7 @@ import { qs, qsa, escapeHtml, getParam, pageUrl, assetUrl, todayISO, nightsBetwe
 import { ApartmentService } from "../services/apartment-service.js";
 import { LocationService } from "../services/location-service.js";
 import { AvailabilityService } from "../services/availability-service.js";
+import { ActivityService } from "../services/activity-service.js";
 import { StorageService } from "../services/storage-service.js";
 import { AMENITIES } from "../data/amenities.js";
 import { REVIEWS } from "../data/reviews.js";
@@ -32,6 +33,8 @@ if (!apartment) {
 } else {
   const a = apartment;
   const location = LocationService.getById(a.locationId);
+  /* An apartment was opened: the owner wants to see which ones get looked at. */
+  ActivityService.view(a);
   document.title = `${a.name} — ${a.neighbourhood}, ${a.city} | ${CONFIG.businessName}`;
   qs('meta[name="description"]')?.setAttribute("content",
     `${a.propertyType} in ${a.neighbourhood}, ${a.city}. Sleeps ${a.maxGuests}. ${formatPrice(a.pricePerNight)} per night.`);
