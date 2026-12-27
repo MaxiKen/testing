@@ -13,6 +13,7 @@ import { showLoading, showError } from "../components/data-state.js";
 import { friendlyMessage } from "../utils/net.js";
 import { onPage, onPageTeardown } from "../utils/page-scope.js";
 import { SessionService } from "../services/session-service.js";
+import { ActivityService } from "../services/activity-service.js";
 
 /* Role-based authentication powered by Neon Auth + Postgres user_profiles. */
 
@@ -33,6 +34,7 @@ loginForm?.addEventListener("submit", async e => {
     /* The session now belongs to the server; take its word for who we are. */
     const { user } = await ApiService.me();
     SessionService.setUser(user);
+    ActivityService.login(user?.email || email);
     toast(user.role === "admin" ? "Welcome back, Admin." : "Welcome back.");
     setTimeout(() => { location.href = pageUrl("profile.html"); }, 450);
   } catch (err) {
@@ -68,6 +70,7 @@ registerForm?.addEventListener("submit", async e => {
     /* Ask the server who we are now, rather than assuming the sign-up response. */
     const { user } = await ApiService.me().catch(() => ({ user: null }));
     SessionService.setUser(user || { name: `${firstName} ${lastName}`.trim(), email, phone, country, role: "guest" });
+    ActivityService.signup(email);
     toast("Account created.");
     setTimeout(() => { location.href = pageUrl("profile.html"); }, 500);
   } catch (err) {
@@ -181,6 +184,7 @@ if (profileRoot) {
     initInstallAppCard(profileRoot);
     fillBookingCount(profileRoot, profile.email);
     qs("#logout-btn").onclick = async () => {
+      ActivityService.logout();
       try { await ApiService.authSignOut(); } catch {}
       SessionService.clear();
       toast("Logged out.");

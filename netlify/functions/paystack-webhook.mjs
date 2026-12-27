@@ -1,4 +1,5 @@
 import { neon } from "@neondatabase/serverless";
+import { recordActivity } from "./_lib/activity.mjs";
 import crypto from "node:crypto";
 import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
 
@@ -50,6 +51,12 @@ export default async (req) => {
             WHERE (UPPER(reference) = UPPER(${bookingRef}) OR notes LIKE ${"%[paystack_ref:" + reference + "]%"})
               AND (total_amount IS NULL OR ${paidAmountNaira} >= total_amount)
           `;
+          await recordActivity(sql, {
+            type: "payment",
+            detail: `Paid ${tx.currency || "NGN"} ${paidAmountNaira.toLocaleString("en-NG")} · ${bookingRef} (webhook)`,
+            path: "/api/paystack/webhook",
+            meta: { reference, bookingReference: bookingRef, amount: paidAmountNaira, currency: tx.currency || "NGN", source: "webhook" },
+          });
         } else {
           await sql`
             UPDATE bookings

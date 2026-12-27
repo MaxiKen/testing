@@ -67,6 +67,7 @@ HTML file plus one page script — never two places.
 | Sign in, register, reset a password | `/api/auth/*` (Neon Auth) |
 | Published reviews | `GET /api/reviews` |
 | Newsletter, uploads | `POST /api/newsletter`, `POST /api/upload`, `GET /api/media` |
+| Activity log (admin only to read) | `POST`/`GET`/`DELETE /api/activity` |
 
 Availability, prices and "is this night free" are decided **on the server** and
 the calendar only displays the answer. A failed check is shown as "we could not
@@ -85,17 +86,29 @@ that both the booking endpoint and the availability query use.
 
 | Where | What |
 |---|---|
-| **Admin panel** (`/pages/admin.html`) | Apartments, prices, photos, videos, blocked nights, reviews, users, site settings |
+| **Admin panel** (`/pages/admin.html`) | Apartments, prices, photos, videos, blocked nights, reviews, users, site settings, the **Activity Log** (who signed in, what they searched, which apartment they opened, who paid — with filters and CSV export) |
 | `data/site.json` | Defaults for phone, email, address, socials, navigation (Admin's Site Settings win) |
 | `data/amenities.json` | The amenity list and property types |
 | `data/notice.json` | The top notice bar |
 | `assets/css/variables.css` | Colours, fonts, spacing, radii, shadows, z-index |
 | `assets/js/config.js` | Business name, currency, page size, booking defaults |
 
+### Who visited, and what they did
+
+The **Activity Log** tab records one row per event — sign-in, search, apartment
+view, booking, payment, cancellation — with **date and time, user, activity type
+and activity**. Guests count too: an anonymous visitor who searched is a lead,
+and the row says so. Rows are written server-side from the session (the browser
+never names a user), identical events within two seconds are collapsed, and a
+failed write never breaks the page or the payment it came from. Reading the log
+is admin-only, and an unauthenticated request is refused before the database is
+touched. See [docs/activity-log.md](docs/activity-log.md).
+
 Blog-length explanations live in `docs/`:
 [payments](docs/payments.md) · [caching and updates](docs/caching-and-updates.md) ·
 [reliability](docs/reliability.md) · [the home page](docs/home-page.md) ·
-[install as an app](docs/install-as-app.md).
+[install as an app](docs/install-as-app.md) ·
+[the activity log](docs/activity-log.md).
 
 ## Generated files
 
