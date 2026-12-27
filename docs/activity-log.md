@@ -60,6 +60,15 @@ summary cards (sign-ins, searches, views, payments). The admin check runs
 *before* the database is touched, so an unauthenticated request is refused
 without the function creating tables or opening a connection.
 
+One request is one round trip. The rows, the total and the summary counts come
+back from a single statement (`COUNT(*) OVER ()` and `FILTER (WHERE …) OVER ()`),
+and the table is created once per function instance rather than before every
+read — seven sequential database hops used to be able to outlast the function's
+time limit, and a function the platform kills answers with an empty `502` that
+the panel can only show as "Request failed (502)". If the log really cannot be
+read, the endpoint answers `503` with a sentence and a code, and the panel shows
+that sentence with a retry.
+
 In the panel, the search box looks at the user's name, their email and the
 activity sentence; the type and date filters narrow the same query; **Export CSV**
 downloads the page you are looking at. `DELETE /api/activity?before=YYYY-MM-DD`

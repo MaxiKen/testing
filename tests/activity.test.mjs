@@ -29,11 +29,15 @@ import { fakeRequest, mockFetch, setupDom } from "./helpers/env.mjs";
    test can see whether the database was touched at all. */
 function sqlSpy({ fail = false } = {}) {
   const calls = [];
-  const sql = async (strings, ...values) => {
-    calls.push({ text: strings.join("?"), values });
+  const record = (text, values) => {
+    calls.push({ text, values });
     if (fail) throw new Error("database is down");
     return [];
   };
+  const sql = async (strings, ...values) => record(strings.join("?"), values);
+  /* The read paths use sql.query(text, params) — plain $1 placeholders — so the
+     spy has to speak both. */
+  sql.query = async (text, params = []) => record(text, params);
   return { sql, calls };
 }
 
@@ -236,4 +240,93 @@ test("the admin page has an Activity Log tab with the four requested columns", (
   for (const column of ["Date &amp; time", "User", "Activity type", "Activity or interest"]) {
     assert.ok(header.includes(column), `missing column: ${column}`);
   }
+});
+
+/* ---------- the SQL is built here, so it can be checked here ---------- */
+
+test("an unfiltered read never touches a date cast or a type comparison", async () => {
+  const { buildListQuery } = await import("../netlify/functions/_lib/activity.mjs");
+  const { text, params } = buildListQuery({});
+  /* Two FILTER (WHERE …) clauses belong to the SELECT list; what must be absent
+     is a WHERE on the table itself. */
+  assert.ok(!/FROM activity_log\s+WHERE/.test(text), "no WHERE when nothing is filtered");
+  assert.ok(!/::date/.test(text), "no date cast without a date");
+  assert.deepEqual(params, [50, 0], "only LIMIT and OFFSET are passed");
+
+  /* The old query compared an empty string with a date column, which a real
+     database rejects with `invalid input syntax for type date: ""`. */
+  const unfiltered = buildListQuery({ type: "all", q: "", from: "", to: "" });
+  assert.ok(!/::date/.test(unfiltered.text));
+  assert.deepEqual(unfiltered.params, [50, 0]);
+});
+
+test("filters become placeholders in a predictable order", async () => {
+  const { buildListQuery } = await import("../netlify/functions/_lib/activity.mjs");
+  const { text, params } = buildListQuery({ type: " Payment ", q: " ada ", from: "2026-12-01", to: "2026-12-31", limit: 25, offset: 50 });
+
+  assert.deepEqual(params, ["payment", "%ada%", "2026-12-01", "2026-12-31", 25, 50]);
+  assert.match(text, /type = \$1/);
+  assert.equal((text.match(/\$2/g) || []).length, 3, "one search term, three columns");
+  assert.match(text, /created_at >= \$3::date/);
+  assert.match(text, /LIMIT \$5 OFFSET \$6/);
+  /* Rows, total and the four counts in one statement. */
+  assert.match(text, /COUNT\(\*\) OVER \(\)/);
+  assert.match(text, /FILTER \(WHERE type = 'payment'\) OVER \(\)/);
+});
+
+test("a nonsense filter is ignored instead of breaking the page", async () => {
+  const { buildListQuery } = await import("../netlify/functions/_lib/activity.mjs");
+  const { text, params } = buildListQuery({ type: "not-a-type", from: "yesterday", to: "2026-13-45", limit: 9999, offset: -5 });
+  assert.ok(!/FROM activity_log\s+WHERE/.test(text));
+  assert.deepEqual(params, [200, 0], "limit clamps to 200, offset to 0");
+});
+
+test("the summary comes from the same statement as the rows", async () => {
+  const { summarise, buildCountQuery } = await import("../netlify/functions/_lib/activity.mjs");
+  assert.deepEqual(
+    summarise([{ total_count: "12", login_count: 3, search_count: 4, payment_count: 1, view_count: 5 }]),
+    { total: 12, logins: 3, searches: 4, payments: 1, views: 5 }
+  );
+  assert.deepEqual(summarise([], 7), { total: 7, logins: 0, searches: 0, payments: 0, views: 0 });
+  assert.deepEqual(buildCountQuery({ type: "login" }).params, ["login"]);
+});
+
+test("one page of the log costs one query, not two", async () => {
+  const { readActivity } = await import("../netlify/functions/_lib/activity.mjs");
+  const calls = [];
+  const sql = async (strings, ...values) => { calls.push(strings.join("?")); return []; };
+  sql.query = async (text, params = []) => {
+    calls.push(text);
+    return [{ id: "1", type: "login", total_count: 31, login_count: 9, search_count: 2, payment_count: 1, view_count: 4 }];
+  };
+
+  const result = await readActivity(sql, { limit: 50, offset: 0 });
+  /* One CREATE TABLE … (plus its two indexes, only on the first call) and one
+     SELECT: the total is a window count on the same rows. */
+  assert.equal(calls.filter(t => /^\s*SELECT/.test(t)).length, 1, "a single select");
+  assert.equal(result.summary.total, 31);
+  assert.equal(result.summary.logins, 9);
+  assert.equal(result.rows.length, 1);
+  assert.equal(result.limit, 50);
+});
+
+test("a read that meets a missing table creates it and tries again", async () => {
+  const { readActivity } = await import("../netlify/functions/_lib/activity.mjs");
+  let selects = 0;
+  let creates = 0;
+  const sql = async strings => {
+    creates += 1;
+    assert.match(strings.join("?"), /CREATE (TABLE|INDEX)/);
+    return [];
+  };
+  sql.query = async () => {
+    selects += 1;
+    if (selects === 1) throw Object.assign(new Error('relation "activity_log" does not exist'), { code: "42P01" });
+    return [{ id: "1", type: "view", total_count: 1, login_count: 0, search_count: 0, payment_count: 0, view_count: 1 }];
+  };
+
+  const result = await readActivity(sql, {});
+  assert.equal(result.summary.views, 1);
+  assert.equal(selects, 2, "the read is retried once");
+  assert.ok(creates >= 3, "the table and its indexes are created once");
 });

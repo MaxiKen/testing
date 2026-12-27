@@ -4,6 +4,7 @@ import { SessionService } from "../services/session-service.js";
 import { toast } from "../components/notifications.js";
 import { confirmModal } from "../components/modal.js";
 import { formatDateTime } from "../utils/formatters.js";
+import { friendlyMessage } from "../utils/net.js";
 
 const gateEl = qs("#admin-gate");
 const appEl = qs("#admin-app");
@@ -545,9 +546,11 @@ async function loadLogs({ keepOffset = false } = {}) {
     logTypeOptions(res.types);
     renderLogs();
   } catch (err) {
+    /* "Request failed (502)" is not something anyone can act on: say what
+       happened in words, and keep the retry. */
     wrap.innerHTML = `<div class="empty-state">
       <h3>We could not load the activity log</h3>
-      <p>${escapeHtml(err.message || "Please try again.")}</p>
+      <p>${escapeHtml(friendlyMessage(err, "The activity log could not be read."))}</p>
       <button class="btn btn-outline btn-sm" type="button" data-log-retry>Try again</button>
     </div>`;
     qs("[data-log-retry]")?.addEventListener("click", () => loadLogs());
