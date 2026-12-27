@@ -149,15 +149,61 @@ function normalizeRelativeUrls(main, targetUrl) {
   });
 }
 
+/* Which script makes this page work?
+
+   Every page carries two module scripts: the shell (app.js, already running) and
+   its own page script. On a soft navigation only the page script is imported
+   again, with a new `?spa=` query so the module re-executes against the swapped
+   <main>.
+
+   This matcher used to look for "assets/js/pages/<name>.js" — the *source*
+   path — while the pages actually load "assets/js/bundles/pages/<name>.js".
+   The two never matched, so no page script ran after any soft navigation: the
+   destination's static markup stayed exactly as it is in the HTML, which for
+   the data pages is a "Loading…" spinner. The apartment page sat on
+   "Loading apartment…" until the guest refreshed, and every other page's
+   behaviour (filters, calendar, forms, booking) silently did nothing.
+
+   Now it accepts the bundle path or the source path, and falls back to "any
+   module script that is not the shell" so a future rename cannot bring the same
+   bug back. */
+const SHELL_SCRIPT = /\/assets\/js\/(?:bundles\/)?app\.js(?:[?#]|$)/;
+const PAGE_SCRIPT = /\/assets\/js\/(?:bundles\/)?pages\/[^/?#]+\.js(?:[?#]|$)/;
+
+export function findPageScriptSrc(doc) {
+  const scripts = [...doc.querySelectorAll('script[type="module"][src]')];
+  const srcOf = el => el.getAttribute("src") || "";
+  const pageScript = scripts.find(el => PAGE_SCRIPT.test(srcOf(el)))
+    || scripts.find(el => !SHELL_SCRIPT.test(srcOf(el)));
+  return pageScript ? srcOf(pageScript) : "";
+}
+
+/* Returns "loaded" | "none" | "failed". "none" is a page with no page-level
+   script (nothing to run, the swap stands); anything else that cannot run falls
+   back to a real page load, because a page that never initialises is worse than
+   a slow one. */
 function loadPageScript(newDoc, targetUrl, seq) {
-  const scripts = [...newDoc.querySelectorAll('script[type="module"][src]')];
-  const pageScript = scripts.find(s => /assets\/js\/pages\/.+\.js/.test(s.getAttribute("src") || ""));
-  if (!pageScript) return;
+  const src = findPageScriptSrc(newDoc);
+  if (!src) return "none";
+
+  let absUrl;
   try {
-    const absUrl = new URL(pageScript.getAttribute("src"), targetUrl.href);
-    absUrl.searchParams.set("spa", String(seq));
-    import(absUrl.href).catch(err => console.warn("Page script load failed:", err));
-  } catch {}
+    absUrl = new URL(src, targetUrl.href);
+  } catch {
+    location.assign(targetUrl.href);
+    return "failed";
+  }
+
+  /* A fresh URL per navigation: ESM caches by URL, so without the query the
+     second visit to the same page would not run its script again. */
+  absUrl.searchParams.set("spa", String(seq));
+
+  import(absUrl.href).catch(err => {
+    console.warn("Page script failed to load — reloading the page:", err);
+    location.assign(targetUrl.href);
+    return "failed";
+  });
+  return "loaded";
 }
 
 async function performNavigation(url, { push = true } = {}) {
@@ -194,7 +240,7 @@ async function performNavigation(url, { push = true } = {}) {
       /* The new page's own lifetime starts here, before any of its script runs. */
       beginPageScope();
       rebindMainHooks(newMain);
-      loadPageScript(newDoc, url, seq);
+      if (loadPageScript(newDoc, url, seq) === "failed") return;
 
       // Remove page-scoped fixed bars (e.g. apartment mobile booking bar)
       qsa(".mobile-booking-bar").forEach(el => el.remove());
