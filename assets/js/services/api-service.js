@@ -224,6 +224,20 @@ export const ApiService = {
     });
   },
 
+  /* Admin → Activity log: filtered server-side, paginated server-side. */
+  listActivity(params = {}) {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) {
+      if (value !== "" && value != null) query.set(key, String(value));
+    }
+    const qs = query.toString();
+    return request(`/api/activity${qs ? `?${qs}` : ""}`);
+  },
+
+  clearActivityBefore(date) {
+    return request(`/api/activity?before=${encodeURIComponent(date)}`, { method: "DELETE" });
+  },
+
   paystackInit(payload) {
     return request("/api/paystack-init", {
       method: "POST",
