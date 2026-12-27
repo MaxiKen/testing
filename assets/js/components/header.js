@@ -1,8 +1,22 @@
 import { CONFIG } from "../config.js";
 import { pageUrl, homeUrl, basePath, escapeHtml } from "../utils/helpers.js";
 import { StorageService } from "../services/storage-service.js";
+import { SessionService } from "../services/session-service.js";
 
-function headerData(){const here=location.pathname.split("/").pop()||"index.html";const loggedIn=StorageService.isLoggedIn();const profile=StorageService.getProfile();return{here,loggedIn,accountHref:pageUrl(loggedIn?"profile.html":"login.html"),accountLabel:loggedIn?(profile?.firstName||"Profile"):"Log in",whatsappUrl:`https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(CONFIG.whatsappMessage)}`};}
+/* The signed-in state comes from SessionService, i.e. from the server session
+   with a cached hint while /api/me is in flight — never from a stale local
+   flag alone. */
+function headerData(){const here=location.pathname.split("/").pop()||"index.html";const loggedIn=SessionService.isSignedIn();return{here,loggedIn,accountHref:pageUrl(loggedIn?"profile.html":"login.html"),accountLabel:loggedIn?SessionService.displayName():"Log in",whatsappUrl:`https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(CONFIG.whatsappMessage)}`};}
+
+/* Repaint just the account bits, so a session check can correct the header
+   without rebuilding it (and without closing the menu). */
+export function updateAccountState(root=document){
+  const signedIn=SessionService.isSignedIn();
+  const label=signedIn?SessionService.displayName():"Log in";
+  const href=pageUrl(signedIn?"profile.html":"login.html");
+  root.querySelectorAll("[data-account-link]").forEach(el=>{el.textContent=label;el.setAttribute("href",href);});
+  root.querySelectorAll("[data-my-bookings]").forEach(el=>{el.hidden=!signedIn;});
+}
 /* The mobile menu has exactly one open/closed state, written here and nowhere
    else, so the panel, the icon, the label and aria-expanded cannot drift apart. */
 function applyMenuState(header,open){
@@ -83,7 +97,7 @@ export function updateWishlistCount(){const n=StorageService.getWishlist().lengt
 
 /* Single-row compact luxury header */
 export function renderHeader(el){if(!el)return;const d=headerData();
- const links=CONFIG.nav.map(n=>`<a href="${n.root?homeUrl():pageUrl(n.page)}" class="${d.here===n.page?"active":""}">${n.label}</a>`).join("");
+ const links=CONFIG.nav.map(n=>`<a href="${n.root?homeUrl():pageUrl(n.page)}" class="${d.here===n.page?"active":""}"${d.here===n.page?' aria-current="page"':""}>${n.label}</a>`).join("");
  el.className="site-header header-compact";
  el.innerHTML=`
   <div class="container compact-header-row">
@@ -91,9 +105,9 @@ export function renderHeader(el){if(!el)return;const d=headerData();
     <nav class="compact-nav" aria-label="Main navigation">${links}</nav>
     <div class="header-actions compact-actions">
       <a class="icon-btn" href="${pageUrl("wishlist.html")}" aria-label="Wishlist">♡<span class="count-dot" data-wishlist-count hidden>0</span></a>
-      <a class="masthead-account" href="${d.accountHref}">${escapeHtml(d.accountLabel)}</a>
+      <a class="masthead-account" data-account-link href="${d.accountHref}">${escapeHtml(d.accountLabel)}</a>
       <button class="menu-toggle" data-menu-toggle aria-label="Open menu" aria-expanded="false" aria-controls="mobile-nav">☰</button>
     </div>
   </div>
-  <nav class="container mobile-nav masthead-mobile-nav" id="mobile-nav" data-mobile-nav aria-label="Mobile navigation">${links}<a href="${pageUrl("wishlist.html")}">Wishlist</a><a href="${d.accountHref}">${escapeHtml(d.accountLabel)}</a>${d.loggedIn?`<a href="${pageUrl("my-bookings.html")}">My bookings</a>`:""}<a href="${d.whatsappUrl}" target="_blank" rel="noopener">WhatsApp ${escapeHtml(CONFIG.phone)}</a></nav>`;
+  <nav class="container mobile-nav masthead-mobile-nav" id="mobile-nav" data-mobile-nav aria-label="Mobile navigation">${links}<a href="${pageUrl("wishlist.html")}">Wishlist</a><a data-account-link href="${d.accountHref}">${escapeHtml(d.accountLabel)}</a><a data-my-bookings href="${pageUrl("my-bookings.html")}" ${d.loggedIn?"":"hidden"}>My bookings</a><a href="${d.whatsappUrl}" target="_blank" rel="noopener">WhatsApp ${escapeHtml(CONFIG.phone)}</a></nav>`;
  wireMenu(el);}

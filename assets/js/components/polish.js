@@ -1,32 +1,20 @@
-/* Accessibility labels and WhatsApp hand-off (until a backend is connected). */
-import { CONFIG } from "../config.js";
-import { APARTMENTS } from "../data/apartments.js";
-import { BookingService } from "../services/booking-service.js";
+/* Small accessibility polish that every page gets.
 
-const wa = text => `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(text)}`;
-function waButton(text, label) {
-  const a = Object.assign(document.createElement("a"), { className: "btn btn-primary wa-next", href: wa(text), target: "_blank", rel: "noopener", textContent: label });
-  return a;
-}
+   It used to also add a "send your request on WhatsApp" button to the booking
+   receipt, built from a copy of the booking kept in this browser. Bookings are
+   only in Postgres now, and the owner is notified from the booking flow itself,
+   so that second, browser-shaped copy is gone. */
 
 let n = 0;
 function linkLabels() {
   document.querySelectorAll("label:not([for])").forEach(label => {
     if (label.control) return;
-    const field = label.parentElement.querySelector("input,select,textarea");
+    const field = label.parentElement?.querySelector("input,select,textarea");
     if (!field) return;
     field.id ||= `field-${++n}`;
     label.htmlFor = field.id;
   });
 }
+
 linkLabels();
 new MutationObserver(linkLabels).observe(document.body, { childList: true, subtree: true });
-
-const success = document.querySelector("#booking-success-root");
-const booking = success && BookingService.getByReference(new URLSearchParams(location.search).get("ref") || "");
-if (booking) {
-  const apartment = APARTMENTS.find(a => a.id === booking.apartmentId);
-  const g = booking.guest;
-  success.before(waButton(`Booking request ${booking.reference}\n${apartment?.name || ""}\nCheck-in: ${booking.checkIn}\nCheck-out: ${booking.checkOut}\nAdults: ${booking.adults}, children: ${booking.children}\nName: ${g.firstName} ${g.lastName}\nPhone: ${g.phone}${booking.specialRequests ? "\nRequests: " + booking.specialRequests : ""}`,
-    "One more step: send your request on WhatsApp"));
-}

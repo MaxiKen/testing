@@ -1,6 +1,6 @@
 import { qs, qsa, escapeHtml, pageUrl } from "../utils/helpers.js";
 import { ApiService } from "../services/api-service.js";
-import { StorageService } from "../services/storage-service.js";
+import { SessionService } from "../services/session-service.js";
 import { toast } from "../components/notifications.js";
 import { confirmModal } from "../components/modal.js";
 import { formatDateTime } from "../utils/formatters.js";
@@ -557,7 +557,7 @@ function bindEvents() {
   };
   qs("#admin-logout-btn").onclick = async () => {
     try { await ApiService.authSignOut(); } catch {}
-    StorageService.setLoggedIn(false);
+    SessionService.clear();
     location.href = "../index.html";
   };
 

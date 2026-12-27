@@ -1,6 +1,14 @@
 import { badRequest, getAuthConfig, json } from "./_lib/env.mjs";
+import { rateLimit, rejectCrossOrigin } from "./_lib/guard.mjs";
 
 export default async (req) => {
+  /* Password guessing: 30 attempts per 10 minutes from one address. Well above
+     what a person needs, well below what a script wants. */
+  const limited = rateLimit(req, { name: "auth", limit: 30, windowMs: 10 * 60 * 1000 });
+  if (limited) return limited;
+  const crossSite = rejectCrossOrigin(req);
+  if (crossSite) return crossSite;
+
   const { baseUrl } = getAuthConfig();
   if (!baseUrl) return badRequest("NEON_AUTH_BASE_URL is not configured.", 500);
 

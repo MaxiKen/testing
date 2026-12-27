@@ -1,7 +1,7 @@
 import { escapeHtml, pageUrl, assetUrl } from "../utils/helpers.js";
 import { formatPrice, plural } from "../utils/formatters.js";
 import { StorageService } from "../services/storage-service.js";
-import { sized } from "../utils/image-size.js";
+import { sized, responsive } from "../utils/image-size.js";
 /* Apartment card with its own photo carousel + thumbnails. */
 export function propertyCardHTML(a) {
   const saved = StorageService.isWishlisted(a.id);
@@ -12,7 +12,7 @@ export function propertyCardHTML(a) {
   const detailsUrl = `${pageUrl("apartment-details.html")}?slug=${encodeURIComponent(a.slug)}`;
   return `<article class="property-card" data-card-gallery="${encodedGallery}" data-card-index="0">
     <div class="property-media">
-      <a href="${detailsUrl}" aria-label="View ${escapeHtml(a.name)}">${img ? `<img data-card-image src="${escapeHtml(img.src)}" alt="${escapeHtml(img.alt)}" loading="lazy">` : `<div class="empty-state">No photo yet</div>`}</a>
+      <a href="${detailsUrl}" aria-label="View ${escapeHtml(a.name)}">${img ? `<img data-card-image src="${escapeHtml(img.src)}" alt="${escapeHtml(img.alt)}" loading="lazy" decoding="async"${responsive(img.src, { sizes: "(max-width: 700px) 100vw, (max-width: 1100px) 50vw, 33vw" })}>` : `<div class="empty-state">No photo yet</div>`}</a>
       ${a.featured ? `<span class="badge featured-badge">Featured</span>` : ""}
       ${a.videos?.length ? `<span class="video-badge">▶ Video tour</span>` : ""}
       <button class="wishlist-btn ${saved ? "active" : ""}" data-wishlist="${a.id}" aria-label="${saved ? "Remove from" : "Save to"} wishlist" aria-pressed="${saved}">${saved ? "♥" : "♡"}</button>

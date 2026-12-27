@@ -1,0 +1,48 @@
+# Every push and every pull request runs the same checks locally and here:
+# nothing is deployed on a guess.
+#
+#   npm test    the whole suite (dates, guards, services in jsdom, the site itself)
+#   npm run check  the site checks alone: links, icons, headers, parsing, imports
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The whole repository, as the browser would receive it: every script and
+      # function parses, every internal link and asset exists, every page has a
+      # title, an icon and a 404 that returns 404.
+      - name: Check the site
+        run: npm run check
+
+      # The behaviour: dates in Abuja time, the rate limiter and the cross-site
+      # guard, availability never reported as free when it could not be checked,
+      # and a session that only the server can vouch for.
+      - name: Run the test suite
+        run: npm test

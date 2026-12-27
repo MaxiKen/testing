@@ -2,8 +2,14 @@ import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import crypto from "node:crypto";
 import { badRequest, getStorageConfig, json } from "./_lib/env.mjs";
 import { requireAdmin } from "./_lib/auth.mjs";
+import { rateLimit, rejectCrossOrigin } from "./_lib/guard.mjs";
 
 export default async (req) => {
+  const limited = rateLimit(req, { name: "upload", limit: 20, windowMs: 60 * 60 * 1000 });
+  if (limited) return limited;
+  const crossSite = rejectCrossOrigin(req);
+  if (crossSite) return crossSite;
+
   if (req.method !== "POST") return badRequest("Method not allowed.", 405);
 
   const admin = await requireAdmin(req);

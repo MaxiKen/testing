@@ -13,3 +13,7 @@
 .mobile-nav.open{display:grid;gap:.25rem}
 .mobile-nav a{padding:.75rem .5rem;font-weight:700;border-radius:10px}
 .mobile-nav a:hover{background:var(--color-primary-soft)}
+
+/* Links the header hides (e.g. "My bookings" for a guest). A plain [hidden]
+   loses to the mobile nav's own display rule, so state it explicitly. */
+.site-header [hidden]{display:none!important}

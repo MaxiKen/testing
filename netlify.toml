@@ -1,9 +1,24 @@
 [build]
+  # The site needs no compile step to *serve* — the generated files are committed
+  # so a plain checkout works. This command exists so a deploy can never ship a
+  # stale stylesheet, bundle or sitemap: it rebuilds them from the sources
+  # (scripts/build-*.mjs) during the deploy. It is the same command CI runs.
+  command = "npm run build"
   publish = "."
   functions = "netlify/functions"
 
+[build.environment]
+  NODE_VERSION = "22"
+
 [functions]
   node_bundler = "esbuild"
+
+# Local development must run the functions too: `npx netlify dev` (not a static
+# file server), otherwise every /api/* call 404s.
+[dev]
+  framework = "#static"
+  functions = "netlify/functions"
+  publish = "."
 
 [[redirects]]
   from = "/api/auth/*"
@@ -14,3 +29,10 @@
   from = "/api/*"
   to = "/.netlify/functions/:splat"
   status = 200
+
+# Anything that is not a real page gets our own 404 page, with a 404 status so
+# search engines drop the URL instead of indexing it.
+[[redirects]]
+  from = "/*"
+  to = "/pages/404.html"
+  status = 404

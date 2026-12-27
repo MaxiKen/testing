@@ -2,9 +2,9 @@ import { qs, qsa, escapeHtml, getParam, pageUrl, assetUrl, todayISO, nightsBetwe
 import { CONFIG } from "../config.js";
 import { ApartmentService } from "../services/apartment-service.js";
 import { AvailabilityService } from "../services/availability-service.js";
-import { BookingService } from "../services/booking-service.js";
 import { ApiService } from "../services/api-service.js";
 import { StorageService } from "../services/storage-service.js";
+import { SessionService } from "../services/session-service.js";
 import { formatPrice, formatDate, formatDateTime, plural } from "../utils/formatters.js";
 import { isEmail, isPhone, isRequired, setFieldError } from "../utils/validators.js";
 import { toast } from "../components/notifications.js";
@@ -158,16 +158,16 @@ if (form) {
       }
 
       account = { email: guestEmail, name: guestName };
-      const parts = guestName.split(/\s+/);
-      StorageService.saveProfile({
-        firstName: parts[0] || "",
-        lastName: parts.slice(1).join(" "),
+      /* The account is real (Neon Auth created it); tell the rest of the site
+         through the one service that owns "who is signed in", so the header
+         updates without a reload. */
+      SessionService.setUser({
         email: guestEmail,
+        name: guestName,
         phone: qs("#guest-phone").value.trim(),
         country: qs("#guest-country").value,
         role: "guest",
       });
-      StorageService.setLoggedIn(true);
       renderAccount();
       toast("Account created — you are signed in.");
       return account;
@@ -185,18 +185,31 @@ if (form) {
       qsa(".step-pill").forEach((el, i) => el.classList.toggle("active", i === n - 1));
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
-    function validStep1() {
+    /* Nights the owner blocked or another guest booked come from the server, the
+       same data the booking endpoint checks. Ask again before judging, so a tab
+       left open for an hour cannot promise a night that has since gone. */
+    async function ensureLiveAvailability(a) {
+      if (AvailabilityService.hasFreshData(a)) return true;
+      const result = await AvailabilityService.load(a.id);
+      return result.ok;
+    }
+
+    async function validStep1() {
       const { a, checkIn, checkOut, adults, children } = renderSummary();
       let ok = true;
       ok = setFieldError(qs("#bk-checkin"), checkIn ? "" : "Select a check-in date") && ok;
       ok = setFieldError(qs("#bk-checkout"), checkOut ? "" : "Select a check-out date") && ok;
       if (!ok) return false;
+      const live = await ensureLiveAvailability(a);
       const check = AvailabilityService.check(a, checkIn, checkOut);
       if (!check.available) { toast(check.reason); return false; }
       if (adults < 1) { toast("At least one adult is required."); return false; }
       if (adults + children > a.maxGuests) {
         toast(`This apartment sleeps a maximum of ${a.maxGuests} guests.`); return false;
       }
+      /* Availability could not be re-checked: the server still has the final
+         say when the booking is submitted, so we do not block the guest here. */
+      if (!live) toast("We could not re-check availability just now — it is confirmed when you submit.");
       return true;
     }
     function validStep2() {
@@ -207,8 +220,8 @@ if (form) {
       ok = setFieldError(qs("#guest-phone"), isPhone(qs("#guest-phone").value) ? "" : "Enter a valid phone number, e.g. +234 801 234 5678") && ok;
       return ok;
     }
-    qsa("[data-next]").forEach(b => b.onclick = () => {
-      if (step === 1 && !validStep1()) return;
+    qsa("[data-next]").forEach(b => b.onclick = async () => {
+      if (step === 1 && !(await validStep1())) return;
       if (step === 2 && !validStep2()) return;
       if (step === 2) { /* fill review */
         const { a, checkIn, checkOut, nights, q } = renderSummary();
@@ -226,7 +239,7 @@ if (form) {
 
     form.addEventListener("submit", async e => {
       e.preventDefault();
-      if (!validStep1() || !validStep2()) { showStep(1); return; }
+      if (!(await validStep1()) || !validStep2()) { showStep(1); return; }
       if (!qs("#agree-terms").checked) { toast("Please agree to the terms to continue."); return; }
       const { a, checkIn, checkOut, nights, q, adults, children } = renderSummary();
       const guestName = `${qs("#guest-first").value.trim()} ${qs("#guest-last").value.trim()}`.trim();
@@ -264,20 +277,6 @@ if (form) {
         });
         const bookingRef = created.booking?.reference;
         if (!bookingRef) throw new Error("The booking could not be saved. Please try again.");
-
-        BookingService.create({
-          reference: bookingRef,
-          apartmentId: a.id, checkIn, checkOut, adults, children, nights,
-          specialRequests,
-          paymentMethod: "Paystack",
-          guest: {
-            firstName: qs("#guest-first").value.trim(),
-            lastName: qs("#guest-last").value.trim(),
-            email: guestEmail, phone: guestPhone,
-            country: qs("#guest-country").value
-          },
-          total: Number(created.booking?.total_amount ?? q.total)
-        });
 
         if (submitBtn) submitBtn.textContent = "Opening Paystack…";
         const payment = await ApiService.paystackInit({
@@ -332,7 +331,7 @@ if (successRoot) {
       } catch {}
     }
 
-    const booking = dbBooking || BookingService.getByReference(bookingRef);
+    const booking = dbBooking;
     if (!booking && !verification) {
       successRoot.innerHTML = `<div class="empty-state"><h3>Booking not found</h3>
         <p>Check your reference, or look the booking up with your email.</p>
@@ -345,10 +344,8 @@ if (successRoot) {
     const badgeClass = paid ? "badge-success" : "badge-warning";
     const refText = booking?.reference || bookingRef || "—";
     const totalVal = booking?.total_amount ?? booking?.total ?? verification?.amount ?? 0;
-    const localCopy = BookingService.getByReference(bookingRef);
-    const guestText = booking?.guest_name || (booking?.guest ? `${booking.guest.firstName} ${booking.guest.lastName}`
-      : (localCopy?.guest ? `${localCopy.guest.firstName} ${localCopy.guest.lastName}` : ""));
-    const guestEmailText = booking?.guest_email || localCopy?.guest?.email || "";
+    const guestText = booking?.guest_name || "";
+    const guestEmailText = booking?.guest_email || "";
     const checkInText = booking?.check_in || booking?.checkIn ? formatDate(String(booking.check_in || booking.checkIn).slice(0, 10)) : "";
     const checkOutText = booking?.check_out || booking?.checkOut ? formatDate(String(booking.check_out || booking.checkOut).slice(0, 10)) : "";
     const datesText = checkInText && checkOutText ? `${checkInText} → ${checkOutText}` : "";
@@ -570,13 +567,6 @@ if (successRoot) {
         toast("Opening WhatsApp with your payment details.");
       });
 
-      /* Keep the guest's own copy in sync so My Bookings shows the same
-         payment date + time, not a bare date. */
-      try {
-        if (paid && paidAtISO && StorageService.getBookings().some(b => b.reference === refText)) {
-          StorageService.updateBooking(refText, { status: "confirmed", paidAt: paidAtISO });
-        }
-      } catch {}
     }
   })();
 }
@@ -606,13 +596,6 @@ if (lookupForm) {
         booking = res.bookings?.[0] || null;
       } catch (err) {
         serverError = err.message || "";
-      }
-
-      /* Fall back to this browser's copy only when the lookup itself failed
-         (offline, server down) — never to bypass the reference + email check. */
-      if (!booking && !serverError) {
-        const local = BookingService.getByReference(ref, email);
-        if (local) booking = local;
       }
 
       finish();

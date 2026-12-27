@@ -1,8 +1,10 @@
-const CACHE_NAME = "mosphat-v19";
+const CACHE_NAME = "mosphat-v21";
 const PRECACHE = [
   "/",
   "/manifest.webmanifest",
   "/assets/icons/icon.svg",
+  "/assets/icons/icon-192.png",
+  "/pages/404.html",
 ];
 
 const OFFLINE_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -19,7 +21,14 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE)).catch(() => {})
   );
-  self.skipWaiting();
+  /* No skipWaiting() here on purpose. A new worker installs and then waits; the
+     page shows "a new version is ready" and asks the guest to reload. Swapping
+     under an open tab (the old behaviour) could throw away a half-filled booking
+     form the moment a deploy landed. */
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {

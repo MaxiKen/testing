@@ -8,38 +8,29 @@
   <link rel="canonical" href="https://mosphatluxuryapartment.com/pages/booking.html">
   <meta property="og:title" content="Book Your Stay — Mosphat Luxury Apartment">
   <meta property="og:description" content="Complete your shortlet booking request in three steps.">
+  <meta property="og:image" content="https://mosphatluxuryapartment.com/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Mosphat Luxury Apartment — luxury shortlet apartments in Mabushi, Abuja">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://mosphatluxuryapartment.com/assets/og-image.png">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://mosphatluxuryapartment.com/pages/booking.html">
   <meta name="theme-color" content="#2b1710">
+  <link rel="icon" href="/assets/icons/icon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="/assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="../assets/css/site.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../assets/css/variables.css">
-  <link rel="stylesheet" href="../assets/css/reset.css">
-  <link rel="stylesheet" href="../assets/css/typography.css">
-  <link rel="stylesheet" href="../assets/css/global.css">
-  <link rel="stylesheet" href="../assets/css/layout.css">
-  <link rel="stylesheet" href="../assets/css/components.css">
-  <link rel="stylesheet" href="../assets/css/header.css">
-  <link rel="stylesheet" href="../assets/css/footer.css">
-  <link rel="stylesheet" href="../assets/css/property-cards.css">
-  <link rel="stylesheet" href="../assets/css/search.css">
-  <link rel="stylesheet" href="../assets/css/filters.css">
-  <link rel="stylesheet" href="../assets/css/pagination.css">
-  <link rel="stylesheet" href="../assets/css/forms.css">
-  <link rel="stylesheet" href="../assets/css/gallery.css">
-  <link rel="stylesheet" href="../assets/css/calendar.css">
-  <link rel="stylesheet" href="../assets/css/booking.css">
-  <link rel="stylesheet" href="../assets/css/responsive.css">
-  <link rel="stylesheet" href="../assets/css/pages/pages.css">
-  <link rel="stylesheet" href="../assets/css/design.css">
+  <script src="../assets/js/fonts.js"></script>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@400..800&display=swap" media="print" data-web-fonts>
   <link rel="preconnect" href="https://images.unsplash.com">
-  <link rel="stylesheet" href="../assets/css/notice.css">
-  <link rel="stylesheet" href="../assets/css/fixes.css">
 </head>
 <body class="design design-3">
+  <a class="skip-link" href="#main">Skip to content</a>
 <header id="site-header"></header>
-<main>
+<main id="main" tabindex="-1">
 <section class="page-hero"><div class="container">
   <h1>Book your stay</h1><p>Three quick steps to submit your reservation request.</p></div></section>
 <div class="container section" style="padding-top:2.5rem">
@@ -54,12 +45,12 @@
       <section class="booking-step active form-card">
         <h2 style="font-size:1.5rem;margin-bottom:1.2rem">Select your stay</h2>
         <div class="form-grid">
-          <div class="field full"><label>Apartment</label><select id="bk-apartment"></select><p class="field-error"></p></div>
-          <div class="field"><label>Check-in</label><input id="bk-checkin" type="date"><p class="field-error"></p></div>
-          <div class="field"><label>Check-out</label><input id="bk-checkout" type="date"><p class="field-error"></p></div>
-          <div class="field"><label>Adults</label><input id="bk-adults" type="number" min="1" max="16" value="2"><p class="field-error"></p></div>
-          <div class="field"><label>Children</label><input id="bk-children" type="number" min="0" max="16" value="0"><p class="field-error"></p></div>
-          <div class="field full"><label>Special requests (optional)</label><textarea id="special-requests" rows="3" placeholder="Early check-in, extra towels, anything we should know…"></textarea><p class="field-error"></p></div>
+          <div class="field full"><label>Apartment</label><select id="bk-apartment" aria-label="bk-apartment"></select><p class="field-error"></p></div>
+          <div class="field"><label for="bk-checkin">Check-in</label><input id="bk-checkin" type="date"><p class="field-error"></p></div>
+          <div class="field"><label for="bk-checkout">Check-out</label><input id="bk-checkout" type="date"><p class="field-error"></p></div>
+          <div class="field"><label for="bk-adults">Adults</label><input id="bk-adults" type="number" min="1" max="16" value="2"><p class="field-error"></p></div>
+          <div class="field"><label for="bk-children">Children</label><input id="bk-children" type="number" min="0" max="16" value="0"><p class="field-error"></p></div>
+          <div class="field full"><label>Special requests (optional)</label><textarea id="special-requests" rows="3" placeholder="Early check-in, extra towels, anything we should know…" aria-label="Early check-in, extra towels, anything we should know…"></textarea><p class="field-error"></p></div>
         </div>
         <button type="button" class="btn btn-primary" data-next style="margin-top:1.4rem">Continue</button>
       </section>
@@ -67,11 +58,11 @@
       <section class="booking-step form-card">
         <h2 style="font-size:1.5rem;margin-bottom:1.2rem">Guest details</h2>
         <div class="form-grid">
-          <div class="field"><label>First name</label><input id="guest-first" type="text" autocomplete="given-name"><p class="field-error"></p></div>
-          <div class="field"><label>Last name</label><input id="guest-last" type="text" autocomplete="family-name"><p class="field-error"></p></div>
-          <div class="field"><label>Email</label><input id="guest-email" type="email" autocomplete="email"><p class="field-error"></p></div>
-          <div class="field"><label>Phone</label><input id="guest-phone" type="tel" autocomplete="tel" placeholder="+234 801 234 5678"><p class="field-error"></p></div>
-          <div class="field full"><label>Country</label><select id="guest-country"><option selected>Nigeria</option><option>Ghana</option><option>Kenya</option><option>South Africa</option><option>United Kingdom</option><option>United States</option><option>Canada</option><option>United Arab Emirates</option><option>Other</option></select><p class="field-error"></p></div>
+          <div class="field"><label for="guest-first">First name</label><input id="guest-first" type="text" autocomplete="given-name"><p class="field-error"></p></div>
+          <div class="field"><label for="guest-last">Last name</label><input id="guest-last" type="text" autocomplete="family-name"><p class="field-error"></p></div>
+          <div class="field"><label for="guest-email">Email</label><input id="guest-email" type="email" autocomplete="email"><p class="field-error"></p></div>
+          <div class="field"><label for="guest-phone">Phone</label><input id="guest-phone" type="tel" autocomplete="tel" placeholder="+234 801 234 5678"><p class="field-error"></p></div>
+          <div class="field full"><label>Country</label><select id="guest-country" aria-label="guest-country"><option selected>Nigeria</option><option>Ghana</option><option>Kenya</option><option>South Africa</option><option>United Kingdom</option><option>United States</option><option>Canada</option><option>United Arab Emirates</option><option>Other</option></select><p class="field-error"></p></div>
         </div>
         <div style="display:flex;gap:.7rem;margin-top:1.4rem;flex-wrap:wrap">
           <button type="button" class="btn btn-outline" data-back>Back</button>
@@ -107,7 +98,7 @@
 </main>
 <footer id="site-footer"></footer>
 <div id="toast-root" class="toast-root"></div>
-<script type="module" src="../assets/js/app.js"></script>
-<script type="module" src="../assets/js/pages/booking.js"></script>
+<script type="module" src="../assets/js/bundles/app.js"></script>
+<script type="module" src="../assets/js/bundles/pages/booking.js"></script>
 </body>
 </html>

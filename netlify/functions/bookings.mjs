@@ -2,6 +2,9 @@ import { neon } from "@neondatabase/serverless";
 import crypto from "node:crypto";
 import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
 import { getSession, requireAdmin, requireUser } from "./_lib/auth.mjs";
+import { lagosToday, addDaysISO, nightsBetween, toISODate } from "./_lib/dates.mjs";
+import { rateLimit, rejectCrossOrigin } from "./_lib/guard.mjs";
+import { checkStay, isEmail, isGuestCount, isName, isNotes, normalizeEmail } from "./_lib/validate.mjs";
 
 const ALLOWED_STATUSES = new Set(["pending", "confirmed", "checked_in", "completed", "cancelled"]);
 
@@ -23,6 +26,7 @@ async function ensureTable(sql) {
       user_id TEXT,
       paystack_ref TEXT,
       paid_at TIMESTAMPTZ,
+      expires_at TIMESTAMPTZ,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `;
@@ -31,31 +35,27 @@ async function ensureTable(sql) {
   await sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ`;
   /* Every booking — and therefore every payment — belongs to a guest account. */
   await sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS user_id TEXT`;
+  /* A pending booking holds its nights for a short while (see HOLD_MINUTES), so
+     two guests cannot start paying for the same night at the same time. */
+  await sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ`;
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-/* Today in Abuja, so "is this date in the past?" matches what the guest sees. */
-export function lagosToday() {
-  return new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
-}
+/* How long an unpaid booking keeps its nights.
 
-export function addDaysISO(iso, days) {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
+   Without this, a guest who reached Paystack and then closed the tab left the
+   night looking free, and a second guest could pay for it: the first payment to
+   arrive confirmed a booking that overlapped another one. A hold is cheap (a
+   timestamp), needs no cron job (it is simply ignored once expired), and it is
+   long enough for Paystack's checkout. */
+export const HOLD_MINUTES = 20;
 
-export function nightsBetween(checkIn, checkOut) {
-  const ms = Date.parse(`${checkOut}T00:00:00Z`) - Date.parse(`${checkIn}T00:00:00Z`);
-  return Number.isFinite(ms) ? Math.round(ms / 86400000) : 0;
-}
-
-export function toISODate(value) {
-  if (!value) return "";
-  if (value instanceof Date) return value.toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
-  return String(value).slice(0, 10);
-}
+/* The SQL predicate that decides which rows take nights. Used by the overlap
+   check here and by /api/availability, so the calendar and the booking endpoint
+   can never disagree. */
+export const TAKES_NIGHTS = "status IN ('confirmed', 'checked_in') OR (status = 'pending' AND expires_at > NOW())";
+export { lagosToday, addDaysISO, nightsBetween, toISODate };
 
 /* Admin blocks are stored as single days ("2026-01-01") or ranges ("a:b"/"a-b"). */
 export function expandBlockedDates(list) {
@@ -104,6 +104,18 @@ function makeReference() {
 }
 
 export default async (req) => {
+  /* A guest booking a stay, cancelling one, or looking one up. Writes are
+     limited harder than lookups, and a write from another site is refused. */
+  const isWrite = String(req.method || "GET").toUpperCase() !== "GET";
+  const limited = rateLimit(req, isWrite
+    ? { name: "bookings:write", limit: 10, windowMs: 10 * 60 * 1000 }
+    : { name: "bookings:read", limit: 120, windowMs: 60 * 1000 });
+  if (limited) return limited;
+  if (isWrite) {
+    const crossSite = rejectCrossOrigin(req);
+    if (crossSite) return crossSite;
+  }
+
   const dbUrl = getDatabaseUrl();
   if (!dbUrl) return badRequest("DATABASE_URL is not configured.", 500);
 
@@ -208,21 +220,18 @@ export default async (req) => {
         }, 409);
       }
 
-      /* Dates are validated here, not just in the calendar. */
-      if (!DATE_RE.test(String(checkIn)) || !DATE_RE.test(String(checkOut))) {
-        return badRequest("Dates must be in YYYY-MM-DD format.");
-      }
+      /* Shape checks come from shared/validation.mjs — the same rules the form
+         uses, so the browser and the server cannot disagree about what a date,
+         an email address or a guest count is. */
+      const stayProblem = checkStay({ checkIn, checkOut, today: lagosToday() });
+      if (stayProblem) return badRequest(stayProblem);
       const nights = nightsBetween(checkIn, checkOut);
-      if (!(nights > 0)) return badRequest("Check-out must be after check-in.");
-      if (nights > 90) return badRequest("Stays longer than 90 nights need a quick message to us first.");
-      if (checkIn < lagosToday()) return badRequest("Check-in cannot be in the past.");
 
       const guestCount = Number(guests) || 1;
-      if (!Number.isInteger(guestCount) || guestCount < 1) return badRequest("Enter how many guests are staying.");
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(guestEmail).trim())) {
-        return badRequest("Enter a valid email address.");
-      }
-      if (String(guestName).trim().length < 2) return badRequest("Enter the guest's full name.");
+      if (!isGuestCount(guestCount)) return badRequest("Enter how many guests are staying.");
+      if (!isEmail(guestEmail)) return badRequest("Enter a valid email address.");
+      if (!isName(guestName)) return badRequest("Enter the guest's full name.");
+      if (!isNotes(notes)) return badRequest("Please keep special requests under 1000 characters.");
 
       /* The price comes from the apartment row, never from the browser. */
       const aptRows = await sql`
@@ -250,11 +259,12 @@ export default async (req) => {
         return badRequest("This apartment's price is not set up yet. Please contact us to book.", 409);
       }
 
-      // Prevent double-booking against confirmed / checked-in bookings
+      /* Prevent double-booking: confirmed stays, stays in progress, and other
+         guests' unpaid holds all take their nights. */
       const overlap = await sql`
         SELECT reference FROM bookings
         WHERE apartment_id = ${apartmentId}
-          AND status IN ('confirmed', 'checked_in')
+          AND (${sql.unsafe(TAKES_NIGHTS)})
           AND check_in < ${checkOut}::date
           AND check_out > ${checkIn}::date
         LIMIT 1
@@ -267,8 +277,8 @@ export default async (req) => {
       const reference = body.reference || makeReference();
 
       const rows = await sql`
-        INSERT INTO bookings (id, reference, apartment_id, guest_name, guest_email, guest_phone, check_in, check_out, guests, total_amount, notes, user_id)
-        VALUES (${id}, ${reference}, ${apartmentId}, ${guestName}, ${guestEmail}, ${guestPhone || null}, ${checkIn}, ${checkOut}, ${guestCount}, ${priced.total}, ${notes || null}, ${accountId})
+        INSERT INTO bookings (id, reference, apartment_id, guest_name, guest_email, guest_phone, check_in, check_out, guests, total_amount, notes, user_id, expires_at)
+        VALUES (${id}, ${reference}, ${apartmentId}, ${guestName}, ${normalizeEmail(guestEmail)}, ${guestPhone || null}, ${checkIn}, ${checkOut}, ${guestCount}, ${priced.total}, ${notes || null}, ${accountId}, NOW() + (${HOLD_MINUTES} || ' minutes')::interval)
         RETURNING *
       `;
       return json({ ok: true, booking: rows[0], quoted: priced }, 201);

@@ -7,6 +7,7 @@ import { searchBarHTML, initSearchForms } from "../components/search.js";
 import { renderPagination, paginate } from "../components/pagination.js";
 import { amenityCheckboxesHTML, typeCheckboxesHTML } from "../components/filters.js";
 import { formatPrice } from "../utils/formatters.js";
+import { AvailabilityService } from "../services/availability-service.js";
 import { gateApartmentsPage } from "../components/data-state.js";
 import { onPage, onPageTeardown } from "../utils/page-scope.js";
 
@@ -126,6 +127,21 @@ function initApartments() {
       chips[+b.dataset.chip].clear(); state.page = 1; render();
     });
     qsa("[data-clear-all]").forEach(b => b.onclick = clearAll);
+
+    /* With dates chosen, availability is part of the filter — and it comes from
+       the server. Prime the ids the guest is looking at, then draw once more so
+       taken nights actually remove results (and free ones come back). */
+    primeAvailability();
+  }
+
+  let availabilityPrimed = false;
+  async function primeAvailability() {
+    if (availabilityPrimed || !state.checkIn || !state.checkOut) return;
+    availabilityPrimed = true;
+    const candidates = ApartmentService.search({ ...state, checkIn: "", checkOut: "" }).map(a => a.id);
+    if (!candidates.length) return;
+    const result = await AvailabilityService.loadMany(candidates);
+    if (result.loaded?.length) render();
   }
   function clearAll() {
     qs("#filters-form").reset();
