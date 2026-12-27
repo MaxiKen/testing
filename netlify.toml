@@ -1,6 +1,14 @@
 [build]
+  # The site needs no compile step to *serve* — the generated files are committed
+  # so a plain checkout works. This command exists so a deploy can never ship a
+  # stale stylesheet, bundle or sitemap: it rebuilds them from the sources
+  # (scripts/build-*.mjs) during the deploy. It is the same command CI runs.
+  command = "npm run build"
   publish = "."
   functions = "netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "22"
 
 [functions]
   node_bundler = "esbuild"

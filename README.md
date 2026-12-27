@@ -99,8 +99,9 @@ Blog-length explanations live in `docs/`:
 
 ## Generated files
 
-Two things are built and committed, because Netlify runs no build and a plain
-checkout has to work:
+Three things are built and committed, so a plain checkout (and any host that
+runs nothing) works. Netlify also runs `npm run build` on every deploy, which
+means a deploy can never ship a stale copy:
 
 | Generated | From | Rebuild |
 |---|---|---|
@@ -160,8 +161,9 @@ same names in `.env.local`): `DATABASE_URL`, `NEON_AUTH_BASE_URL`,
 
 **Netlify**
 
-5. Build command: **none**. Publish directory: **`.`**. Functions:
-   **`netlify/functions`** (all three are in `netlify.toml`).
+5. Build command: **`npm run build`**, publish directory **`.`**, functions
+   **`netlify/functions`** — all three are in `netlify.toml`, so there is nothing
+   to type; just check Netlify picked them up.
 6. Paystack → Webhook URL: `https://mosphatluxuryapartment.com/api/paystack/webhook`.
 7. HTTPS is automatic; the HSTS header comes from `_headers`.
 
