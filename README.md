@@ -84,13 +84,14 @@ mosphat/
 │   │   ├── components/         header, footer, dock, cards, calendar, search…
 │   │   ├── utils/              formatters, validators, date helpers, bounded fetch
 │   │   └── pages/              One script per page type
-│   ├── icons/                  favicon, 192/512 app icons, apple-touch-icon
+│   ├── icons/                  32px favicon, 192/512 app icons, apple-touch-icon
 │   ├── og-image.png            Social preview (1200×630)
 │   └── images/  videos/        Your media (apartments are uploaded in Admin)
 ├── data/                       site.json, amenities.json, notice.json
 ├── netlify/functions/          /api/* handlers + _lib (auth, dates, env, guard)
 ├── tests/                      The committed test suite (node --test + jsdom)
 ├── netlify.toml  _headers      Routing (404 too), CSP and cache rules
+├── favicon.ico                 Root icon for anything that asks for one
 └── sitemap.xml  robots.txt  manifest.webmanifest  sw.js  README.md
 ```
 

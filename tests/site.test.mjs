@@ -57,12 +57,14 @@ test("social preview metadata is on every public page", () => {
 });
 
 test("the icons and preview image the pages point at exist", () => {
+  assert.ok(existsSync(join(ROOT, "favicon.ico")), "a browser asking for /favicon.ico must not 404");
   for (const asset of [
     "assets/icons/icon.svg",
     "assets/icons/icon-32.png",
     "assets/icons/icon-192.png",
     "assets/icons/icon-512.png",
     "assets/icons/apple-touch-icon.png",
+    "favicon.ico",
     "assets/og-image.png",
     "manifest.webmanifest",
     "sw.js",
