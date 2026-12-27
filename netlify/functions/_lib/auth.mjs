@@ -1,5 +1,6 @@
 import { neon } from "@neondatabase/serverless";
 import { getAuthConfig, getDatabaseUrl, json } from "./env.mjs";
+import { ensureOnce } from "./db.mjs";
 
 function parseAdminEmails() {
   const raw = process.env.ADMIN_EMAILS || "";
@@ -38,10 +39,14 @@ export async function getSession(req) {
   if (!cookie && !authorization) return null;
 
   try {
+    /* Bounded: if the auth service is slow, the endpoint that asked must answer
+       ("please sign in") instead of hanging until the platform kills it with a
+       bare 502. Treated as "no session", which is what a lost cookie means. */
     const res = await fetch(`${baseUrl}/get-session`, {
       method: "GET",
       headers,
       redirect: "manual",
+      signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) return null;
     const data = await res.json().catch(() => null);
@@ -69,7 +74,9 @@ export async function getOrCreateProfile(user) {
   }
 
   const sql = neon(dbUrl);
-  await ensureUserProfilesTable(sql);
+  /* Once per instance. This used to run on every signed-in request — a DDL round
+     trip ahead of every /api/me, which is the first request on every page. */
+  await ensureOnce("user_profiles", () => ensureUserProfilesTable(sql));
 
   const existing = await sql`
     SELECT user_id, email, full_name, phone, country, role, created_at, updated_at

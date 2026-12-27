@@ -17,6 +17,8 @@
    - Detail is a short human sentence ("Searched “2 bedroom mabushi”",
      "Viewed Executive Suite"), because that is the column the owner reads. */
 
+import { ensureOnce, query } from "./db.mjs";
+
 export const TYPES = {
   login: "Login",
   logout: "Logout",
@@ -83,6 +85,9 @@ export function toActivityRow(row) {
   };
 }
 
+/* Creates the table and its two indexes. Run once per instance through
+   ensureOnce() — never on every request: a second round trip per event is the
+   difference between a page that paints and a page that spins. */
 export async function ensureActivityTable(sql) {
   await sql`
     CREATE TABLE IF NOT EXISTS activity_log (
@@ -101,9 +106,11 @@ export async function ensureActivityTable(sql) {
   await sql`CREATE INDEX IF NOT EXISTS activity_log_type_idx ON activity_log (type, created_at DESC)`;
 }
 
-/* Created lazily, once per function instance: the first event in a cold start
-   makes the table, every event after it just inserts. */
-let tableReady = false;
+/* The table is created at most once per instance, and reads/writes share that
+   one promise (see _lib/db.mjs). */
+function ready(sql) {
+  return ensureOnce("activity_log", () => ensureActivityTable(sql));
+}
 
 /* Write one event. Never throws: a log line is never more important than the
    booking, the payment or the page it came from. */
@@ -111,20 +118,134 @@ export async function recordActivity(sql, event) {
   const row = normaliseEvent(event);
   if (!row) return false;
   try {
-    if (!tableReady) {
-      await ensureActivityTable(sql);
-      tableReady = true;
-    }
-    await sql`
-      INSERT INTO activity_log (id, type, detail, path, actor_id, actor_email, actor_name, meta)
-      VALUES (
-        ${crypto.randomUUID()}, ${row.type}, ${row.detail}, ${row.path || null},
-        ${row.actorId}, ${row.actorEmail}, ${row.actorName}, ${JSON.stringify(row.meta)}::jsonb
-      )
-    `;
+    await ready(sql);
+    await query(
+      sql,
+      `INSERT INTO activity_log (id, type, detail, path, actor_id, actor_email, actor_name, meta)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)`,
+      [
+        crypto.randomUUID(),
+        row.type,
+        row.detail,
+        row.path || null,
+        row.actorId,
+        row.actorEmail,
+        row.actorName,
+        JSON.stringify(row.meta),
+      ],
+      /* Never retried: a repeated INSERT would show the guest twice. */
+      { retries: 0 }
+    );
     return true;
   } catch (err) {
     console.warn("activity log write failed:", err?.message || err);
     return false;
   }
 }
+
+/* ---------- reading it ----------
+
+   The admin table asked for four columns and filters, and it is read on a phone
+   on a Nigerian mobile network, so the whole page — rows, total and the summary
+   counts — comes back in **one** statement. COUNT(*) OVER () is computed on the
+   filtered set before LIMIT, so a second query for the total is pure latency.
+
+   The SQL is built here, as $1/$2 placeholders, because it is the part that is
+   easiest to get subtly wrong and the easiest to test on its own: no empty
+   string is ever compared or cast to a date, so an unfiltered request cannot
+   fail with `invalid input syntax for type date: ""`. */
+
+export const MAX_LIMIT = 200;
+export const MAX_OFFSET = 1_000_000;
+
+/* A real calendar date, not merely four digits and two dashes: "2026-13-45"
+   would reach Postgres as a cast error, so it is refused here instead. */
+function isDate(value) {
+  const text = String(value || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const parsed = new Date(`${text}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === text;
+}
+
+function filters({ type = "", q = "", from = "", to = "" } = {}) {
+  const params = [];
+  const add = value => {
+    params.push(value);
+    return `$${params.length}`;
+  };
+  const clauses = [];
+
+  const cleanType = String(type || "").trim().toLowerCase();
+  if (cleanType && cleanType !== "all" && TYPE_KEYS.includes(cleanType)) {
+    clauses.push(`type = ${add(cleanType)}`);
+  }
+
+  const term = String(q || "").trim().slice(0, 100);
+  if (term) {
+    /* One parameter, three columns: the same $n is reused, which Postgres
+       allows and which keeps the statement short. */
+    const like = add(`%${term}%`);
+    clauses.push(`(detail ILIKE ${like} OR COALESCE(actor_email, '') ILIKE ${like} OR COALESCE(actor_name, '') ILIKE ${like})`);
+  }
+
+  if (isDate(from)) clauses.push(`created_at >= ${add(from)}::date`);
+  if (isDate(to)) clauses.push(`created_at < (${add(to)}::date + INTERVAL '1 day')`);
+
+  return { params, where: clauses.length ? `WHERE ${clauses.join(" AND ")}` : "" };
+}
+
+function clampLimit(value) {
+  const limit = Number(value);
+  if (!Number.isFinite(limit) || limit <= 0) return 50;
+  return Math.min(MAX_LIMIT, Math.floor(limit));
+}
+
+function clampOffset(value) {
+  const offset = Number(value);
+  if (!Number.isFinite(offset) || offset <= 0) return 0;
+  return Math.min(MAX_OFFSET, Math.floor(offset));
+}
+
+export function buildListQuery({ type, q, from, to, limit, offset } = {}) {
+  const { params, where } = filters({ type, q, from, to });
+  const take = clampLimit(limit);
+  const skip = clampOffset(offset);
+
+  const text = `
+    SELECT id, created_at, type, detail, path, actor_id, actor_email, actor_name, meta,
+      COUNT(*) OVER () AS total_count,
+      COUNT(*) FILTER (WHERE type = 'login') OVER () AS login_count,
+      COUNT(*) FILTER (WHERE type = 'search') OVER () AS search_count,
+      COUNT(*) FILTER (WHERE type = 'payment') OVER () AS payment_count,
+      COUNT(*) FILTER (WHERE type = 'view') OVER () AS view_count
+    FROM activity_log
+    ${where}
+    ORDER BY created_at DESC
+    LIMIT $${params.length + 1} OFFSET $${params.length + 2}
+  `;
+
+  return { text, params: [...params, take, skip], limit: take, offset: skip };
+}
+
+/* Only used when the requested page is past the end of the log, where the
+   window count above has no row to report on. */
+export function buildCountQuery({ type, q, from, to } = {}) {
+  const { params, where } = filters({ type, q, from, to });
+  return {
+    text: `SELECT COUNT(*)::int AS total FROM activity_log ${where}`,
+    params,
+  };
+}
+
+export function summarise(rows, total = 0) {
+  const head = rows[0] || {};
+  return {
+    total: Number(head.total_count ?? total ?? 0),
+    logins: Number(head.login_count ?? 0),
+    searches: Number(head.search_count ?? 0),
+    payments: Number(head.payment_count ?? 0),
+    views: Number(head.view_count ?? 0),
+  };
+}
+
+export { ready as ensureActivityReady };

@@ -46,3 +46,61 @@ the listeners and running the teardowns. Listeners that belong to the chrome
 never rebuilt while the same promo is on screen, and a dismissal is stored
 against that promo's text — so it stays dismissed on the next visit, while a
 newly written promo still shows up.
+
+## Cache-first: the page is there before the network is (slow connections)
+
+Bounded loading fixed "frozen forever". It did not fix the other half of the
+complaint on a slow mobile connection: a first paint that waits for the network
+at all. Twenty seconds of skeleton reads as a broken site, even when the request
+eventually succeeds.
+
+So the three read-only collections now start from the device:
+
+| What | Where it is saved | Shown |
+|---|---|---|
+| Apartments | `localStorage` (`mosphat_cache:1:apartments`) | immediately, then replaced by the fresh list |
+| Owner settings (phone, colours, promo, hero) | `mosphat_cache:1:site-settings` | applied before the first paint |
+| Published reviews | `mosphat_cache:1:reviews` | immediately, then replaced |
+
+`assets/js/services/cache-service.js` owns those entries: namespaced, versioned
+(bumping `SCHEMA` throws away old shapes), capped at 400 KB, and silent when
+storage is disabled or full. Nothing in it can grant access to anything, and
+anything that must be exact — availability, a quote, a booking, a payment, the
+admin panel — still comes only from the server.
+
+Three consequences, all of them deliberate:
+
+1. **A repeat visitor sees the real page in the first paint.** In a local smoke
+   run the home page painted real cards at ~180 ms with a 1.5 s API; before, it
+   painted a spinner until 1.5 s.
+2. **A failed refresh is not an error when there is something to show.** The
+   page keeps the saved list and adds one quiet line — "Showing the apartments
+   saved on this device 5 minutes ago. We could not reach the server just now." —
+   with a Refresh button. The scary red panel is reserved for a first visit with
+   nothing saved.
+3. **A slow refresh says so.** After five seconds the spinner becomes "Still
+   trying — the connection is slow." with a *Try again now* button, instead of
+   waiting silently for the deadline.
+
+## Fewer round trips on the server
+
+The same complaint from the other side: every read used to run
+`CREATE TABLE IF NOT EXISTS` before its `SELECT`. That is a second round trip, it
+takes a lock, and several page requests arriving together (apartments +
+settings + me) queued behind each other — the fastest way to turn a cold start
+into a timeout and a timeout into a bare `502`.
+
+- `netlify/functions/_lib/db.mjs` adds `ensureOnce()`, one shared setup promise
+  per table per instance. Concurrent requests share it; a failed setup is
+  forgotten so the next request retries instead of failing forever.
+- The same module adds `query()` (one quick retry for a *read* only — never for a
+  write, which must not be applied twice), `queryWithSchema()` (a read that hits
+  a missing table creates it and tries again instead of returning an error) and
+  `withTimeout()`.
+- `GET /api/activity` is now a **single** statement: rows, total and the summary
+  counts come back together (`COUNT(*) OVER ()` and `FILTER (WHERE …) OVER ()`),
+  and the SQL is built with `$1` placeholders in `buildListQuery()` so it can be
+  tested without a database. The old version passed `""` to a `::date` cast on
+  every unfiltered read — a cast error waiting to happen.
+- The session lookup inside the auth helper now gives up after four seconds, so
+  a slow sign-in service produces "please sign in", not a hung function.

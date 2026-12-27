@@ -1,0 +1,1 @@
+import{n as i}from"./chunk-64C3AGML.js";var e={amenities:{},propertyTypes:[]};try{e=await Promise.race([i("amenities"),new Promise((t,o)=>setTimeout(()=>o(new Error("timeout")),3e3))])}catch(t){console.warn("data/amenities.json unavailable \u2014 continuing with no amenities.",t)}var r=e?.amenities||{},n=e?.propertyTypes||[];export{r as a,n as b};
