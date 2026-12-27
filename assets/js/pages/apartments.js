@@ -8,7 +8,6 @@ import { renderPagination, paginate } from "../components/pagination.js";
 import { amenityCheckboxesHTML, typeCheckboxesHTML } from "../components/filters.js";
 import { formatPrice } from "../utils/formatters.js";
 import { AvailabilityService } from "../services/availability-service.js";
-import { ActivityService } from "../services/activity-service.js";
 import { gateApartmentsPage } from "../components/data-state.js";
 import { onPage, onPageTeardown } from "../utils/page-scope.js";
 
@@ -95,35 +94,8 @@ function initApartments() {
     return chips;
   }
 
-  /* A search is logged once the guest stops fiddling: filters arrive one
-     checkbox at a time, and the log should read "Searched “mabushi” · type=Studio"
-     rather than six separate lines. Nothing is logged for an untouched page. */
-  let searchTimer = 0;
-  let lastLogged = "";
-  function logSearch() {
-    const filters = {
-      location: state.locationId, city: state.city, neighbourhood: state.neighbourhood,
-      type: state.types, bedrooms: state.bedrooms, bathrooms: state.bathrooms,
-      guests: state.guests, amenities: state.amenities,
-      minPrice: state.minPrice, maxPrice: state.maxPrice, sort: state.sort === "recommended" ? "" : state.sort,
-      checkIn: state.checkIn, checkOut: state.checkOut,
-    };
-    const hasFilters = Object.values(filters).some(value =>
-      value !== "" && value != null && !(Array.isArray(value) && value.length === 0));
-    if (!state.query && !hasFilters) return;
-
-    const signature = `${state.query}|${JSON.stringify(filters)}`;
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => {
-      if (signature === lastLogged) return;
-      lastLogged = signature;
-      ActivityService.search(state.query, filters);
-    }, 1200);
-  }
-
   function render() {
     readFilters();
-    logSearch();
     const results = ApartmentService.search(state);
     const totalPages = Math.max(1, Math.ceil(results.length / state.pageSize));
     if (state.page > totalPages) state.page = totalPages;

@@ -3,10 +3,8 @@ import crypto from "node:crypto";
 import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
 import { getSession, requireAdmin, requireUser } from "./_lib/auth.mjs";
 import { lagosToday, addDaysISO, nightsBetween, toISODate } from "./_lib/dates.mjs";
-import { ensureOnce } from "./_lib/db.mjs";
 import { rateLimit, rejectCrossOrigin } from "./_lib/guard.mjs";
 import { checkStay, isEmail, isGuestCount, isName, isNotes, normalizeEmail } from "./_lib/validate.mjs";
-import { recordActivity } from "./_lib/activity.mjs";
 
 const ALLOWED_STATUSES = new Set(["pending", "confirmed", "checked_in", "completed", "cancelled"]);
 
@@ -123,7 +121,7 @@ export default async (req) => {
 
   const sql = neon(dbUrl);
   try {
-    await ensureOnce("bookings", () => ensureTable(sql));
+    await ensureTable(sql);
 
     if (req.method === "GET") {
       const url = new URL(req.url);
@@ -196,16 +194,8 @@ export default async (req) => {
         }
 
         const cancelled = await sql`
-          UPDATE bookings SET status = 'cancelled', expires_at = NULL WHERE id = ${booking.id} RETURNING *
+          UPDATE bookings SET status = 'cancelled' WHERE id = ${booking.id} RETURNING *
         `;
-        await recordActivity(sql, {
-          type: "cancel",
-          detail: `Cancelled ${booking.reference} · ${toISODate(booking.check_in)} → ${toISODate(booking.check_out)}`,
-          path: "/pages/my-bookings.html",
-          actorEmail: email,
-          actorName: booking.guest_name || "",
-          meta: { reference: booking.reference, apartmentId: booking.apartment_id },
-        });
         return json({ ok: true, booking: cancelled[0] });
       }
 
@@ -291,17 +281,6 @@ export default async (req) => {
         VALUES (${id}, ${reference}, ${apartmentId}, ${guestName}, ${normalizeEmail(guestEmail)}, ${guestPhone || null}, ${checkIn}, ${checkOut}, ${guestCount}, ${priced.total}, ${notes || null}, ${accountId}, NOW() + (${HOLD_MINUTES} || ' minutes')::interval)
         RETURNING *
       `;
-      /* The owner sees this in Admin → Activity log. Failure to log can never
-         fail the booking (recordActivity swallows its own errors). */
-      await recordActivity(sql, {
-        type: "booking",
-        detail: `Booked ${nights} night${nights === 1 ? "" : "s"} · ${checkIn} → ${checkOut} · NGN ${priced.total} · ${reference}`,
-        path: "/pages/booking.html",
-        actorEmail: normalizeEmail(guestEmail),
-        actorName: guestName,
-        meta: { reference, apartmentId, checkIn, checkOut, nights, total: priced.total, guests: guestCount },
-      });
-
       return json({ ok: true, booking: rows[0], quoted: priced }, 201);
     }
 

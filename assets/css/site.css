@@ -121,12 +121,6 @@ div.data-state{grid-column:1/-1}
 .data-state p{margin:0;font-size:var(--fs-sm);max-width:46ch}
 .data-state h3{color:var(--color-text);margin:0}
 .data-state .btn{margin-top:.4rem}
-/* A quiet one-line note above a section whose content came from the device's
-   cache: true content, failed refresh. Never an error panel. */
-.data-note{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;justify-content:space-between;
-  margin:0 0 var(--space-4);padding:.6rem .9rem;border-radius:var(--radius-md);
-  background:var(--color-secondary);color:var(--color-primary-dark);font-size:var(--fs-sm)}
-.data-note .btn{flex:0 0 auto}
 .data-state-hint{color:var(--color-muted);opacity:.85}
 .data-spinner{width:22px;height:22px;border-radius:50%;border:2px solid var(--color-border);border-top-color:var(--color-primary);animation:data-spin .8s linear infinite}
 @keyframes data-spin{to{transform:rotate(360deg)}}

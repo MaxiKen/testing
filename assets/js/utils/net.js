@@ -22,11 +22,8 @@ export class NetworkError extends Error {
 }
 
 /* Long enough for a cold database, short enough that nobody stares at a
-   skeleton for half a minute. A read that misses this deadline is retried once
-   and then reported; a write gets longer, because a booking or a payment is
-   worth waiting for. */
-export const DEFAULT_TIMEOUT = 8000;
-export const WRITE_TIMEOUT = 20000;
+   skeleton for a minute. */
+export const DEFAULT_TIMEOUT = 15000;
 
 const isOffline = () => (typeof navigator !== "undefined" && navigator.onLine === false);
 
@@ -95,7 +92,7 @@ async function once(url, { timeout, headers, signal, ...init }) {
 export async function fetchJSON(url, {
   timeout = DEFAULT_TIMEOUT,
   retry = 1,
-  retryDelay = 400,
+  retryDelay = 600,
   headers,
   signal,
   ...init

@@ -4,8 +4,6 @@ import { SessionService } from "../services/session-service.js";
 import { toast } from "../components/notifications.js";
 import { confirmModal } from "../components/modal.js";
 import { formatDateTime } from "../utils/formatters.js";
-import { friendlyMessage } from "../utils/net.js";
-import { APP_VERSION } from "../version.js";
 
 const gateEl = qs("#admin-gate");
 const appEl = qs("#admin-app");
@@ -19,9 +17,6 @@ let state = {
   users: [],
   settings: {},
   aptPage: 1,
-  /* Activity log: filtered and paginated on the server, because a year of
-     events must never travel to the browser to be filtered there. */
-  logs: { rows: [], total: 0, offset: 0, limit: 50, type: "all", q: "", from: "", to: "", loaded: false, loading: false },
 };
 
 function fmtMoney(n) {
@@ -45,7 +40,6 @@ function switchTab(name) {
   qsa(".admin-tab").forEach(btn => btn.classList.toggle("active", btn.dataset.tab === name));
   qsa(".admin-panel").forEach(panel => { panel.hidden = panel.dataset.panel !== name; });
   if (name === "apartments") initAptMapPicker();
-  if (name === "logs" && !state.logs.loaded) loadLogs();
 }
 
 function renderAnalytics() {
@@ -480,237 +474,6 @@ function renderUsers() {
   });
 }
 
-/* ---------- Activity log ----------
-
-   Four columns, as asked for: date and time, user, activity type, activity or
-   interest. Times are shown in Abuja time so the owner reads the same clock
-   they were working by, whichever device they open the panel on. */
-
-const LOG_TYPES = {
-  login: "Login",
-  logout: "Logout",
-  signup: "Sign-up",
-  view: "Apartment viewed",
-  search: "Search",
-  booking: "Booking created",
-  payment: "Payment",
-  cancel: "Booking cancelled",
-  newsletter: "Newsletter sign-up",
-  enquiry: "Contact message",
-};
-
-function logTime(iso) {
-  if (!iso) return "—";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat("en-NG", {
-    timeZone: "Africa/Lagos",
-    day: "2-digit", month: "short", year: "numeric",
-    hour: "2-digit", minute: "2-digit",
-  }).format(date);
-}
-
-function logTypeOptions(types) {
-  const select = qs("#log-type-filter");
-  if (!select || select.dataset.ready === "true") return;
-  const labels = types || LOG_TYPES;
-  select.innerHTML = `<option value="all">All activity</option>` +
-    Object.entries(labels).map(([key, label]) =>
-      `<option value="${escapeHtml(key)}">${escapeHtml(label)}</option>`).join("");
-  select.dataset.ready = "true";
-}
-
-/* The server sends a label with every row; the local table is the fallback, so a
-   renamed type never shows up as a bare key like "newsletter". */
-function typeLabelOf(row) {
-  return row.typeLabel || LOG_TYPES[row.type] || row.type;
-}
-
-function logQuery() {
-  const logs = state.logs;
-  return { type: logs.type, q: logs.q, from: logs.from, to: logs.to, limit: logs.limit, offset: logs.offset };
-}
-
-async function loadLogs({ keepOffset = false } = {}) {
-  const wrap = qs("#logs-table-wrap");
-  if (!wrap || state.logs.loading) return;
-  if (!keepOffset) state.logs.offset = 0;
-  state.logs.loading = true;
-  wrap.innerHTML = `<p class="small">Loading activity…</p>`;
-
-  try {
-    const res = await ApiService.listActivity(logQuery());
-    state.logs.rows = res.rows || [];
-    state.logs.total = Number(res.total || 0);
-    state.logs.summary = res.summary || {};
-    state.logs.loaded = true;
-    logTypeOptions(res.types);
-    renderLogs();
-  } catch (err) {
-    /* "Request failed (502)" is not a message anyone can act on. Say what
-       happened in words, offer the retry, and offer a check that actually
-       answers "is the server's database reachable?" — the answer the owner
-       needs before calling anyone. */
-    const message = friendlyMessage(err, "The activity log could not be read.");
-    wrap.innerHTML = `<div class="empty-state">
-      <h3>We could not load the activity log</h3>
-      <p>${escapeHtml(message)}</p>
-      <p class="small">If this keeps happening, check the connection below. The other tabs keep working while it is checked.</p>
-      <div style="display:flex;gap:.5rem;flex-wrap:wrap;justify-content:center">
-        <button class="btn btn-primary btn-sm" type="button" data-log-retry>Try again</button>
-        <button class="btn btn-outline btn-sm" type="button" data-log-check>Check connection</button>
-      </div>
-      <div class="small" data-log-check-result style="margin-top:.6rem"></div>
-    </div>`;
-    qs("[data-log-retry]")?.addEventListener("click", () => loadLogs());
-    qs("[data-log-check]")?.addEventListener("click", event => checkConnection(event.currentTarget));
-    state.logs.loading = false;
-    return;
-  } finally {
-    state.logs.loading = false;
-  }
-}
-
-/* One button that answers "is it us or the server?": /api/health reports whether
-   the database, auth and storage are configured and reachable. */
-async function checkConnection(button) {
-  const result = qs("[data-log-check-result]");
-  if (button) { button.disabled = true; button.textContent = "Checking…"; }
-  try {
-    const data = await ApiService.health();
-    const services = data?.services || {};
-    const line = (label, service) => {
-      if (!service) return `${label}: unknown`;
-      if (service.configured === false) return `${label}: not configured`;
-      if (service.connected === false) return `${label}: not reachable`;
-      return `${label}: OK`;
-    };
-    const summary = [
-      line("Database", services.postgres),
-      line("Sign-in", services.auth),
-      line("File storage", services.objectStorage),
-    ].join(" · ");
-    if (result) result.innerHTML = `<strong>${escapeHtml(summary)}</strong><br>
-      <span class="small">Build ${escapeHtml(APP_VERSION)}. If the database says “not reachable”, the site's database is not answering — try again in a minute.</span>`;
-  } catch (err) {
-    if (result) result.innerHTML = `<strong>${escapeHtml(friendlyMessage(err, "Could not run the check."))}</strong><br>
-      <span class="small">The API itself did not answer, so the problem is upstream of the site.</span>`;
-  } finally {
-    if (button) { button.disabled = false; button.textContent = "Check connection"; }
-  }
-}
-
-function renderLogs() {
-  const logs = state.logs;
-  const wrap = qs("#logs-table-wrap");
-  const summary = qs("#log-summary");
-  const pager = qs("#logs-pager");
-  if (!wrap) return;
-
-  const counts = logs.summary || {};
-  if (summary) {
-    summary.innerHTML = [
-      { label: "Entries", value: logs.total },
-      { label: "Sign-ins", value: counts.logins || 0 },
-      { label: "Searches", value: counts.searches || 0 },
-      { label: "Apartment views", value: counts.views || 0 },
-      { label: "Payments", value: counts.payments || 0 },
-    ].map(k => `<div class="kpi-card">
-      <div class="kpi-label">${escapeHtml(k.label)}</div>
-      <div class="kpi-value">${Number(k.value || 0).toLocaleString("en-NG")}</div>
-    </div>`).join("");
-  }
-
-  if (!logs.rows.length) {
-    wrap.innerHTML = `<div class="empty-state"><h3>No activity yet</h3>
-      <p>Sign-ins, searches, apartment views, bookings and payments appear here as guests visit the site.</p></div>`;
-    if (pager) pager.innerHTML = "";
-    return;
-  }
-
-  wrap.innerHTML = `<table class="admin-table">
-    <thead><tr><th>Date &amp; time</th><th>User</th><th>Activity type</th><th>Activity or interest</th></tr></thead>
-    <tbody>
-      ${logs.rows.map(row => {
-        const who = row.actor?.email || row.actor?.name
-          ? `<strong>${escapeHtml(row.actor.name || row.actor.email)}</strong>${row.actor.name && row.actor.email ? `<br><span class="small">${escapeHtml(row.actor.email)}</span>` : ""}`
-          : `<span class="small muted">Guest (not signed in)</span>`;
-        const path = row.path ? `<br><span class="small muted">${escapeHtml(row.path)}</span>` : "";
-        return `<tr>
-          <td style="white-space:nowrap">${escapeHtml(logTime(row.createdAt))}</td>
-          <td>${who}</td>
-          <td><span class="badge">${escapeHtml(typeLabelOf(row))}</span></td>
-          <td>${escapeHtml(row.detail || "—")}${path}</td>
-        </tr>`;
-      }).join("")}
-    </tbody>
-  </table>`;
-
-  if (pager) {
-    const from = logs.total === 0 ? 0 : logs.offset + 1;
-    const to = Math.min(logs.offset + logs.limit, logs.total);
-    pager.innerHTML = `<span class="small">Showing ${from}–${to} of ${logs.total.toLocaleString("en-NG")}</span>
-      <span style="display:flex;gap:.5rem">
-        <button class="btn btn-outline btn-sm" type="button" data-log-page="-1" ${logs.offset <= 0 ? "disabled" : ""}>Newer</button>
-        <button class="btn btn-outline btn-sm" type="button" data-log-page="1" ${to >= logs.total ? "disabled" : ""}>Older</button>
-      </span>`;
-    qsa("[data-log-page]", pager).forEach(btn => btn.onclick = () => {
-      state.logs.offset = Math.max(0, state.logs.offset + Number(btn.dataset.logPage) * state.logs.limit);
-      loadLogs({ keepOffset: true });
-    });
-  }
-}
-
-/* Export what is on screen. The file is built here, so it needs no endpoint and
-   works even if the log is huge — you export the page you are looking at. */
-function exportLogsCsv() {
-  const rows = state.logs.rows;
-  if (!rows.length) { toast("There is nothing to export yet."); return; }
-  const cell = value => `"${String(value ?? "").replace(/"/g, '""')}"`;
-  const lines = [
-    ["Date and time (WAT)", "User name", "User email", "Activity type", "Activity or interest", "Path"].map(cell).join(","),
-    ...rows.map(row => [
-      logTime(row.createdAt),
-      row.actor?.name || "",
-      row.actor?.email || "",
-      typeLabelOf(row),
-      row.detail || "",
-      row.path || "",
-    ].map(cell).join(",")),
-  ];
-  const blob = new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `activity-log-${new Date().toISOString().slice(0, 10)}.csv`;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-function initLogFilters() {
-  const search = qs("#log-search");
-  const type = qs("#log-type-filter");
-  const from = qs("#log-from");
-  const to = qs("#log-to");
-  let timer = 0;
-
-  const apply = () => {
-    state.logs.q = search?.value.trim() || "";
-    state.logs.type = type?.value || "all";
-    state.logs.from = from?.value || "";
-    state.logs.to = to?.value || "";
-    loadLogs();
-  };
-
-  search?.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(apply, 400); });
-  type?.addEventListener("change", apply);
-  from?.addEventListener("change", apply);
-  to?.addEventListener("change", apply);
-  qs("#log-export-btn")?.addEventListener("click", exportLogsCsv);
-}
-
 function renderSettings() {
   const s = state.settings || {};
   qs("#set-phone").value = s.phone || "";
@@ -789,17 +552,12 @@ function bindEvents() {
   });
 
   qs("#admin-refresh-btn").onclick = async () => {
-    try {
-      await loadAllData();
-      if (state.logs.loaded) await loadLogs({ keepOffset: true });
-      toast("Dashboard refreshed.");
-    } catch (err) { toast(err.message || "Refresh failed."); }
+    try { await loadAllData(); toast("Dashboard refreshed."); }
+    catch (err) { toast(err.message || "Refresh failed."); }
   };
   qs("#admin-logout-btn").onclick = async () => {
     try { await ApiService.authSignOut(); } catch {}
     SessionService.clear();
-    /* The admin's own sign-out is worth a line too, but the page itself is
-       excluded from activity logging (see services/activity-service.js). */
     location.href = "../index.html";
   };
 
@@ -1169,7 +927,6 @@ qs("#set-maps-gps-btn")?.addEventListener("click", () => {
 });
 
     initAptMapPicker();
-    initLogFilters();
     await loadAllData();
   } catch {
     location.href = pageUrl("login.html");

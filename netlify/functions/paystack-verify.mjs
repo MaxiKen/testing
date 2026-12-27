@@ -1,5 +1,4 @@
 import { neon } from "@neondatabase/serverless";
-import { recordActivity } from "./_lib/activity.mjs";
 import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
 
 export default async (req) => {
@@ -49,17 +48,6 @@ export default async (req) => {
               WHERE (UPPER(reference) = UPPER(${bookingRef}) OR notes LIKE ${"%[paystack_ref:" + reference + "]%"})
                 AND (total_amount IS NULL OR ${paidAmountNaira} >= total_amount)
             `;
-            /* One line in Admin → Activity log, with the amount that was
-               actually verified (not the amount the browser claimed). */
-            await recordActivity(sql, {
-              type: "payment",
-              detail: `Paid ${tx.currency || "NGN"} ${paidAmountNaira.toLocaleString("en-NG")} · ${bookingRef}`,
-              path: "/pages/booking-success.html",
-              meta: {
-                reference, bookingReference: bookingRef, amount: paidAmountNaira,
-                currency: tx.currency || "NGN", channel: tx.channel || "", paidAt,
-              },
-            });
           } else {
             await sql`
               UPDATE bookings

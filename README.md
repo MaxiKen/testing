@@ -67,8 +67,6 @@ HTML file plus one page script — never two places.
 | Sign in, register, reset a password | `/api/auth/*` (Neon Auth) |
 | Published reviews | `GET /api/reviews` |
 | Newsletter, uploads | `POST /api/newsletter`, `POST /api/upload`, `GET /api/media` |
-| Activity log (admin only to read) | `POST`/`GET`/`DELETE /api/activity` |
-| Is the server healthy? | `GET /api/health` (database, sign-in, storage) |
 
 Availability, prices and "is this night free" are decided **on the server** and
 the calendar only displays the answer. A failed check is shown as "we could not
@@ -87,46 +85,17 @@ that both the booking endpoint and the availability query use.
 
 | Where | What |
 |---|---|
-| **Admin panel** (`/pages/admin.html`) | Apartments, prices, photos, videos, blocked nights, reviews, users, site settings, the **Activity Log** (who signed in, what they searched, which apartment they opened, who paid — with filters and CSV export) |
+| **Admin panel** (`/pages/admin.html`) | Apartments, prices, photos, videos, blocked nights, reviews, users, site settings |
 | `data/site.json` | Defaults for phone, email, address, socials, navigation (Admin's Site Settings win) |
 | `data/amenities.json` | The amenity list and property types |
 | `data/notice.json` | The top notice bar |
 | `assets/css/variables.css` | Colours, fonts, spacing, radii, shadows, z-index |
 | `assets/js/config.js` | Business name, currency, page size, booking defaults |
 
-### Fast on a slow connection
-
-Listings, the owner's settings and reviews are saved on the device after every
-successful read, so a repeat visitor sees the real page in the first paint and
-the network refresh replaces it a second later. Reads are bounded (8 s, one
-retry), writes are not retried, and a refresh that fails no longer replaces real
-content with an error — it adds one quiet line ("Showing the apartments saved on
-this device 5 minutes ago") with a Refresh button. A slow first visit escalates
-to "Still trying — the connection is slow" instead of spinning silently. On the
-server, each table is set up once per instance rather than once per request, and
-`GET /api/activity` answers in a single query. Details in
-[docs/reliability.md](docs/reliability.md).
-
-**If something looks stuck**, open `/api/health` (or the admin panel's
-**Activity Log → Check connection**): it reports in a few seconds whether the
-database, sign-in and file storage are configured and reachable.
-
-### Who visited, and what they did
-
-The **Activity Log** tab records one row per event — sign-in, search, apartment
-view, booking, payment, cancellation — with **date and time, user, activity type
-and activity**. Guests count too: an anonymous visitor who searched is a lead,
-and the row says so. Rows are written server-side from the session (the browser
-never names a user), identical events within two seconds are collapsed, and a
-failed write never breaks the page or the payment it came from. Reading the log
-is admin-only, and an unauthenticated request is refused before the database is
-touched. See [docs/activity-log.md](docs/activity-log.md).
-
 Blog-length explanations live in `docs/`:
 [payments](docs/payments.md) · [caching and updates](docs/caching-and-updates.md) ·
 [reliability](docs/reliability.md) · [the home page](docs/home-page.md) ·
-[install as an app](docs/install-as-app.md) ·
-[the activity log](docs/activity-log.md).
+[install as an app](docs/install-as-app.md).
 
 ## Generated files
 
