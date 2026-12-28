@@ -46,7 +46,7 @@ export default async (req) => {
   if (limited) return limited;
 
   const dbUrl = getDatabaseUrl();
-  if (!dbUrl) return badRequest("DATABASE_URL is not configured.", 500);
+  if (!dbUrl) return badRequest("This isn't available right now. Please try again later.", 500);
 
   const url = new URL(req.url);
   const single = (url.searchParams.get("apartmentId") || "").trim();

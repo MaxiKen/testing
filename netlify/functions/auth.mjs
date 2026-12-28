@@ -10,7 +10,7 @@ export default async (req) => {
   if (crossSite) return crossSite;
 
   const { baseUrl } = getAuthConfig();
-  if (!baseUrl) return badRequest("NEON_AUTH_BASE_URL is not configured.", 500);
+  if (!baseUrl) return badRequest("Sign-in isn't available right now. Please try again later.", 500);
 
   const url = new URL(req.url);
   // Strip leading /.netlify/functions/auth or /api/auth

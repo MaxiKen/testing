@@ -6,7 +6,7 @@ export default async (req) => {
   if (req.method !== "GET") return badRequest("Method not allowed.", 405);
 
   const secretKey = process.env.PAYSTACK_SECRET_KEY || "";
-  if (!secretKey) return badRequest("PAYSTACK_SECRET_KEY is not configured.", 500);
+  if (!secretKey) return badRequest("Payments aren't available right now. Please try again later.", 500);
 
   const url = new URL(req.url);
   const reference = url.searchParams.get("reference");

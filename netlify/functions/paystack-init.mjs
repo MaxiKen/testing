@@ -7,7 +7,7 @@ export default async (req) => {
   if (req.method !== "POST") return badRequest("Method not allowed.", 405);
 
   const secretKey = process.env.PAYSTACK_SECRET_KEY || "";
-  if (!secretKey) return badRequest("PAYSTACK_SECRET_KEY is not configured.", 500);
+  if (!secretKey) return badRequest("Payments aren't available right now. Please try again later.", 500);
 
   const body = await req.json().catch(() => null);
   if (!body) return badRequest("Invalid JSON body.");
@@ -22,7 +22,7 @@ export default async (req) => {
   const accountId = String(auth.profile?.user_id || auth.user.id || accountEmail);
 
   const dbUrl = getDatabaseUrl();
-  if (!dbUrl) return badRequest("DATABASE_URL is not configured.", 500);
+  if (!dbUrl) return badRequest("This isn't available right now. Please try again later.", 500);
   if (!body.bookingReference) {
     return badRequest("bookingReference is required to initialize payment.");
   }

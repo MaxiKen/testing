@@ -118,7 +118,7 @@ export default async (req) => {
   }
 
   const dbUrl = getDatabaseUrl();
-  if (!dbUrl) return badRequest("DATABASE_URL is not configured.", 500);
+  if (!dbUrl) return badRequest("This isn't available right now. Please try again later.", 500);
 
   const sql = neon(dbUrl);
   try {
