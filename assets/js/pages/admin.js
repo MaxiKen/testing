@@ -889,8 +889,17 @@ async function loadAllData() {
 
   renderNewsletter();
 
-  const failed = results.filter(r => r.status === "rejected");
-  if (failed.length) toast(`Loaded with ${failed.length} warning(s).`);
+  /* Name what failed: a bare count ("1 warning") gives nobody anything to
+     act on. The reason is logged for the browser console; the toast stays
+     plain-English for the owner. */
+  const loaderNames = ["Analytics", "Apartments", "Bookings", "Reviews", "Users", "Site settings"];
+  const failed = results
+    .map((r, i) => (r.status === "rejected" ? { name: loaderNames[i], reason: r.reason } : null))
+    .filter(Boolean);
+  if (failed.length) {
+    failed.forEach(f => console.warn(`Admin load failed: ${f.name}.`, f.reason));
+    toast(`Loaded with ${failed.length} warning(s) — ${failed.map(f => f.name).join(", ")} didn't load.`);
+  }
 }
 
 function bindEvents() {
