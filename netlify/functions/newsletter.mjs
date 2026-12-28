@@ -19,7 +19,13 @@ async function ensureTable(sql) {
 }
 
 export default async (req) => {
-  const limited = rateLimit(req, { name: "newsletter", limit: 5, windowMs: 10 * 60 * 1000 });
+  /* Writes keep the strict limit; reads (the admin subscriber list, fetched
+     on every panel load) get their own generous bucket — sharing one tight
+     budget made the list fail after a few panel opens, like reviews did. */
+  const isWrite = String(req.method || "GET").toUpperCase() !== "GET";
+  const limited = rateLimit(req, isWrite
+    ? { name: "newsletter:write", limit: 5, windowMs: 10 * 60 * 1000 }
+    : { name: "newsletter:read", limit: 120, windowMs: 60 * 1000 });
   if (limited) return limited;
   const crossSite = rejectCrossOrigin(req);
   if (crossSite) return crossSite;
