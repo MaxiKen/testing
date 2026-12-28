@@ -27,8 +27,12 @@ export default async (req) => {
     const authHeader = req.headers.get("authorization");
     const origin = req.headers.get("origin");
     const referer = req.headers.get("referer");
+    const reqBody = (req.method !== "GET" && req.method !== "HEAD")
+      ? await req.text()
+      : "";
+
     if (contentType) headers.set("content-type", contentType);
-    else if (req.method !== "GET" && req.method !== "HEAD") headers.set("content-type", "application/json");
+    else if (reqBody) headers.set("content-type", "application/json");
     if (cookie) headers.set("cookie", cookie);
     if (authHeader) headers.set("authorization", authHeader);
     if (origin) headers.set("origin", origin);
@@ -41,8 +45,8 @@ export default async (req) => {
       redirect: "manual",
     };
 
-    if (req.method !== "GET" && req.method !== "HEAD") {
-      init.body = await req.text();
+    if (reqBody) {
+      init.body = reqBody;
     }
 
     const upstream = await fetch(targetUrl, init);
