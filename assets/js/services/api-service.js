@@ -86,6 +86,15 @@ export const ApiService = {
     });
   },
 
+  /* Change password while signed in: proves the current password, then sets
+     the new one. The session (and its cookie) carries the identity. */
+  authChangePassword(currentPassword, newPassword) {
+    return request("/api/auth/change-password", {
+      method: "POST",
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+  },
+
   me() {
     return request("/api/me");
   },

@@ -268,6 +268,55 @@ if (editForm) {
   });
 }
 
+/* Change password (on Edit profile). Tries a direct change while signed in;
+   if that is not available, emails a reset link to the account address instead
+   — the same link the Forgot password page sends. */
+const changePasswordForm = qs("#change-password-form");
+if (changePasswordForm) {
+  const cpBox = qs("#cp-result");
+  const cpBtn = changePasswordForm.querySelector('button[type="submit"]');
+  changePasswordForm.addEventListener("submit", async e => {
+    e.preventDefault();
+    const current = qs("#cp-current").value;
+    const next = qs("#cp-new").value;
+    const confirm = qs("#cp-confirm").value;
+    let ok = setFieldError(qs("#cp-current"), current ? "" : "Enter your current password");
+    ok = setFieldError(qs("#cp-new"), next.length >= 8 ? "" : "Use at least 8 characters") && ok;
+    ok = setFieldError(qs("#cp-confirm"), next && confirm === next ? "" : "Passwords do not match") && ok;
+    if (!ok) return;
+
+    const label = cpBtn?.textContent || "Change password";
+    if (cpBtn) { cpBtn.disabled = true; cpBtn.textContent = "Changing…"; }
+    if (cpBox) cpBox.innerHTML = "";
+    try {
+      await ApiService.authChangePassword(current, next);
+      changePasswordForm.reset();
+      if (cpBox) cpBox.innerHTML = `<div class="notice">Password changed. Use your new password next time you sign in.</div>`;
+      toast("Password changed.");
+    } catch (err) {
+      if (err.status === 404 || err.status === 405) {
+        /* Direct change isn't available: email a reset link instead. */
+        const email = qs("#edit-email")?.value.trim() || StorageService.getProfile()?.email || "";
+        try {
+          if (!email) throw new Error("no email");
+          await ApiService.authRequestPasswordReset(email, `${location.origin}${pageUrl("reset-password.html")}`);
+          changePasswordForm.reset();
+          if (cpBox) cpBox.innerHTML = `<div class="notice">We've emailed a link to <strong>${escapeHtml(email)}</strong> — open it within an hour to choose your new password.</div>`;
+          toast("Reset link sent.");
+        } catch {
+          if (cpBox) cpBox.innerHTML = `<div class="notice notice-error">We could not change your password right now. Please try again, or <a class="text-link" href="${pageUrl("forgot-password.html")}">reset it by email</a>.</div>`;
+        }
+      } else if (err.status === 400 || err.status === 401 || err.status === 403) {
+        setFieldError(qs("#cp-current"), err.message && err.status < 500 ? err.message : "Incorrect current password — check it and try again.");
+      } else {
+        if (cpBox) cpBox.innerHTML = `<div class="notice notice-error">We could not change your password right now. Please try again in a moment.</div>`;
+      }
+    } finally {
+      if (cpBtn) { cpBtn.disabled = false; cpBtn.textContent = label; }
+    }
+  });
+}
+
 /* My bookings */
 const bookingsRoot = qs("#my-bookings-root");
 if (bookingsRoot) {
