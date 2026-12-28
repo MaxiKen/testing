@@ -42,11 +42,11 @@ export default async (req) => {
     const buffer = Buffer.from(body.dataBase64, "base64");
 
     const isVideo = contentType.startsWith("video/");
-    const maxBytes = isVideo ? 4 * 1024 * 1024 : 3 * 1024 * 1024;
+    const maxBytes = isVideo ? 6 * 1024 * 1024 : 3 * 1024 * 1024;
     if (buffer.length > maxBytes) {
       return badRequest(
         isVideo
-          ? "Video exceeds the 4 MB upload limit. Please compress or use a shorter clip."
+          ? "Video exceeds the 6 MB upload limit. Please compress or use a shorter clip."
           : "Image exceeds the 3 MB upload limit. Please compress it before uploading.",
         413
       );

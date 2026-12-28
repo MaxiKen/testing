@@ -44,6 +44,7 @@ function switchTab(name) {
   qsa(".admin-tab").forEach(btn => btn.classList.toggle("active", btn.dataset.tab === name));
   qsa(".admin-panel").forEach(panel => { panel.hidden = panel.dataset.panel !== name; });
   if (name === "apartments") initAptMapPicker();
+  if (name === "schedule") renderSchedule();
   if (name === "logs" && !state.logs.loaded) loadLogs();
 }
 
@@ -368,6 +369,172 @@ function openAvailModal(apt) {
       saveBtn.textContent = "Save availability";
     }
   };
+}
+
+/* ---- Schedule calendar tab ---------------------------------------------
+   One month across every apartment. A day takes the colour of its busiest
+   status (booked > admin blocked > available); clicking a day lists, per
+   apartment, what the admin set offline and what guests booked online. */
+
+let scheduleState = {
+  month: new Date().getMonth(),
+  year: new Date().getFullYear(),
+  selected: null,
+};
+
+function todayLocalISO() {
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
+}
+
+/* The same nights the server's availability endpoint treats as taken:
+   confirmed / checked-in, plus an unexpired pending hold. */
+function bookingTakesNights(b) {
+  if (!b || b.status === "cancelled") return false;
+  if (b.status === "pending") {
+    return Boolean(b.expires_at && new Date(b.expires_at).getTime() > Date.now());
+  }
+  return ["confirmed", "checked_in", "completed"].includes(b.status);
+}
+
+function bookingsOnDate(iso) {
+  return (state.bookings || []).filter(b => {
+    if (!bookingTakesNights(b)) return false;
+    const ci = String(b.check_in || "").slice(0, 10);
+    const co = String(b.check_out || "").slice(0, 10);
+    return Boolean(ci && co) && iso >= ci && iso < co;
+  });
+}
+
+function apartmentStatusOnDate(apt, iso, dayBookings) {
+  const mine = dayBookings.filter(b => b.apartment_id === apt.id);
+  if (mine.length) return { key: "booked", bookings: mine, blocked: false };
+  const blocked = expandBlockedDates(apt.data?.blockedDates).has(iso);
+  return { key: blocked ? "blocked" : "available", bookings: [], blocked };
+}
+
+function daySchedule(iso) {
+  const dayBookings = bookingsOnDate(iso);
+  const rows = (state.apartments || []).map(apt => ({
+    apt,
+    ...apartmentStatusOnDate(apt, iso, dayBookings),
+  }));
+  return {
+    rows,
+    bookings: dayBookings,
+    counts: {
+      booked: rows.filter(r => r.key === "booked").length,
+      blocked: rows.filter(r => r.key === "blocked").length,
+      available: rows.filter(r => r.key === "available").length,
+    },
+  };
+}
+
+const SCHED_STATUS_LABEL = { booked: "Booked online", blocked: "Admin blocked", available: "Available" };
+
+function renderScheduleCalendar() {
+  const grid = qs("#sched-grid");
+  if (!grid) return;
+  const { year, month, selected } = scheduleState;
+  qs("#sched-month-label").textContent = new Date(year, month, 1)
+    .toLocaleString("en-US", { month: "long", year: "numeric" });
+
+  const todayIso = todayLocalISO();
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  let html = "";
+  for (let i = 0; i < firstDay; i++) html += `<span class="avail-day sched-day empty"></span>`;
+  for (let day = 1; day <= daysInMonth; day++) {
+    const iso = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    const { counts } = daySchedule(iso);
+    const dayState = counts.booked ? "booked" : counts.blocked ? "blocked" : "available";
+    const cls = ["avail-day", "sched-day", dayState];
+    if (iso === selected) cls.push("selected");
+    if (iso === todayIso) cls.push("today");
+    const label = `${iso}: ${counts.booked} booked, ${counts.blocked} admin blocked, ${counts.available} available`;
+    html += `<button type="button" class="${cls.join(" ")}" data-iso="${iso}" aria-pressed="${iso === selected}" aria-label="${escapeHtml(label)}">${day}</button>`;
+  }
+  grid.innerHTML = html;
+
+  qsa(".avail-day[data-iso]", grid).forEach(el => {
+    el.onclick = () => {
+      scheduleState.selected = el.dataset.iso;
+      qsa(".avail-day.sched-day", grid).forEach(d => {
+        const on = d.dataset.iso === scheduleState.selected;
+        d.classList.toggle("selected", on);
+        d.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+      renderScheduleDay();
+    };
+  });
+}
+
+function renderScheduleDay() {
+  const titleEl = qs("#sched-day-title");
+  const summaryEl = qs("#sched-day-summary");
+  const listEl = qs("#sched-day-list");
+  if (!titleEl || !summaryEl || !listEl) return;
+  const iso = scheduleState.selected;
+  if (!iso) {
+    titleEl.textContent = "Select a date";
+    summaryEl.innerHTML = "";
+    listEl.innerHTML = `<p class="sched-day-empty small">Pick a day on the calendar to see every apartment's availability status and bookings for it.</p>`;
+    return;
+  }
+
+  titleEl.textContent = new Date(iso + "T12:00:00").toLocaleDateString("en-GB", {
+    weekday: "short", day: "numeric", month: "short", year: "numeric",
+  });
+
+  const { rows, counts, bookings } = daySchedule(iso);
+  summaryEl.innerHTML = ["booked", "blocked", "available"].map(k =>
+    `<span class="sched-chip ${k}">${counts[k]} ${SCHED_STATUS_LABEL[k].toLowerCase()}</span>`
+  ).join("");
+
+  let html = "";
+  if (!rows.length) {
+    html += `<p class="sched-day-empty small">No apartments yet. Add one in the Apartments tab.</p>`;
+  } else {
+    html += rows.map(r => {
+      const meta = r.key === "booked"
+        ? r.bookings.map(b => `${escapeHtml(b.reference || "booking")} · ${escapeHtml(b.guest_name || "guest")}`).join(", ")
+        : r.key === "blocked"
+          ? "Blocked offline in this apartment's availability"
+          : "Open for booking";
+      return `<div class="sched-day-row">
+        <div class="sched-day-name">${escapeHtml(r.apt.title || r.apt.id)}<span class="sched-day-meta">${escapeHtml(meta)}</span></div>
+        <span class="sched-day-status ${r.key}">${SCHED_STATUS_LABEL[r.key]}</span>
+      </div>`;
+    }).join("");
+  }
+
+  const arrivals = bookings.filter(b => String(b.check_in || "").slice(0, 10) === iso);
+  const departures = bookings.filter(b => String(b.check_out || "").slice(0, 10) === iso);
+  if (arrivals.length || departures.length) {
+    const fmt = b => `${escapeHtml(b.reference || "booking")} — ${escapeHtml(b.guest_name || "guest")} (${escapeHtml(b.apartment_id)})`;
+    html += `<div class="sched-day-row" style="border-top:1px dashed var(--color-border)">
+      <div class="sched-day-name">Arrivals &amp; departures<span class="sched-day-meta">
+        ${[
+          arrivals.length ? `Arrivals: ${arrivals.map(fmt).join("; ")}` : "",
+          departures.length ? `Departures: ${departures.map(fmt).join("; ")}` : "",
+        ].filter(Boolean).join(" · ")}
+      </span></div>
+    </div>`;
+  }
+
+  listEl.innerHTML = html;
+}
+
+function renderSchedule() {
+  /* Land on today's date rather than an empty panel. */
+  if (!scheduleState.selected) {
+    const now = new Date();
+    if (now.getFullYear() === scheduleState.year && now.getMonth() === scheduleState.month) {
+      scheduleState.selected = todayLocalISO();
+    }
+  }
+  renderScheduleCalendar();
+  renderScheduleDay();
 }
 
 function renderBookings() {
@@ -715,6 +882,7 @@ async function loadAllData() {
   renderReviewApartmentOptions();
   renderApartments();
   renderBookings();
+  renderSchedule();
   renderReviews();
   renderUsers();
   renderSettings();
@@ -727,6 +895,18 @@ async function loadAllData() {
 
 function bindEvents() {
   qsa(".admin-tab").forEach(btn => btn.onclick = () => switchTab(btn.dataset.tab));
+  qs("#sched-prev").onclick = () => {
+    scheduleState.month--;
+    if (scheduleState.month < 0) { scheduleState.month = 11; scheduleState.year--; }
+    renderScheduleCalendar();
+    renderScheduleDay();
+  };
+  qs("#sched-next").onclick = () => {
+    scheduleState.month++;
+    if (scheduleState.month > 11) { scheduleState.month = 0; scheduleState.year++; }
+    renderScheduleCalendar();
+    renderScheduleDay();
+  };
   qs("#newsletter-refresh")?.addEventListener("click", renderNewsletter);
   qs("#newsletter-copy")?.addEventListener("click", async () => {
     try {
@@ -857,8 +1037,8 @@ function bindEvents() {
   qs("#apt-video-upload").onchange = async e => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 4 * 1024 * 1024) {
-      toast("Video exceeds 4 MB limit. Please compress or use a shorter clip.");
+    if (file.size > 6 * 1024 * 1024) {
+      toast("Video exceeds 6 MB limit. Please compress or use a shorter clip.");
       e.target.value = "";
       return;
     }
