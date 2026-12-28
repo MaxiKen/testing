@@ -20,7 +20,15 @@ async function ensureTable(sql) {
 }
 
 export default async (req) => {
-  const limited = rateLimit(req, { name: "reviews", limit: 5, windowMs: 60 * 60 * 1000 });
+  /* Reads are the common case — the public site and every admin panel load
+     fetch them — so they get their own generous bucket. Writes (posting or
+     deleting a review) keep the strict limit. Lumping both together at
+     5/hour meant a handful of panel refreshes exhausted the budget and
+     Reviews stopped loading in Admin ("429" on a plain read). */
+  const isWrite = String(req.method || "GET").toUpperCase() !== "GET";
+  const limited = rateLimit(req, isWrite
+    ? { name: "reviews:write", limit: 5, windowMs: 60 * 60 * 1000 }
+    : { name: "reviews:read", limit: 120, windowMs: 60 * 1000 });
   if (limited) return limited;
   const crossSite = rejectCrossOrigin(req);
   if (crossSite) return crossSite;
