@@ -8,7 +8,7 @@ export default async (req) => {
   if (admin.error) return admin.error;
 
   const dbUrl = getDatabaseUrl();
-  if (!dbUrl) return badRequest("DATABASE_URL is not configured.", 500);
+  if (!dbUrl) return badRequest("This isn't available right now. Please try again later.", 500);
   const sql = neon(dbUrl);
 
   try {
@@ -38,7 +38,7 @@ export default async (req) => {
           return badRequest("Password must be at least 8 characters.");
         }
         const { baseUrl } = getAuthConfig();
-        if (!baseUrl) return badRequest("NEON_AUTH_BASE_URL is not configured.", 500);
+        if (!baseUrl) return badRequest("Sign-in isn't available right now. Please try again later.", 500);
 
         const url = new URL(req.url);
         const origin = req.headers.get("origin") || url.origin;
@@ -110,6 +110,6 @@ export default async (req) => {
     return badRequest("Method not allowed.", 405);
   } catch (err) {
     console.error(err);
-    return badRequest("Database error.", 500);
+    return badRequest("Something went wrong. Please try again.", 500);
   }
 };

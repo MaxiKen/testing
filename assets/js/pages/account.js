@@ -178,7 +178,7 @@ if (profileRoot) {
         <button class="btn btn-outline" id="logout-btn">Log out</button>
       </div>
       <hr style="border:none;border-top:1px solid var(--color-border);margin-block:1.6rem">
-      <p class="form-note">Account synced with Neon Auth.</p>
+      <p class="form-note">Your account is up to date.</p>
     </div>
     ${installAppCardHTML()}`;
     initInstallAppCard(profileRoot);

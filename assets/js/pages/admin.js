@@ -53,10 +53,10 @@ function renderAnalytics() {
   const kpis = [
     { label: "Total Revenue", value: fmtMoney(t.total_revenue), sub: `Avg ${fmtMoney(t.avg_booking_value)} / booking` },
     { label: "Total Bookings", value: String(t.total_bookings || 0), sub: `${t.confirmed_bookings || 0} confirmed · ${t.pending_bookings || 0} pending` },
-    { label: "Apartments", value: String(state.apartments.length), sub: "Managed in Postgres" },
-    { label: "Locations", value: String(deriveLocations().length), sub: "Auto-derived from apartments" },
+    { label: "Apartments", value: String(state.apartments.length), sub: "Shown on the website" },
+    { label: "Locations", value: String(deriveLocations().length), sub: "From your apartments" },
     { label: "Registered Users", value: String(state.users.length), sub: "Guests & admins" },
-    { label: "Reviews", value: String(state.reviews.length), sub: "Live database reviews" },
+    { label: "Reviews", value: String(state.reviews.length), sub: "From your guests" },
   ];
 
   qs("#kpi-grid").innerHTML = kpis.map(k => `
@@ -1060,7 +1060,7 @@ function bindEvents() {
       const area = qs("#apt-videos");
       area.value = (area.value.trim() ? area.value.trim() + "\n" : "") + (result.url || result.key);
       e.target.value = "";
-      toast("Video uploaded to Neon Storage.");
+      toast("Video uploaded.");
     } catch (err) {
       toast(err.message || "Video upload failed.");
     }

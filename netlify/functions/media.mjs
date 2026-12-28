@@ -56,7 +56,7 @@ export default async (req) => {
 
   const storage = getStorageConfig();
   if (!storage.accessKeyId || !storage.secretAccessKey || !storage.endpoint) {
-    return badRequest("Object storage credentials are not configured.", 500);
+    return badRequest("Uploads aren't available right now. Please try again later.", 500);
   }
 
   const range = parseRange(req.headers.get("range"));

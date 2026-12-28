@@ -92,7 +92,7 @@ async function handle(req) {
   const dbUrl = getDatabaseUrl();
   if (!dbUrl) {
     return json(
-      { ok: false, error: "The activity log is not configured yet (DATABASE_URL is missing).", code: "activity_no_database" },
+      { ok: false, error: "The activity log isn't available right now.", code: "activity_no_database" },
       503
     );
   }

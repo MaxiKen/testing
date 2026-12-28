@@ -373,7 +373,7 @@ if (successRoot) {
       <div class="success-icon">${paid ? "✓" : "!"}</div>
       <h2 style="margin-block:1rem .5rem">${paid ? "Payment confirmed" : "Booking request received"}</h2>
       <p>${paid
-        ? "Your payment has been verified by our server and your reservation is confirmed."
+        ? "Your payment has been confirmed and your reservation is complete."
         : (verification?.error ? escapeHtml(verification.error) : "Complete payment to confirm your reservation.")}</p>
       <p style="margin-block:1rem">Reference<br><strong style="font-size:1.4rem">${escapeHtml(refText)}</strong></p>
       <span class="badge ${badgeClass}">Status: ${escapeHtml(statusLabel)}</span>

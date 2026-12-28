@@ -24,7 +24,7 @@ export default async (req) => {
   /* PATCH: a guest editing their own profile. Only their own row is touched,
      and the email stays owned by the auth provider. */
   const dbUrl = getDatabaseUrl();
-  if (!dbUrl) return badRequest("DATABASE_URL is not configured.", 500);
+  if (!dbUrl) return badRequest("This isn't available right now. Please try again later.", 500);
 
   const body = await req.json().catch(() => null);
   if (!body || typeof body !== "object") return badRequest("Invalid JSON body.");
