@@ -46,6 +46,7 @@
     <div class="admin-tabs" role="tablist" aria-label="Admin sections">
       <button class="admin-tab active" data-tab="analytics" type="button">Overview &amp; Analytics</button>
       <button class="admin-tab" data-tab="apartments" type="button">Apartments</button>
+      <button class="admin-tab" data-tab="schedule" type="button">Schedule</button>
       <button class="admin-tab" data-tab="bookings" type="button">Bookings</button>
       <button class="admin-tab" data-tab="reviews" type="button">Reviews</button>
       <button class="admin-tab" data-tab="users" type="button">Users</button>
@@ -106,7 +107,7 @@
             <textarea id="apt-videos" rows="2" placeholder="https://www.youtube.com/watch?v=...&#10;https://youtu.be/..."></textarea>
             <span class="small" style="font-weight:400;color:var(--color-muted)">Tip: Upload your video to YouTube (Public or Unlisted), click <strong>Share → Copy link</strong>, and paste it above.</span>
           </label>
-          <label class="full">Or upload a short video clip directly (max 4 MB per clip)
+          <label class="full">Or upload a short video clip directly (max 6 MB per clip)
             <input type="file" id="apt-video-upload" accept="video/*">
           </label>
           <div class="full" style="border:1px solid var(--color-border);border-radius:10px;padding:.9rem;background:#fafafa">
@@ -139,6 +140,35 @@
         </div>
         <div class="table-wrap" id="apartments-table-wrap"></div>
         <div id="apt-pagination" style="display:flex;gap:.6rem;align-items:center;justify-content:flex-end;margin-top:1rem"></div>
+      </div>
+    </section>
+
+    <section class="admin-panel" data-panel="schedule" hidden>
+      <div class="admin-card">
+        <h2>Schedule Calendar</h2>
+        <p class="small" style="margin-bottom:1rem">Click any date to preview the availability status and bookings set for that day. colours are per day: <strong>red</strong> = at least one apartment booked online, <strong>orange</strong> = blocked by admin, <strong>green</strong> = fully available.</p>
+        <div class="sched-layout">
+          <div class="sched-calendar">
+            <div class="avail-nav">
+              <button type="button" class="btn btn-outline btn-sm" id="sched-prev">← Prev</button>
+              <strong id="sched-month-label"></strong>
+              <button type="button" class="btn btn-outline btn-sm" id="sched-next">Next →</button>
+            </div>
+            <div class="avail-weekdays"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+            <div class="avail-grid" id="sched-grid"></div>
+            <div class="avail-legend small">
+              <span><i class="dot sched-dot sched-dot-available"></i> Available</span>
+              <span><i class="dot sched-dot sched-dot-blocked"></i> Admin blocked</span>
+              <span><i class="dot sched-dot sched-dot-booked"></i> Booked online</span>
+              <span><i class="dot sched-dot sched-selected-dot"></i> Selected</span>
+            </div>
+          </div>
+          <div class="sched-day" id="sched-day-panel" aria-live="polite">
+            <h3 id="sched-day-title" style="margin:0 0 .75rem">Select a date</h3>
+            <div class="sched-summary" id="sched-day-summary"></div>
+            <div id="sched-day-list"></div>
+          </div>
+        </div>
       </div>
     </section>
 
