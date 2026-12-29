@@ -14,4 +14,4 @@ Disallow: /pages/register.html
 Disallow: /pages/forgot-password.html
 Disallow: /pages/reset-password.html
 
-Sitemap: https://mosphatluxuryapartment.com/sitemap.xml
+Sitemap: https://mosphat.com.ng/sitemap.xml

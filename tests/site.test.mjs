@@ -11,7 +11,7 @@ import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const SITE = "https://mosphatluxuryapartment.com";
+const SITE = "https://mosphat.com.ng";
 
 const read = path => readFileSync(join(ROOT, path), "utf8");
 
@@ -35,7 +35,7 @@ test("every page has the head a shared link needs", () => {
     assert.match(html, /<html lang="en"/, `${page}: no lang`);
     assert.match(html, /<title>[^<]{10,}<\/title>/, `${page}: no useful <title>`);
     assert.match(html, /<meta name="description" content="[^"]{20,}"/, `${page}: no description`);
-    assert.match(html, /rel="canonical" href="https:\/\/mosphatluxuryapartment\.com/, `${page}: no canonical`);
+    assert.match(html, /rel="canonical" href="https:\/\/mosphat\.com\.ng/, `${page}: no canonical`);
     assert.match(html, /rel="icon"/, `${page}: no favicon link`);
     assert.match(html, /rel="apple-touch-icon"/, `${page}: no apple-touch-icon`);
   }
@@ -51,7 +51,7 @@ test("social preview metadata is on every public page", () => {
   for (const page of htmlPages) {
     if (page.endsWith("admin.html")) continue; // noindex: never shared
     const html = read(page);
-    assert.match(html, /property="og:image" content="https:\/\/mosphatluxuryapartment\.com\/assets\/og-image\.png"/, `${page}: no og:image`);
+    assert.match(html, /property="og:image" content="https:\/\/mosphat\.com\.ng\/assets\/og-image\.png"/, `${page}: no og:image`);
     assert.match(html, /name="twitter:card"/, `${page}: no twitter:card`);
   }
 });
