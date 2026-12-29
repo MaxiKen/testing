@@ -1,11 +1,12 @@
 import { neon } from "@neondatabase/serverless";
-import { getAuthConfig, getDatabaseUrl, getStorageConfig, getWhatsAppConfig, json } from "./_lib/env.mjs";
+import { getAuthConfig, getDatabaseUrl, getEmailConfig, getStorageConfig, getWhatsAppConfig, json } from "./_lib/env.mjs";
 
 export default async () => {
   const dbUrl = getDatabaseUrl();
   const auth = getAuthConfig();
   const storage = getStorageConfig();
   const whatsapp = getWhatsAppConfig();
+  const email = getEmailConfig();
 
   let dbConnected = false;
   let dbError = null;
@@ -42,6 +43,10 @@ export default async () => {
       whatsapp: {
         webhookConfigured: whatsapp.webhookConfigured,
         messagingConfigured: whatsapp.messagingConfigured,
+      },
+      /* Brevo is a placeholder until BREVO_API_KEY is set in Netlify. */
+      email: {
+        configured: email.configured,
       },
     },
   });

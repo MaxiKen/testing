@@ -39,8 +39,37 @@
       <div class="field"><label for="edit-first">First name</label><input id="edit-first" type="text" autocomplete="given-name"><p class="field-error"></p></div>
       <div class="field"><label for="edit-last">Last name</label><input id="edit-last" type="text" autocomplete="family-name"><p class="field-error"></p></div>
       <div class="field"><label for="edit-email">Email</label><input id="edit-email" type="email" autocomplete="email" readonly aria-describedby="edit-email-note"><p class="small muted" id="edit-email-note">Your sign-in email — message us if it needs changing.</p><p class="field-error"></p></div>
-      <div class="field"><label for="edit-phone">Phone</label><input id="edit-phone" type="tel" autocomplete="tel"><p class="field-error"></p></div>
-      <div class="field full"><label>Country</label><select id="edit-country" aria-label="edit-country"><option selected>Nigeria</option><option>Ghana</option><option>Kenya</option><option>South Africa</option><option>United Kingdom</option><option>United States</option><option>Canada</option><option>United Arab Emirates</option><option>Other</option></select><p class="field-error"></p></div>
+      <div class="field"><label for="edit-phone-country">Country</label><select id="edit-phone-country" aria-label="Phone country"></select><p class="field-error"></p></div>
+      <div class="field"><label for="edit-phone">Phone number</label><input id="edit-phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="0810 034 6220"><p class="field-note small muted" id="edit-phone-hint">Type the number the way you dial it — we add the country code for you.</p><p class="field-error"></p></div>
+      <div class="field full"><span class="field-label" id="edit-id-label">Government ID — choose one</span>
+        <div class="stack" role="radiogroup" aria-labelledby="edit-id-label" style="gap:.5rem">
+          <label class="radio-card"><input type="radio" name="edit-id-type" value="nin"> <span><strong>NIN</strong> <span class="muted small">— National Identification Number</span></span></label>
+          <label class="radio-card"><input type="radio" name="edit-id-type" value="voters_card"> <span><strong>Voter's Card</strong> <span class="muted small">— the VIN on your PVC</span></span></label>
+          <label class="radio-card"><input type="radio" name="edit-id-type" value="passport"> <span><strong>International Passport</strong></span></label>
+        </div>
+        <input id="edit-id-number" type="text" autocomplete="off" aria-label="Government ID number" style="margin-top:.6rem">
+        <p class="field-note small muted" id="edit-id-hint">Choose one ID — NIN, voter's card or passport. We'll only check its format.</p>
+        <p class="field-error" id="edit-id-error"></p>
+      </div>
+      <div class="field full"><span class="field-label" id="edit-notif-label">Booking updates by</span>
+        <div class="stack" role="radiogroup" aria-labelledby="edit-notif-label" style="gap:.5rem">
+          <label class="radio-card"><input type="radio" name="edit-notification" value="whatsapp" checked> <span><strong>WhatsApp</strong> <span class="muted small">— to your phone number above</span></span></label>
+          <label class="radio-card"><input type="radio" name="edit-notification" value="email"> <span><strong>Email</strong> <span class="muted small">— to your account email</span></span></label>
+        </div>
+        <p class="field-note small muted" id="edit-verified-note"></p>
+        <p class="field-error" id="edit-notif-error"></p>
+      </div>
+    </div>
+    <div id="edit-otp-panel" style="margin-top:1.3rem">
+      <p class="small muted">Prove you own your contact: we send a 6-digit code to the channel above, you type it back, and booking messages are unlocked for it.</p>
+      <div class="form-grid" style="margin-top:.7rem">
+        <div class="field"><label for="edit-otp-code">6-digit code</label><input id="edit-otp-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••"><p class="field-error" id="edit-otp-error"></p></div>
+      </div>
+      <p class="small muted" id="edit-otp-status" role="status"></p>
+      <div style="display:flex;gap:.7rem;margin-top:.8rem;flex-wrap:wrap">
+        <button class="btn btn-outline btn-sm" type="button" id="edit-otp-send">Send verification code</button>
+        <button class="btn btn-primary btn-sm" type="button" id="edit-otp-verify">Verify</button>
+      </div>
     </div>
     <div style="display:flex;gap:.7rem;margin-top:1.3rem;flex-wrap:wrap">
       <button class="btn btn-primary" type="submit">Save changes</button>

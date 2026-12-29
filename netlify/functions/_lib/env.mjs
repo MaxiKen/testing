@@ -31,6 +31,10 @@ export const WHATSAPP_DEFAULT_TEMPLATES = {
   bookingCreated: "booking_created",
   paymentConfirmed: "payment_confirmed",
   bookingCancelled: "booking_cancelled",
+  otp: "otp_verification",
+  checkIn: "checkin_reminder",
+  stay: "stay_welcome",
+  checkOut: "checkout_reminder",
 };
 
 /* WhatsApp Cloud API settings. Only the verify token is needed to pass Meta's
@@ -54,10 +58,34 @@ export function getWhatsAppConfig(env = process.env) {
       bookingCreated: env.WHATSAPP_TEMPLATE_BOOKING_CREATED || WHATSAPP_DEFAULT_TEMPLATES.bookingCreated,
       paymentConfirmed: env.WHATSAPP_TEMPLATE_PAYMENT_CONFIRMED || WHATSAPP_DEFAULT_TEMPLATES.paymentConfirmed,
       bookingCancelled: env.WHATSAPP_TEMPLATE_BOOKING_CANCELLED || WHATSAPP_DEFAULT_TEMPLATES.bookingCancelled,
+      otp: env.WHATSAPP_TEMPLATE_OTP || WHATSAPP_DEFAULT_TEMPLATES.otp,
+      checkIn: env.WHATSAPP_TEMPLATE_CHECKIN || WHATSAPP_DEFAULT_TEMPLATES.checkIn,
+      stay: env.WHATSAPP_TEMPLATE_STAY || WHATSAPP_DEFAULT_TEMPLATES.stay,
+      checkOut: env.WHATSAPP_TEMPLATE_CHECKOUT || WHATSAPP_DEFAULT_TEMPLATES.checkOut,
     },
     webhookConfigured: Boolean(verifyToken),
     messagingConfigured: Boolean(accessToken && phoneNumberId),
   };
+}
+
+/* Email notifications go through Brevo (placeholder until the owner's
+   Brevo account is connected: API key + a verified sender). Like WhatsApp,
+   email is a quiet no-op until configured, so bookings never depend on it.
+   The sender defaults to the address the site already publishes; setting
+   BREVO_SENDER_EMAIL to a @mosphat.com.ng mailbox is the end state. */
+export function getEmailConfig(env = process.env) {
+  const apiKey = env.BREVO_API_KEY || env.BREVO_API_TOKEN || "";
+  const senderEmail = env.BREVO_SENDER_EMAIL || env.EMAIL_FROM || "mosphat@gmail.com";
+  return {
+    apiKey,
+    senderEmail,
+    senderName: env.BREVO_SENDER_NAME || "Mosphat Luxury Apartment",
+    configured: Boolean(apiKey && senderEmail),
+  };
+}
+
+export function getOtpKey(env = process.env) {
+  return env.OTP_SIGNING_KEY || env.DATABASE_URL || "";
 }
 
 export function json(data, status = 200, extraHeaders = {}) {

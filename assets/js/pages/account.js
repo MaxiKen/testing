@@ -4,7 +4,9 @@ import { ApiService } from "../services/api-service.js";
 import { ApartmentService } from "../services/apartment-service.js";
 import { propertyGridHTML } from "../components/property-card.js";
 import { formatPrice, formatDate, formatDateTime, plural } from "../utils/formatters.js";
-import { isEmail, isPhone, isRequired, setFieldError } from "../utils/validators.js";
+import { isEmail, isRequired, setFieldError } from "../utils/validators.js";
+import { initPhoneInput, initGovId, readPhone, readGovId, prefillPhone, prefillGovId } from "../components/phone-input.js";
+import { CONFIG } from "../config.js";
 import { toast } from "../components/notifications.js";
 import { confirmModal } from "../components/modal.js";
 import { installAppCardHTML, initInstallAppCard } from "../components/install-app.js";
@@ -45,40 +47,147 @@ loginForm?.addEventListener("submit", async e => {
 });
 
 const registerForm = qs("#register-form");
-registerForm?.addEventListener("submit", async e => {
-  e.preventDefault();
-  let ok = true;
-  const firstName = qs("#reg-first").value.trim();
-  const lastName = qs("#reg-last").value.trim();
-  const email = qs("#reg-email").value.trim();
-  const phone = qs("#reg-phone").value.trim();
-  const country = qs("#reg-country").value;
-  const password = qs("#reg-password").value;
+if (registerForm) {
+  const regPhoneSelect = qs("#reg-phone-country");
+  const regPhoneInput = qs("#reg-phone");
+  const regPhoneHint = qs("#reg-phone-hint");
+  initPhoneInput({ select: regPhoneSelect, input: regPhoneInput, hint: regPhoneHint });
+  const regIdRadios = qsa('input[name="reg-id-type"]');
+  initGovId({ radios: regIdRadios, input: qs("#reg-id-number"), hint: qs("#reg-id-hint") });
+  const readPreference = () => registerForm.querySelector('input[name="reg-notification"]:checked')?.value || "whatsapp";
 
-  ok = setFieldError(qs("#reg-first"), isRequired(firstName) ? "" : "Enter your first name") && ok;
-  ok = setFieldError(qs("#reg-last"), isRequired(lastName) ? "" : "Enter your last name") && ok;
-  ok = setFieldError(qs("#reg-email"), isEmail(email) ? "" : "Enter a valid email address") && ok;
-  ok = setFieldError(qs("#reg-phone"), !phone || isPhone(phone) ? "" : "Enter a valid phone number") && ok;
-  ok = setFieldError(qs("#reg-password"), password.length >= 8 ? "" : "Use at least 8 characters") && ok;
-  if (!ok) return;
+  /* Live normalisation preview: 0810… shows as +234810… the moment it parses. */
+  const regPreview = () => {
+    const parsed = readPhone(regPhoneSelect, regPhoneInput);
+    if (regPhoneHint) {
+      regPhoneHint.textContent = parsed.valid
+        ? `Saved as ${parsed.e164} — ${parsed.countryName}.`
+        : "Type the number the way you dial it — we add the country code for you.";
+    }
+    return parsed;
+  };
+  regPhoneInput?.addEventListener("input", regPreview);
+  regPhoneSelect?.addEventListener("change", regPreview);
 
-  const btn = registerForm.querySelector('button[type="submit"]');
-  if (btn) btn.disabled = true;
+  /* OTP step, shown after signup: prove ownership of the chosen contact. */
+  const otpPanel = qs("#reg-otp-panel");
+  const otpStatus = qs("#reg-otp-status");
+  const setOtpStatus = (msg) => { if (otpStatus) otpStatus.textContent = msg; };
+  let otpChannel = "whatsapp";
 
-  try {
-    await ApiService.authSignUp(`${firstName} ${lastName}`.trim(), email, password);
-    /* Ask the server who we are now, rather than assuming the sign-up response. */
-    const { user } = await ApiService.me().catch(() => ({ user: null }));
-    SessionService.setUser(user || { name: `${firstName} ${lastName}`.trim(), email, phone, country, role: "guest" });
-    ActivityService.signup(email);
-    toast("Account created.");
-    setTimeout(() => { location.href = pageUrl("profile.html"); }, 500);
-  } catch (err) {
-    toast(err.message || "Could not create account.");
-  } finally {
-    if (btn) btn.disabled = false;
+  async function sendRegistrationOtp(channel) {
+    try {
+      const res = await ApiService.requestOtp({ channel });
+      const where = res.destinationMasked || "your contact";
+      setOtpStatus(`Code sent to ${where}. It expires in ${res.expiresInMinutes || 10} minutes.`);
+      return true;
+    } catch (err) {
+      setOtpStatus(err.message || "We could not send the code yet — you can verify later from your profile.");
+      return false;
+    }
   }
-});
+
+  qs("#reg-otp-resend")?.addEventListener("click", () => sendRegistrationOtp(otpChannel));
+  qs("#reg-otp-verify")?.addEventListener("click", async () => {
+    const code = qs("#reg-otp-code").value.trim();
+    const errEl = qs("#reg-otp-error");
+    if (!/^\d{6}$/.test(code)) {
+      if (errEl) errEl.textContent = "Enter the 6-digit code we sent you.";
+      return;
+    }
+    if (errEl) errEl.textContent = "";
+    try {
+      const { user } = await ApiService.verifyOtp({ channel: otpChannel, code });
+      if (user) SessionService.setUser(user);
+      toast("Contact verified. Welcome to Mosphat.");
+      setTimeout(() => { location.href = pageUrl("profile.html"); }, 600);
+    } catch (err) {
+      if (errEl) errEl.textContent = err.message || "That code doesn't match. Check it and try again.";
+    }
+  });
+
+  registerForm.addEventListener("submit", async e => {
+    e.preventDefault();
+    let ok = true;
+    const firstName = qs("#reg-first").value.trim();
+    const lastName = qs("#reg-last").value.trim();
+    const email = qs("#reg-email").value.trim();
+    const password = qs("#reg-password").value;
+    const preference = readPreference();
+    const phoneParsed = regPreview();
+    const govId = readGovId(regIdRadios, qs("#reg-id-number"));
+
+    ok = setFieldError(qs("#reg-first"), isRequired(firstName) ? "" : "Enter your first name") && ok;
+    ok = setFieldError(qs("#reg-last"), isRequired(lastName) ? "" : "Enter your last name") && ok;
+    ok = setFieldError(qs("#reg-email"), isEmail(email) ? "" : "Enter a valid email address") && ok;
+    ok = setFieldError(regPhoneInput,
+      preference === "whatsapp"
+        ? (phoneParsed.valid ? "" : phoneParsed.error || "Enter your WhatsApp number so we can reach you")
+        : (!regPhoneInput.value.trim() || phoneParsed.valid ? "" : phoneParsed.error)) && ok;
+    if (qs("#reg-id-error")) qs("#reg-id-error").textContent = govId.valid ? "" : govId.error;
+    ok = govId.valid && ok;
+    ok = setFieldError(qs("#reg-password"), password.length >= 8 ? "" : "Use at least 8 characters") && ok;
+    if (!ok) return;
+
+    const btn = registerForm.querySelector('button[type="submit"]');
+    if (btn) btn.disabled = true;
+
+    try {
+      await ApiService.authSignUp(`${firstName} ${lastName}`.trim(), email, password);
+      /* Ask the server who we are now, rather than assuming the sign-up response. */
+      const { user } = await ApiService.me().catch(() => ({ user: null }));
+      const phoneE164 = phoneParsed.valid ? phoneParsed.e164 : "";
+      const countryName = phoneParsed.countryName;
+      SessionService.setUser(user || {
+        name: `${firstName} ${lastName}`.trim(), email, phone: phoneE164, country: countryName,
+        notificationPreference: preference, idType: govId.type, idNumber: govId.normalized, role: "guest",
+      });
+      /* Save phone, country, notification channel and the one government ID
+         to the profile. Best-effort: if the session isn't ready yet (email
+         confirmation pending), the booking form collects the same details. */
+      try {
+        const saved = await ApiService.saveMyProfile({
+          name: `${firstName} ${lastName}`.trim(),
+          phone: phoneE164,
+          country: countryName,
+          phoneDialCode: phoneParsed.dialCode,
+          notificationPreference: preference,
+          idType: govId.type,
+          idNumber: govId.normalized,
+        });
+        if (saved.user) SessionService.setUser(saved.user);
+      } catch {}
+      ActivityService.signup(email);
+
+      /* Prove ownership of the chosen contact with a 6-digit code. Shown
+         inline; skipping is fine — edit-profile offers the same step. */
+      otpChannel = preference;
+      if (otpPanel) {
+        otpPanel.hidden = false;
+        const textEl = qs("#reg-otp-text");
+        if (textEl) {
+          textEl.textContent = preference === "email"
+            ? `Account created. We sent a 6-digit code to ${email} — type it below to verify your email.`
+            : `Account created. We sent a 6-digit WhatsApp code to ${phoneE164} — type it below to verify your number.`;
+        }
+        registerForm.querySelector('button[type="submit"]')?.setAttribute("disabled", "");
+        await sendRegistrationOtp(preference);
+        otpPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+        qs("#reg-otp-code")?.focus();
+      } else {
+        toast("Account created.");
+        setTimeout(() => { location.href = pageUrl("profile.html"); }, 500);
+      }
+    } catch (err) {
+      toast(err.message || "Could not create account.");
+      if (btn) btn.disabled = false;
+    } finally {
+      /* If the OTP panel is up, keep the form locked — the account exists;
+         the panel's buttons are the way forward now. */
+      if (btn && otpPanel?.hidden) btn.disabled = false;
+    }
+  });
+}
 
 /* Forgot password. The auth service owns the reset token and the email; we only
    ask it to send one and point the link back at our reset page. The reply is
@@ -164,9 +273,10 @@ if (profileRoot) {
         </div>
       </div>
       <dl class="kv" style="margin-top:1.6rem">
-        <dt>Email</dt><dd>${escapeHtml(profile.email)}</dd>
-        <dt>Phone</dt><dd>${escapeHtml(profile.phone || "Not added")}</dd>
+        <dt>Email</dt><dd>${escapeHtml(profile.email)}${profile.emailVerified ? " ✓" : ""}</dd>
+        <dt>Phone</dt><dd>${escapeHtml(profile.phone || "Not added")}${profile.phoneVerified ? " ✓" : ""}</dd>
         <dt>Country</dt><dd>${escapeHtml(profile.country || "Nigeria")}</dd>
+        <dt>Booking updates</dt><dd>${profile.notificationPreference === "email" ? "Email" : "WhatsApp"}</dd>
         <dt>Wishlist</dt><dd>${plural(StorageService.getWishlist().length, "saved apartment")}</dd>
         <dt>Bookings</dt><dd data-bookings-count>—</dd>
       </dl>
@@ -180,9 +290,11 @@ if (profileRoot) {
       <hr style="border:none;border-top:1px solid var(--color-border);margin-block:1.6rem">
       <p class="form-note">Your account is up to date.</p>
     </div>
+    <div data-current-stay></div>
     ${installAppCardHTML()}`;
     initInstallAppCard(profileRoot);
     fillBookingCount(profileRoot, profile.email);
+    fillCurrentStay(profileRoot, profile.email);
     qs("#logout-btn").onclick = async () => {
       ActivityService.logout();
       try { await ApiService.authSignOut(); } catch {}
@@ -210,6 +322,11 @@ if (profileRoot) {
       email: user.email,
       phone: user.phone || "",
       country: user.country || "Nigeria",
+      notificationPreference: user.notificationPreference || "whatsapp",
+      phoneVerified: Boolean(user.phoneVerified),
+      emailVerified: Boolean(user.emailVerified),
+      idType: user.idType || "",
+      idNumber: user.idNumber || "",
       role: user.role || "guest",
     };
     SessionService.setUser(user);
@@ -229,35 +346,123 @@ if (profileRoot) {
 const editForm = qs("#edit-profile-form");
 if (editForm) {
   const profile = StorageService.getProfile() || {};
+  const editPhoneSelect = qs("#edit-phone-country");
+  const editPhoneInput = qs("#edit-phone");
+  const editPhoneHint = qs("#edit-phone-hint");
+  initPhoneInput({ select: editPhoneSelect, input: editPhoneInput, hint: editPhoneHint });
+  const editIdRadios = qsa('input[name="edit-id-type"]');
+  initGovId({ radios: editIdRadios, input: qs("#edit-id-number"), hint: qs("#edit-id-hint") });
+
   qs("#edit-first").value = profile.firstName || "";
   qs("#edit-last").value = profile.lastName || "";
   qs("#edit-email").value = profile.email || "";
-  qs("#edit-phone").value = profile.phone || "";
-  qs("#edit-country").value = profile.country || "Nigeria";
+  prefillPhone(editPhoneSelect, editPhoneInput, { phone: profile.phone || "", country: profile.country || "Nigeria" });
+  prefillGovId(editIdRadios, qs("#edit-id-number"), { idType: profile.idType || "", idNumber: profile.idNumber || "" });
+  const editPreference = profile.notificationPreference === "email" ? "email" : "whatsapp";
+  editForm.querySelectorAll('input[name="edit-notification"]').forEach(r => { r.checked = r.value === editPreference; });
+
+  const verifiedNote = qs("#edit-verified-note");
+  const refreshVerifiedNote = () => {
+    if (!verifiedNote) return;
+    const pref = editForm.querySelector('input[name="edit-notification"]:checked')?.value || "whatsapp";
+    const verified = pref === "email" ? profile.emailVerified : profile.phoneVerified;
+    verifiedNote.textContent = verified
+      ? `Your ${pref === "email" ? "email" : "phone"} is verified.`
+      : `Your ${pref === "email" ? "email" : "phone"} isn't verified yet — send a code below after saving.`;
+  };
+  refreshVerifiedNote();
+  editForm.querySelectorAll('input[name="edit-notification"]').forEach(r => r.addEventListener("change", refreshVerifiedNote));
+
+  const editPreview = () => {
+    const parsed = readPhone(editPhoneSelect, editPhoneInput);
+    if (editPhoneHint) {
+      editPhoneHint.textContent = parsed.valid
+        ? `Saved as ${parsed.e164} — ${parsed.countryName}.`
+        : "Type the number the way you dial it — we add the country code for you.";
+    }
+    return parsed;
+  };
+  editPhoneInput?.addEventListener("input", editPreview);
+  editPhoneSelect?.addEventListener("change", editPreview);
+  if (editPhoneInput?.value) editPreview();
+
+  /* OTP: works on the saved profile, so save first, then send/verify. */
+  const editOtpStatus = qs("#edit-otp-status");
+  const editOtpChannel = () => editForm.querySelector('input[name="edit-notification"]:checked')?.value || "whatsapp";
+  qs("#edit-otp-send")?.addEventListener("click", async () => {
+    const channel = editOtpChannel();
+    if (editOtpStatus) editOtpStatus.textContent = "Sending…";
+    try {
+      const res = await ApiService.requestOtp({ channel });
+      if (editOtpStatus) editOtpStatus.textContent = `Code sent to ${res.destinationMasked || "your contact"} — expires in ${res.expiresInMinutes || 10} minutes.`;
+    } catch (err) {
+      if (editOtpStatus) editOtpStatus.textContent = err.message || "We could not send the code. Save your details first, then try again.";
+    }
+  });
+  qs("#edit-otp-verify")?.addEventListener("click", async () => {
+    const code = qs("#edit-otp-code").value.trim();
+    const errEl = qs("#edit-otp-error");
+    if (!/^\d{6}$/.test(code)) {
+      if (errEl) errEl.textContent = "Enter the 6-digit code we sent you.";
+      return;
+    }
+    if (errEl) errEl.textContent = "";
+    try {
+      const { user } = await ApiService.verifyOtp({ channel: editOtpChannel(), code });
+      if (user) {
+        SessionService.setUser(user);
+        if (editOtpChannel() === "email") profile.emailVerified = true; else profile.phoneVerified = true;
+        refreshVerifiedNote();
+      }
+      if (editOtpStatus) editOtpStatus.textContent = "Verified — thank you.";
+      toast("Contact verified.");
+    } catch (err) {
+      if (errEl) errEl.textContent = err.message || "That code doesn't match. Check it and try again.";
+    }
+  });
+
   editForm.addEventListener("submit", async e => {
     e.preventDefault();
     let ok = true;
     ok = setFieldError(qs("#edit-first"), isRequired(qs("#edit-first").value) ? "" : "Enter your first name") && ok;
     ok = setFieldError(qs("#edit-email"), isEmail(qs("#edit-email").value) ? "" : "Enter a valid email address") && ok;
-    ok = setFieldError(qs("#edit-phone"),
-      !qs("#edit-phone").value || isPhone(qs("#edit-phone").value) ? "" : "Enter a valid phone number") && ok;
+    const phoneParsed = editPreview();
+    ok = setFieldError(editPhoneInput,
+      !editPhoneInput.value.trim() || phoneParsed.valid ? "" : phoneParsed.error || "Enter a valid phone number") && ok;
+    const govId = readGovId(editIdRadios, qs("#edit-id-number"));
+    const idErrorEl = qs("#edit-id-error");
+    const idTouched = qs("#edit-id-number").value.trim() !== "";
+    if (idErrorEl) idErrorEl.textContent = idTouched && !govId.valid ? govId.error : "";
+    ok = (!idTouched || govId.valid) && ok;
     if (!ok) return;
 
     const firstName = qs("#edit-first").value.trim();
     const lastName = qs("#edit-last").value.trim();
     const email = qs("#edit-email").value.trim();
-    const phone = qs("#edit-phone").value.trim();
-    const country = qs("#edit-country").value;
+    const phone = phoneParsed.valid ? phoneParsed.e164 : "";
+    const country = phoneParsed.countryName;
+    const notificationPreference = editOtpChannel();
     const saveBtn = editForm.querySelector('button[type="submit"]');
     const originalText = saveBtn?.textContent || "Save changes";
     if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = "Saving…"; }
 
     try {
       /* Save to Postgres first, then mirror it locally. */
-      await ApiService.saveMyProfile({ name: `${firstName} ${lastName}`.trim(), phone, country });
+      await ApiService.saveMyProfile({
+        name: `${firstName} ${lastName}`.trim(),
+        phone,
+        country,
+        phoneDialCode: phoneParsed.dialCode,
+        notificationPreference,
+        idType: govId.type || undefined,
+        idNumber: govId.valid ? govId.normalized : undefined,
+      });
       StorageService.saveProfile({
         ...(StorageService.getProfile() || {}),
         firstName, lastName, email, phone, country,
+        notificationPreference,
+        idType: govId.valid ? govId.type : (profile.idType || ""),
+        idNumber: govId.valid ? govId.normalized : (profile.idNumber || ""),
       });
       toast("Profile updated.");
       setTimeout(() => location.href = pageUrl("profile.html"), 600);
@@ -384,6 +589,7 @@ if (bookingsRoot) {
           <span class="badge ${b.status === "cancelled" ? "" : "badge-success"}">${escapeHtml(b.status)}</span></div>
           <p class="small">Reference <strong>${escapeHtml(b.reference)}</strong> ·
             ${formatDate(b.checkIn)} → ${formatDate(b.checkOut)}${b.nights ? ` · ${plural(b.nights, "night")}` : ""}</p>
+          ${b.status !== "cancelled" ? `<p class="small muted">Check-in from 2:00 PM · Check-out by 12:00 PM</p>` : ""}
           ${b.paidAt
             ? `<p class="small">Payment <strong>${escapeHtml(formatDateTime(b.paidAt))}</strong> · ${escapeHtml(formatPrice(b.total))}</p>`
             : b.status === "pending"
@@ -471,6 +677,99 @@ async function fillBookingCount(root, email) {
   } catch {
     slot.textContent = "—";
   }
+}
+
+/* ---------- Present stay: countdown card on the profile ---------- */
+/* Abuja (Africa/Lagos) is UTC+1 all year, so local wall-clock targets are
+   exact UTC offsets: check-in 2:00 PM Lagos = 13:00 UTC, check-out
+   12:00 PM Lagos = 11:00 UTC. */
+let stayCountdownTimer = null;
+
+const lagosTodayStr = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(new Date());
+const lagosToUtcMs = (isoDate, hourLocal) => {
+  const [y, m, d] = String(isoDate).split("-").map(Number);
+  return Date.UTC(y, m - 1, d, hourLocal - 1, 0, 0);
+};
+const countdownText = (targetMs) => {
+  const totalMins = Math.max(0, Math.floor((targetMs - Date.now()) / 60000));
+  const days = Math.floor(totalMins / 1440);
+  const hours = Math.floor((totalMins % 1440) / 60);
+  const mins = totalMins % 60;
+  if (days > 0) return `${days}d ${hours}h ${mins}m`;
+  if (hours > 0) return `${hours}h ${mins}m`;
+  return `${mins}m`;
+};
+
+async function fillCurrentStay(root, email) {
+  const slot = root.querySelector("[data-current-stay]");
+  if (!slot) return;
+  if (stayCountdownTimer) { clearInterval(stayCountdownTimer); stayCountdownTimer = null; }
+  slot.innerHTML = "";
+  if (!email) return;
+
+  let bookings = [];
+  try {
+    const res = await ApiService.lookupBooking({ email });
+    bookings = res.bookings || [];
+  } catch {
+    return;
+  }
+
+  const today = lagosTodayStr();
+  const running = bookings
+    .filter(b => ["confirmed", "checked_in"].includes(String(b.status || ""))
+      && String(b.check_in || "").slice(0, 10) <= today
+      && today <= String(b.check_out || "").slice(0, 10))
+    .sort((a, b) => String(a.check_in).localeCompare(String(b.check_in)))[0];
+  if (!running) return;
+
+  const checkIn = String(running.check_in || "").slice(0, 10);
+  const checkOut = String(running.check_out || "").slice(0, 10);
+  const apartment = ApartmentService.getById(running.apartment_id);
+  const adminWhatsapp = String(CONFIG.whatsapp || "").replace(/\D/g, "");
+  const checkInMs = lagosToUtcMs(checkIn, 14);
+  const checkOutMs = lagosToUtcMs(checkOut, 12);
+  const arrivingToday = checkIn === today && Date.now() < checkInMs;
+
+  slot.innerHTML = `<section class="card" style="margin-top:1.6rem" aria-label="Your current stay">
+    <div class="flex-between" style="align-items:flex-start;gap:1rem;flex-wrap:wrap">
+      <div>
+        <p class="small muted" style="text-transform:uppercase;letter-spacing:.08em">${arrivingToday ? "Arriving today" : "You're staying with us"}</p>
+        <h2 style="font-size:1.5rem;margin-top:.3rem">${apartment ? escapeHtml(apartment.name) : "Mosphat Luxury Apartment"}</h2>
+        <p class="small" style="margin-top:.4rem">Booking <strong>${escapeHtml(running.reference || "")}</strong> · ${formatDate(checkIn)} → ${formatDate(checkOut)}${running.guests ? ` · ${plural(Number(running.guests), "guest")}` : ""}</p>
+        <p class="small" style="margin-top:.3rem">Check-in <strong>from 2:00 PM</strong> · Check-out <strong>by 12:00 PM</strong></p>
+      </div>
+      <div style="text-align:right">
+        <p class="small muted" data-stay-countdown-label>${arrivingToday ? "Check-in opens in" : "Check-out in"}</p>
+        <p style="font-size:1.6rem;font-weight:700" data-stay-countdown>—</p>
+        <p class="small muted">${arrivingToday ? `${formatDate(checkIn)} · 2:00 PM` : `${formatDate(checkOut)} · 12:00 PM`}</p>
+      </div>
+    </div>
+    <div style="display:flex;gap:.7rem;margin-top:1.3rem;flex-wrap:wrap">
+      ${adminWhatsapp ? `<a class="btn btn-primary" target="_blank" rel="noopener" href="https://wa.me/${adminWhatsapp}?text=${encodeURIComponent(`Hello Mosphat, I'm staying with you (booking ${running.reference || ""}).`)}">Message us on WhatsApp</a>` : ""}
+      <a class="btn btn-outline" href="${pageUrl("booking-success.html")}?ref=${encodeURIComponent(running.reference || "")}">View receipt</a>
+      ${apartment ? `<a class="btn btn-outline" href="${pageUrl("apartment-details.html")}?slug=${escapeHtml(apartment.slug)}">View apartment</a>` : ""}
+      <a class="btn btn-outline" href="${pageUrl("my-bookings.html")}">My bookings</a>
+    </div>
+  </section>`;
+
+  const tick = () => {
+    const el = slot.querySelector("[data-stay-countdown]");
+    const label = slot.querySelector("[data-stay-countdown-label]");
+    if (!el) return;
+    if (arrivingToday && Date.now() < checkInMs) {
+      el.textContent = countdownText(checkInMs);
+    } else {
+      if (label && arrivingToday) label.textContent = "Check-out in";
+      el.textContent = countdownText(checkOutMs);
+      if (Date.now() >= checkOutMs && stayCountdownTimer) {
+        clearInterval(stayCountdownTimer);
+        stayCountdownTimer = null;
+      }
+    }
+  };
+  tick();
+  stayCountdownTimer = setInterval(tick, 30000);
 }
 
 /* Wishlist */
