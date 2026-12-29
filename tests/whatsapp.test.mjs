@@ -401,7 +401,10 @@ test("the Callback URL is routed to the webhook function and documented with its
   const doc = readFileSync(new URL("../docs/whatsapp.md", import.meta.url), "utf8");
   assert.ok(doc.includes(LIVE_CALLBACK), "docs/whatsapp.md must carry the exact live Callback URL");
   assert.ok(doc.includes("WHATSAPP_VERIFY_TOKEN"), "docs must say where the token is set on the server");
-  assert.match(doc, /Verify token[^\n]*mosphat-wa-[0-9a-f]{48}/, "docs must carry the ready-to-paste Verify token");
+  /* The raw token must never be committed: Netlify publishes the repo root
+     and its secret scanner blocks deploys that contain the env value. */
+  assert.ok(doc.includes("PASTE_YOUR_VERIFY_TOKEN_HERE"), "docs must use a placeholder for the Verify token");
+  assert.ok(!/mosphat-wa-[0-9a-f]{48}/.test(doc), "docs must not contain a raw verify token");
 
   const envExample = readFileSync(new URL("../.env.example", import.meta.url), "utf8");
   for (const name of ["WHATSAPP_VERIFY_TOKEN", "WHATSAPP_APP_SECRET", "WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_NUMBER_ID"]) {

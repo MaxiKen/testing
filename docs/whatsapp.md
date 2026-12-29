@@ -13,7 +13,7 @@ In **Meta for Developers → your app → WhatsApp → Configuration → Webhook
 | Field in Meta | Paste this |
 |---|---|
 | **Callback URL** | `https://mosphat.netlify.app/api/whatsapp/webhook` |
-| **Verify token** | `mosphat-wa-3284f342cc1b137ffeb9e81cdc2b48c254ffb9a10d0cdf32` |
+| **Verify token** | `PASTE_YOUR_VERIFY_TOKEN_HERE` |
 
 Use the `mosphat.netlify.app` domain because that is the live site today: the
 custom domain does not resolve to Netlify yet, so Meta cannot reach a
@@ -28,10 +28,13 @@ the verification call and compares it; the server code lives in
 `netlify/functions/whatsapp-webhook.mjs` and answers the `hub.challenge`
 only on an exact match.
 
-Treat the verify token like a password: it is fine to paste into Meta and
-Netlify, but do not publish it beyond this repo. To rotate it later, generate
-a new one (`openssl rand -hex 24`, prefixed however you like), change it in
-both places, and click **Verify and save** again.
+The verify token itself is **never written in this repo** — Netlify
+publishes this site from the repo root and its secret scanner blocks any
+deploy whose output contains the `WHATSAPP_VERIFY_TOKEN` env value, so the
+real token is shared with the owner privately (chat) and pasted only into
+Meta and Netlify. To rotate it, generate a new one
+(`openssl rand -hex 24`, prefixed however you like), change it in both
+places, redeploy, and click **Verify and save** again.
 
 ## What sends, and when
 
@@ -118,7 +121,7 @@ Meta app → **WhatsApp → Configuration → Webhook → Edit**:
    challenge. You can test the same handshake yourself:
 
    ```bash
-   curl "https://mosphat.netlify.app/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=mosphat-wa-3284f342cc1b137ffeb9e81cdc2b48c254ffb9a10d0cdf32&hub.challenge=test123"
+   curl "https://mosphat.netlify.app/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=PASTE_YOUR_VERIFY_TOKEN_HERE&hub.challenge=test123"
    # → test123
    ```
 
