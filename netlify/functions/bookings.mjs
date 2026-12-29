@@ -6,6 +6,7 @@ import { lagosToday, addDaysISO, nightsBetween, toISODate } from "./_lib/dates.m
 import { rateLimit, rejectCrossOrigin } from "./_lib/guard.mjs";
 import { checkStay, isEmail, isGuestCount, isName, isNotes, normalizeEmail } from "./_lib/validate.mjs";
 import { recordActivity } from "./_lib/activity.mjs";
+import { notifyBookingCancelled, notifyBookingCreated } from "./_lib/whatsapp.mjs";
 
 const ALLOWED_STATUSES = new Set(["pending", "confirmed", "checked_in", "completed", "cancelled"]);
 
@@ -205,6 +206,9 @@ export default async (req) => {
           actorName: booking.guest_name || "",
           meta: { reference: booking.reference, apartmentId: booking.apartment_id },
         });
+        /* WhatsApp cancellation to the guest. Never throws, and a no-op until
+           WhatsApp is configured in Netlify (docs/whatsapp.md). */
+        await notifyBookingCancelled(cancelled[0]);
         return json({ ok: true, booking: cancelled[0] });
       }
 
@@ -300,6 +304,11 @@ export default async (req) => {
         actorName: guestName,
         meta: { reference, apartmentId, checkIn, checkOut, nights, total: priced.total, guests: guestCount },
       });
+      /* WhatsApp "booking reserved" to the guest at checkout. The hold has
+         just started, so this is also the message that tells the guest to
+         finish paying. Never throws; skipped quietly when the guest gave no
+         phone number or WhatsApp is not configured yet. */
+      await notifyBookingCreated(rows[0]);
 
       return json({ ok: true, booking: rows[0], quoted: priced }, 201);
     }
@@ -316,10 +325,16 @@ export default async (req) => {
       if (!ALLOWED_STATUSES.has(body.status)) {
         return badRequest("Invalid booking status.");
       }
+      const beforeRows = await sql`SELECT status FROM bookings WHERE id = ${body.id} LIMIT 1`;
       const rows = await sql`
         UPDATE bookings SET status = ${body.status} WHERE id = ${body.id} RETURNING *
       `;
       if (!rows.length) return badRequest("Booking not found.", 404);
+      /* An admin cancelling a booking tells the guest on WhatsApp too —
+         once, on the change, not on every repeat PATCH. */
+      if (body.status === "cancelled" && beforeRows[0]?.status !== "cancelled") {
+        await notifyBookingCancelled(rows[0]);
+      }
       return json({ ok: true, booking: rows[0] });
     }
 

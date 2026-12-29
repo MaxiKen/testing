@@ -25,6 +25,14 @@
   to = "/.netlify/functions/auth/:splat"
   status = 200
 
+# WhatsApp's Callback URL (docs/whatsapp.md). This rule must stay above the
+# generic /api/* one: the file is whatsapp-webhook.mjs, so without it
+# /api/whatsapp/webhook would look for a "whatsapp/webhook" function.
+[[redirects]]
+  from = "/api/whatsapp/webhook"
+  to = "/.netlify/functions/whatsapp-webhook"
+  status = 200
+
 [[redirects]]
   from = "/api/*"
   to = "/.netlify/functions/:splat"

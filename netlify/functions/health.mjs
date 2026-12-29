@@ -1,10 +1,11 @@
 import { neon } from "@neondatabase/serverless";
-import { getAuthConfig, getDatabaseUrl, getStorageConfig, json } from "./_lib/env.mjs";
+import { getAuthConfig, getDatabaseUrl, getStorageConfig, getWhatsAppConfig, json } from "./_lib/env.mjs";
 
 export default async () => {
   const dbUrl = getDatabaseUrl();
   const auth = getAuthConfig();
   const storage = getStorageConfig();
+  const whatsapp = getWhatsAppConfig();
 
   let dbConnected = false;
   let dbError = null;
@@ -34,6 +35,13 @@ export default async () => {
       objectStorage: {
         configured: Boolean(storage.accessKeyId && storage.secretAccessKey && storage.endpoint),
         bucket: storage.bucket,
+      },
+      /* Flags only — never the tokens themselves. `webhookConfigured` is
+         what Meta's verify handshake needs; `messagingConfigured` is what
+         sending booking notifications needs. */
+      whatsapp: {
+        webhookConfigured: whatsapp.webhookConfigured,
+        messagingConfigured: whatsapp.messagingConfigured,
       },
     },
   });
