@@ -116,38 +116,31 @@ export function prefillPhone(select, input, { phone = "", country = "" } = {}) {
   return entry;
 }
 
-/* Government ID: three radios + one field. The hint always shows what the
-   guest is expected to type for the chosen document. */
-export function initGovId({ radios = [], input, hint, onChange } = {}) {
-  const current = () => radios.find(r => r.checked)?.value || "";
+/* Government ID: one compact dropdown (NIN / voter's card / passport) beside
+   the number field. The hint always shows what the guest is expected to type
+   for the chosen document. */
+export function initGovId({ select, input, hint, onChange } = {}) {
+  const current = () => select?.value || "";
   const refresh = () => {
     const type = current();
     const meta = GOV_ID_TYPES[type];
-    if (input) {
-      input.placeholder = meta ? meta.placeholder : "Pick one ID type above first";
-      input.disabled = !type;
-    }
-    if (hint) hint.textContent = meta ? meta.hint : "Choose one ID — NIN, voter's card or passport. We'll only check its format.";
+    if (input) input.placeholder = meta ? meta.placeholder : "ID number";
+    if (hint) hint.textContent = meta ? meta.hint : "";
     if (onChange) onChange(type);
   };
-  radios.forEach(r => r.addEventListener("change", refresh));
+  select?.addEventListener("change", refresh);
   refresh();
   return current;
 }
 
-export function readGovId(radios, input) {
-  const type = radios.find(r => r.checked)?.value || "";
+export function readGovId(select, input) {
+  const type = select?.value || "";
   const value = input ? input.value : "";
   const checked = validateGovId(type, value);
   return { type, value, ...checked };
 }
 
-export function prefillGovId(radios, input, { idType = "", idNumber = "" } = {}) {
-  if (idType && GOV_ID_KEYS.includes(idType)) {
-    radios.forEach(r => { r.checked = r.value === idType; });
-    if (input) {
-      input.disabled = false;
-      input.value = idNumber || "";
-    }
-  }
+export function prefillGovId(select, input, { idType = "", idNumber = "" } = {}) {
+  if (select && idType && GOV_ID_KEYS.includes(idType)) select.value = idType;
+  if (input) input.value = idNumber || "";
 }
