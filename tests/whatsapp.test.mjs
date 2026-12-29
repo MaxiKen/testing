@@ -31,6 +31,10 @@ import { fakeRequest } from "./helpers/env.mjs";
 
 const SITE = "https://mosphatluxuryapartment.com";
 const CALLBACK = `${SITE}/api/whatsapp/webhook`;
+/* The domain the site is actually served from today (the custom domain does
+   not resolve to Netlify yet), so this is the Callback URL Meta must be
+   given — see docs/whatsapp.md. */
+const LIVE_CALLBACK = "https://mosphat.netlify.app/api/whatsapp/webhook";
 const TOKEN = "test-verify-token-123";
 const SECRET = "test-app-secret";
 const WA_KEYS = [
@@ -395,7 +399,7 @@ test("the Callback URL is routed to the webhook function and documented with its
   assert.ok(toml.indexOf("/api/whatsapp/webhook") < toml.indexOf('from = "/api/*"'));
 
   const doc = readFileSync(new URL("../docs/whatsapp.md", import.meta.url), "utf8");
-  assert.ok(doc.includes(CALLBACK), "docs/whatsapp.md must carry the exact Callback URL");
+  assert.ok(doc.includes(LIVE_CALLBACK), "docs/whatsapp.md must carry the exact live Callback URL");
   assert.ok(doc.includes("WHATSAPP_VERIFY_TOKEN"), "docs must say where the token is set on the server");
   assert.match(doc, /Verify token[^\n]*mosphat-wa-[0-9a-f]{48}/, "docs must carry the ready-to-paste Verify token");
 

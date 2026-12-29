@@ -12,8 +12,15 @@ In **Meta for Developers → your app → WhatsApp → Configuration → Webhook
 
 | Field in Meta | Paste this |
 |---|---|
-| **Callback URL** | `https://mosphatluxuryapartment.com/api/whatsapp/webhook` |
+| **Callback URL** | `https://mosphat.netlify.app/api/whatsapp/webhook` |
 | **Verify token** | `mosphat-wa-3284f342cc1b137ffeb9e81cdc2b48c254ffb9a10d0cdf32` |
+
+Use the `mosphat.netlify.app` domain because that is the live site today: the
+custom domain does not resolve to Netlify yet, so Meta cannot reach a
+callback on it. Once the custom domain is connected under Netlify → Domain
+management, the same path on that domain
+(`https://mosphatluxuryapartment.com/api/whatsapp/webhook`) works too —
+re-verify in Meta with the new URL then.
 
 The verify token only works if the **same token** is also set on the server
 as `WHATSAPP_VERIFY_TOKEN` in Netlify (Step 2 below). Meta sends it back on
@@ -105,15 +112,21 @@ account through Meta’s business verification before the limits lift.
 
 Meta app → **WhatsApp → Configuration → Webhook → Edit**:
 
-1. **Callback URL:** `https://mosphatluxuryapartment.com/api/whatsapp/webhook`
+1. **Callback URL:** `https://mosphat.netlify.app/api/whatsapp/webhook`
 2. **Verify token:** the token at the top of this doc
 3. **Verify and save** — Meta calls the URL and the server must echo its
    challenge. You can test the same handshake yourself:
 
    ```bash
-   curl "https://mosphatluxuryapartment.com/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=mosphat-wa-3284f342cc1b137ffeb9e81cdc2b48c254ffb9a10d0cdf32&hub.challenge=test123"
+   curl "https://mosphat.netlify.app/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=mosphat-wa-3284f342cc1b137ffeb9e81cdc2b48c254ffb9a10d0cdf32&hub.challenge=test123"
    # → test123
    ```
+
+   Before Meta will pass, `WHATSAPP_VERIFY_TOKEN` must exist in Netlify
+   (Step 2) — check `/api/health`: `whatsapp.webhookConfigured` must be
+   `true`. If the test link answers “WhatsApp webhook is not configured on
+   the server yet”, the env var is missing (or set for the wrong deploy
+   context); set it for Production and redeploy.
 
 4. **Manage → Webhook fields:** subscribe at least **`messages`** (guest
    replies plus sent/delivered/read/failed receipts for our notifications).
@@ -187,7 +200,8 @@ unaffected — the guest still gets the on-screen receipt.
 |---|---|
 | Meta: “Unable to verify” / 403 | `WHATSAPP_VERIFY_TOKEN` in Netlify differs from the Meta field (copy/paste again; no trailing space), or the Step 1 deploy is not live yet |
 | 404 at the Callback URL | Wrong path — it must end `/api/whatsapp/webhook` (the `/api/whatsapp-webhook` alias also routes, but paste the canonical one) |
-| `/api/health` shows `webhookConfigured: false` | `WHATSAPP_VERIFY_TOKEN` not set in Netlify (or set only in `.env.local`) |
+| `/api/health` shows `webhookConfigured: false` | `WHATSAPP_VERIFY_TOKEN` not set in Netlify **Production** env (or set only in `.env.local`); set it, then redeploy so the functions pick it up |
+| Meta cannot verify the custom-domain URL at all | The site is live at `mosphat.netlify.app` — paste `https://mosphat.netlify.app/api/whatsapp/webhook` until the custom domain is connected in Netlify → Domain management |
 | `/api/health` shows `messagingConfigured: false` | `WHATSAPP_ACCESS_TOKEN` or `WHATSAPP_PHONE_NUMBER_ID` missing |
 | Bookings work, no WhatsApp ever arrives, no delivery-failed row | Template not yet approved, or sends are being refused before delivery — check Netlify function logs for “whatsapp send failed” and its Meta error code |
 | Error 131030 | Recipient not in the test recipient list (test setup only) |
