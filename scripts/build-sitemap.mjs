@@ -20,7 +20,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const SITE = "https://mosphatluxuryapartment.com";
+const SITE = "https://mosphat.com.ng";
 
 /* Transactional pages: they exist for one guest, one moment. */
 const EXCLUDED = new Set([

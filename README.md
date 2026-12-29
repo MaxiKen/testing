@@ -13,7 +13,7 @@ repository are the files the browser receives. Two of them are generated (see
 | Phone / WhatsApp | **0810 007 2678** |
 | Instagram | **@mosphatluxuryapartment** |
 | Address | Boya Street, behind Item 7, Mabushi, Abuja, FCT, Nigeria |
-| Site | https://mosphatluxuryapartment.com |
+| Site | https://mosphat.com.ng |
 
 ## Quick start
 
@@ -110,7 +110,8 @@ Blog-length explanations live in `docs/`:
 [reliability](docs/reliability.md) · [the home page](docs/home-page.md) ·
 [install as an app](docs/install-as-app.md) ·
 [the activity log](docs/activity-log.md) ·
-[WhatsApp notifications](docs/whatsapp.md).
+[WhatsApp notifications](docs/whatsapp.md) ·
+[custom domain](docs/custom-domain.md).
 
 ## Generated files
 
@@ -173,7 +174,10 @@ same names in `.env.local`): `DATABASE_URL`, `NEON_AUTH_BASE_URL`,
 1. `npm install && npm test` — green.
 2. Confirm the domain in canonical URLs, `og:url`, `sitemap.xml`, `robots.txt`
    and `assets/js/config.js`.
-3. Confirm `hello@mosphatluxuryapartment.com` is a real, monitored mailbox.
+3. Confirm the contact email shown in Admin → Site Settings (live value today:
+   `mosphat@gmail.com`) is a real, monitored mailbox. Once a
+   `hello@mosphat.com.ng` mailbox exists (see docs/custom-domain.md Step 6),
+   switch Admin → Site Settings to it.
 4. `ADMIN_EMAILS` includes the owner.
 
 **Netlify**
@@ -181,9 +185,10 @@ same names in `.env.local`): `DATABASE_URL`, `NEON_AUTH_BASE_URL`,
 5. Build command: **`npm run build`**, publish directory **`.`**, functions
    **`netlify/functions`** — all three are in `netlify.toml`, so there is nothing
    to type; just check Netlify picked them up.
-6. Paystack → Webhook URL: `https://mosphatluxuryapartment.com/api/paystack/webhook`.
-7. WhatsApp (Meta) → Callback URL: `https://mosphat.netlify.app/api/whatsapp/webhook` (the live
-   domain today; switch to the custom domain once it is connected in Netlify),
+6. Paystack → Webhook URL: `https://mosphat.com.ng/api/paystack/webhook`.
+7. WhatsApp (Meta) → Callback URL: `https://mosphat.com.ng/api/whatsapp/webhook` (once the
+   domain is connected per [docs/custom-domain.md](docs/custom-domain.md); the same path on
+   `mosphat.netlify.app` works until then),
    Verify token and env vars per [docs/whatsapp.md](docs/whatsapp.md). Optional
    until the Meta app is ready — bookings work without it.
 8. HTTPS is automatic; the HSTS header comes from `_headers`.

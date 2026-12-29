@@ -31,10 +31,10 @@ import { fakeRequest } from "./helpers/env.mjs";
 
 const SITE = "https://mosphatluxuryapartment.com";
 const CALLBACK = `${SITE}/api/whatsapp/webhook`;
-/* The domain the site is actually served from today (the custom domain does
-   not resolve to Netlify yet), so this is the Callback URL Meta must be
-   given — see docs/whatsapp.md. */
-const LIVE_CALLBACK = "https://mosphat.netlify.app/api/whatsapp/webhook";
+/* The site's own domain — the Callback URL Meta must be given once DNS+TLS
+   are live (see docs/custom-domain.md); until then the same path works on
+   mosphat.netlify.app. */
+const LIVE_CALLBACK = "https://mosphat.com.ng/api/whatsapp/webhook";
 const TOKEN = "test-verify-token-123";
 const SECRET = "test-app-secret";
 const WA_KEYS = [

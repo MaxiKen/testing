@@ -2,7 +2,7 @@
  *
  * Paste this URL into Meta (App → WhatsApp → Configuration → Webhook):
  *
- *     https://mosphatluxuryapartment.com/api/whatsapp/webhook
+ *     https://mosphat.com.ng/api/whatsapp/webhook
  *
  * Meta proves the URL is really ours before it will subscribe it:
  *
