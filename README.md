@@ -182,7 +182,8 @@ same names in `.env.local`): `DATABASE_URL`, `NEON_AUTH_BASE_URL`,
    **`netlify/functions`** — all three are in `netlify.toml`, so there is nothing
    to type; just check Netlify picked them up.
 6. Paystack → Webhook URL: `https://mosphatluxuryapartment.com/api/paystack/webhook`.
-7. WhatsApp (Meta) → Callback URL: `https://mosphatluxuryapartment.com/api/whatsapp/webhook`,
+7. WhatsApp (Meta) → Callback URL: `https://mosphat.netlify.app/api/whatsapp/webhook` (the live
+   domain today; switch to the custom domain once it is connected in Netlify),
    Verify token and env vars per [docs/whatsapp.md](docs/whatsapp.md). Optional
    until the Meta app is ready — bookings work without it.
 8. HTTPS is automatic; the HSTS header comes from `_headers`.
