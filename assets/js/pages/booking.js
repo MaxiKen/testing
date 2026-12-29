@@ -6,7 +6,8 @@ import { ApiService } from "../services/api-service.js";
 import { StorageService } from "../services/storage-service.js";
 import { SessionService } from "../services/session-service.js";
 import { formatPrice, formatDate, formatDateTime, plural } from "../utils/formatters.js";
-import { isEmail, isPhone, isRequired, setFieldError } from "../utils/validators.js";
+import { isEmail, isRequired, setFieldError } from "../utils/validators.js";
+import { initPhoneInput, initGovId, readPhone, readGovId, prefillPhone, prefillGovId } from "../components/phone-input.js";
 import { toast } from "../components/notifications.js";
 import { apartmentsReady } from "../data/apartments.js";
 import { showError } from "../components/data-state.js";
@@ -56,13 +57,39 @@ if (form) {
     const guests = +getParam("guests") || 2;
     qs("#bk-adults").value = Math.max(1, guests);
 
+    /* Phone (every country + dial code, trunk-0 aware), one government ID,
+       and the notification channel — shared with registration/edit-profile
+       and checked with the same rules the server uses. */
+    const guestPhoneSelect = qs("#guest-phone-country");
+    const guestPhoneInput = qs("#guest-phone");
+    const guestPhoneHint = qs("#guest-phone-hint");
+    initPhoneInput({ select: guestPhoneSelect, input: guestPhoneInput, hint: guestPhoneHint });
+    const guestIdRadios = qsa('input[name="guest-id-type"]');
+    initGovId({ radios: guestIdRadios, input: qs("#guest-id-number"), hint: qs("#guest-id-hint") });
+    const guestPreview = () => {
+      const parsed = readPhone(guestPhoneSelect, guestPhoneInput);
+      if (guestPhoneHint) {
+        guestPhoneHint.textContent = parsed.valid
+          ? `Saved as ${parsed.e164} — ${parsed.countryName}.`
+          : "Type the number the way you dial it — we add the country code for you.";
+      }
+      return parsed;
+    };
+    guestPhoneInput?.addEventListener("input", guestPreview);
+    guestPhoneSelect?.addEventListener("change", guestPreview);
+    const readGuestPreference = () =>
+      form.querySelector('input[name="guest-notification"]:checked')?.value || "whatsapp";
+
     const profile = StorageService.getProfile();
     if (profile) {
       qs("#guest-first").value = profile.firstName || "";
       qs("#guest-last").value = profile.lastName || "";
       qs("#guest-email").value = profile.email || "";
-      qs("#guest-phone").value = profile.phone || "";
-      qs("#guest-country").value = profile.country || "Nigeria";
+      prefillPhone(guestPhoneSelect, guestPhoneInput, { phone: profile.phone || "", country: profile.country || "Nigeria" });
+      prefillGovId(guestIdRadios, qs("#guest-id-number"), { idType: profile.idType || "", idNumber: profile.idNumber || "" });
+      const pref = profile.notificationPreference === "email" ? "email" : "whatsapp";
+      form.querySelectorAll('input[name="guest-notification"]').forEach(r => { r.checked = r.value === pref; });
+      guestPreview();
     }
 
     const current = () => ApartmentService.getBySlug(select.value) || apartments[0];
@@ -78,8 +105,8 @@ if (form) {
           <div><h3 style="font-size:1.15rem">${escapeHtml(a.name)}</h3>
           <p class="small">${escapeHtml(a.neighbourhood)}, ${escapeHtml(a.city)}</p></div>
           <dl class="kv" style="grid-template-columns:110px 1fr">
-            <dt>Check-in</dt><dd>${checkIn ? formatDate(checkIn) : "Select date"}</dd>
-            <dt>Check-out</dt><dd>${checkOut ? formatDate(checkOut) : "Select date"}</dd>
+            <dt>Check-in</dt><dd>${checkIn ? `${formatDate(checkIn)} · from 2:00 PM` : "Select date"}</dd>
+            <dt>Check-out</dt><dd>${checkOut ? `${formatDate(checkOut)} · by 12:00 PM` : "Select date"}</dd>
             <dt>Guests</dt><dd>${adults} adult${adults === 1 ? "" : "s"}${children ? `, ${children} child${children === 1 ? "" : "ren"}` : ""}</dd>
           </dl>
           <div class="price-lines">
@@ -161,11 +188,16 @@ if (form) {
       /* The account is real (Neon Auth created it); tell the rest of the site
          through the one service that owns "who is signed in", so the header
          updates without a reload. */
+      const parsedForSession = guestPreview();
+      const govIdForSession = readGovId(guestIdRadios, qs("#guest-id-number"));
       SessionService.setUser({
         email: guestEmail,
         name: guestName,
-        phone: qs("#guest-phone").value.trim(),
-        country: qs("#guest-country").value,
+        phone: parsedForSession.valid ? parsedForSession.e164 : qs("#guest-phone").value.trim(),
+        country: parsedForSession.countryName,
+        notificationPreference: readGuestPreference(),
+        idType: govIdForSession.type,
+        idNumber: govIdForSession.normalized || "",
         role: "guest",
       });
       renderAccount();
@@ -217,7 +249,12 @@ if (form) {
       ok = setFieldError(qs("#guest-first"), isRequired(qs("#guest-first").value) ? "" : "Enter your first name") && ok;
       ok = setFieldError(qs("#guest-last"), isRequired(qs("#guest-last").value) ? "" : "Enter your last name") && ok;
       ok = setFieldError(qs("#guest-email"), isEmail(qs("#guest-email").value) ? "" : "Enter a valid email address") && ok;
-      ok = setFieldError(qs("#guest-phone"), isPhone(qs("#guest-phone").value) ? "" : "Enter a valid phone number, e.g. +234 801 234 5678") && ok;
+      const parsed = guestPreview();
+      ok = setFieldError(qs("#guest-phone"), parsed.valid ? "" : parsed.error || "Enter a valid phone number") && ok;
+      const govId = readGovId(guestIdRadios, qs("#guest-id-number"));
+      const idErrorEl = qs("#guest-id-error");
+      if (idErrorEl) idErrorEl.textContent = govId.valid ? "" : govId.error;
+      ok = govId.valid && ok;
       return ok;
     }
     qsa("[data-next]").forEach(b => b.onclick = async () => {
@@ -225,11 +262,17 @@ if (form) {
       if (step === 2 && !validStep2()) return;
       if (step === 2) { /* fill review */
         const { a, checkIn, checkOut, nights, q } = renderSummary();
+        const parsed = readPhone(guestPhoneSelect, guestPhoneInput);
+        const govId = readGovId(guestIdRadios, qs("#guest-id-number"));
+        const preference = readGuestPreference();
         qs("#review-slot").innerHTML = `
           <dl class="kv">
             <dt>Apartment</dt><dd>${escapeHtml(a.name)}, ${escapeHtml(a.neighbourhood)}, ${escapeHtml(a.city)}</dd>
             <dt>Dates</dt><dd>${formatDate(checkIn)} → ${formatDate(checkOut)} (${plural(nights, "night")})</dd>
-            <dt>Guest</dt><dd>${escapeHtml(qs("#guest-first").value)} ${escapeHtml(qs("#guest-last").value)} · ${escapeHtml(qs("#guest-email").value)} · ${escapeHtml(qs("#guest-phone").value)}</dd>
+            <dt>Times</dt><dd>Check-in <strong>from 2:00 PM</strong> · Check-out <strong>by 12:00 PM</strong></dd>
+            <dt>Guest</dt><dd>${escapeHtml(qs("#guest-first").value)} ${escapeHtml(qs("#guest-last").value)} · ${escapeHtml(qs("#guest-email").value)} · ${escapeHtml(parsed.valid ? parsed.e164 : qs("#guest-phone").value)}</dd>
+            <dt>ID</dt><dd>${escapeHtml(govId.label || "Government ID")} on file</dd>
+            <dt>Updates</dt><dd>${preference === "email" ? "By email" : "By WhatsApp"} — booking, payment, check-in, stay and check-out messages</dd>
             <dt>Total</dt><dd><strong>${formatPrice(q.total)}</strong>${q.deposit ? ` + ${formatPrice(q.deposit)} refundable deposit` : ""}</dd>
           </dl>`;
       }
@@ -244,7 +287,10 @@ if (form) {
       const { a, checkIn, checkOut, nights, q, adults, children } = renderSummary();
       const guestName = `${qs("#guest-first").value.trim()} ${qs("#guest-last").value.trim()}`.trim();
       const guestEmail = qs("#guest-email").value.trim();
-      const guestPhone = qs("#guest-phone").value.trim();
+      const phoneParsed = guestPreview();
+      const guestPhone = phoneParsed.valid ? phoneParsed.e164 : qs("#guest-phone").value.trim();
+      const govId = readGovId(guestIdRadios, qs("#guest-id-number"));
+      const notificationPreference = readGuestPreference();
       const submitBtn = form.querySelector('button[type="submit"]');
       const origText = submitBtn?.textContent || "Pay with Paystack";
       if (submitBtn) {
@@ -269,6 +315,11 @@ if (form) {
           guestName,
           guestEmail,
           guestPhone,
+          phoneDialCode: phoneParsed.dialCode,
+          phoneCountry: phoneParsed.countryName,
+          guestIdType: govId.type,
+          guestIdNumber: govId.normalized,
+          notificationPreference,
           checkIn,
           checkOut,
           guests: adults + children,

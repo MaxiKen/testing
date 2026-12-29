@@ -1,7 +1,7 @@
 import { neon } from "@neondatabase/serverless";
 import { recordActivity } from "./_lib/activity.mjs";
 import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
-import { notifyPaymentConfirmed } from "./_lib/whatsapp.mjs";
+import { notifyPaymentConfirmed } from "./_lib/notifications.mjs";
 
 export default async (req) => {
   if (req.method !== "GET") return badRequest("Method not allowed.", 405);

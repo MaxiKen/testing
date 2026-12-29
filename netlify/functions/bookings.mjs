@@ -4,9 +4,9 @@ import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
 import { getSession, requireAdmin, requireUser } from "./_lib/auth.mjs";
 import { lagosToday, addDaysISO, nightsBetween, toISODate } from "./_lib/dates.mjs";
 import { rateLimit, rejectCrossOrigin } from "./_lib/guard.mjs";
-import { checkStay, isEmail, isGuestCount, isName, isNotes, normalizeEmail } from "./_lib/validate.mjs";
+import { checkStay, isEmail, isGuestCount, isName, isNotes, normalizeEmail, parsePhoneNumber, validateGovId } from "./_lib/validate.mjs";
 import { recordActivity } from "./_lib/activity.mjs";
-import { notifyBookingCancelled, notifyBookingCreated } from "./_lib/whatsapp.mjs";
+import { notifyBookingCancelled, notifyBookingCreated } from "./_lib/notifications.mjs";
 
 const ALLOWED_STATUSES = new Set(["pending", "confirmed", "checked_in", "completed", "cancelled"]);
 
@@ -19,6 +19,8 @@ async function ensureTable(sql) {
       guest_name TEXT NOT NULL,
       guest_email TEXT NOT NULL,
       guest_phone TEXT,
+      guest_id_type TEXT,
+      guest_id_number TEXT,
       check_in DATE NOT NULL,
       check_out DATE NOT NULL,
       guests INT NOT NULL DEFAULT 1,
@@ -40,6 +42,10 @@ async function ensureTable(sql) {
   /* A pending booking holds its nights for a short while (see HOLD_MINUTES), so
      two guests cannot start paying for the same night at the same time. */
   await sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ`;
+  /* The one government ID the guest showed us for this stay (NIN, voter's
+     card VIN, or passport) — admin-only, redacted from public receipts. */
+  await sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS guest_id_type TEXT`;
+  await sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS guest_id_number TEXT`;
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -96,6 +102,8 @@ export function redactBooking(row) {
   delete copy.guest_phone;
   delete copy.notes;
   delete copy.user_id;
+  delete copy.guest_id_type;
+  delete copy.guest_id_number;
   return copy;
 }
 
@@ -246,6 +254,28 @@ export default async (req) => {
       if (!isName(guestName)) return badRequest("Enter the guest's full name.");
       if (!isNotes(notes)) return badRequest("Please keep special requests under 1000 characters.");
 
+      /* Phone in any shape the form allows (+234…, 0810…, or national with a
+         chosen country) — stored E.164 so WhatsApp can always reach it. */
+      let guestPhoneE164 = null;
+      if (guestPhone) {
+        const parsedPhone = parsePhoneNumber(String(guestPhone), {
+          ...(body.phoneDialCode ? { dialCode: String(body.phoneDialCode) } : {}),
+          ...(body.phoneCountry ? { country: String(body.phoneCountry) } : {}),
+        });
+        if (!parsedPhone.valid) return badRequest(parsedPhone.error);
+        guestPhoneE164 = parsedPhone.e164;
+      }
+      /* One government ID is enough (NIN, voter's card, or passport).
+         Format-checked when supplied; the booking form requires it. */
+      let guestId = null;
+      if (body.guestIdNumber) {
+        const checkedId = validateGovId(String(body.guestIdType || ""), String(body.guestIdNumber));
+        if (!checkedId.valid) return badRequest(checkedId.error);
+        guestId = { type: String(body.guestIdType), number: checkedId.normalized };
+      }
+      const notificationPreference = body.notificationPreference === "email" ? "email"
+        : body.notificationPreference === "whatsapp" ? "whatsapp" : null;
+
       /* The price comes from the apartment row, never from the browser. */
       const aptRows = await sql`
         SELECT id, price_per_night, max_guests, data FROM apartments WHERE id = ${apartmentId} LIMIT 1
@@ -290,10 +320,24 @@ export default async (req) => {
       const reference = body.reference || makeReference();
 
       const rows = await sql`
-        INSERT INTO bookings (id, reference, apartment_id, guest_name, guest_email, guest_phone, check_in, check_out, guests, total_amount, notes, user_id, expires_at)
-        VALUES (${id}, ${reference}, ${apartmentId}, ${guestName}, ${normalizeEmail(guestEmail)}, ${guestPhone || null}, ${checkIn}, ${checkOut}, ${guestCount}, ${priced.total}, ${notes || null}, ${accountId}, NOW() + (${HOLD_MINUTES} || ' minutes')::interval)
+        INSERT INTO bookings (id, reference, apartment_id, guest_name, guest_email, guest_phone, guest_id_type, guest_id_number, check_in, check_out, guests, total_amount, notes, user_id, expires_at)
+        VALUES (${id}, ${reference}, ${apartmentId}, ${guestName}, ${normalizeEmail(guestEmail)}, ${guestPhoneE164}, ${guestId?.type || null}, ${guestId?.number || null}, ${checkIn}, ${checkOut}, ${guestCount}, ${priced.total}, ${notes || null}, ${accountId}, NOW() + (${HOLD_MINUTES} || ' minutes')::interval)
         RETURNING *
       `;
+      /* Keep the guest profile in step with this booking: phone, notification
+         channel and the ID they showed us (best-effort — the booking itself
+         already stands, and edit-profile can complete it later). */
+      try {
+        await sql`
+          UPDATE user_profiles
+          SET phone = COALESCE(${guestPhoneE164}, phone),
+              notification_preference = COALESCE(${notificationPreference}, notification_preference),
+              id_type = COALESCE(${guestId?.type || null}, id_type),
+              id_number = COALESCE(${guestId?.number || null}, id_number),
+              updated_at = NOW()
+          WHERE user_id = ${accountId}
+        `;
+      } catch {}
       /* The owner sees this in Admin → Activity log. Failure to log can never
          fail the booking (recordActivity swallows its own errors). */
       await recordActivity(sql, {

@@ -101,12 +101,21 @@ export function bookingTemplateParams(booking = {}, { amount, currency } = {}) {
 export function bookingText(kind, booking = {}, { amount, currency } = {}) {
   const [name, reference, checkIn, checkOut, money] = bookingTemplateParams(booking, { amount, currency });
   if (kind === "payment_confirmed") {
-    return `Hello ${name}, your payment for Mosphat Luxury Apartment booking ${reference} is confirmed.\nCheck-in: ${checkIn}\nCheck-out: ${checkOut}\nAmount paid: ${money}\nWe look forward to welcoming you.`;
+    return `Hello ${name}, your payment for Mosphat Luxury Apartment booking ${reference} is confirmed.\nCheck-in: ${checkIn} from 2:00 PM\nCheck-out: ${checkOut} by 12:00 PM\nAmount paid: ${money}\nWe look forward to welcoming you.`;
   }
   if (kind === "booking_cancelled") {
-    return `Hello ${name}, your Mosphat Luxury Apartment booking ${reference} has been cancelled.\nCheck-in: ${checkIn}\nCheck-out: ${checkOut}\nAmount: ${money}\nIf this was unexpected, please message us and we will help.`;
+    return `Hello ${name}, your Mosphat Luxury Apartment booking ${reference} has been cancelled.\nCheck-in: ${checkIn} from 2:00 PM\nCheck-out: ${checkOut} by 12:00 PM\nAmount: ${money}\nIf this was unexpected, please message us and we will help.`;
   }
-  return `Hello ${name}, your Mosphat Luxury Apartment booking ${reference} is reserved.\nCheck-in: ${checkIn}\nCheck-out: ${checkOut}\nAmount to pay: ${money}\nPlease complete payment to confirm your stay.`;
+  if (kind === "check_in") {
+    return `Hello ${name}, welcome to Mosphat Luxury Apartment. Your stay ${reference} starts today — check-in is from 2:00 PM.\nCheck-out: ${checkOut} by 12:00 PM.\nSafe journey, and message us here if you need anything.`;
+  }
+  if (kind === "stay") {
+    return `Hello ${name}, we hope you are comfortable at Mosphat Luxury Apartment (booking ${reference}). Reply here or message us if you need anything during your stay. Check-out is ${checkOut} by 12:00 PM.`;
+  }
+  if (kind === "check_out") {
+    return `Hello ${name}, thank you for staying with Mosphat Luxury Apartment. Check-out for booking ${reference} is today by 12:00 PM. We hope you had a lovely stay — message us if you need anything as you leave.`;
+  }
+  return `Hello ${name}, your Mosphat Luxury Apartment booking ${reference} is reserved.\nCheck-in: ${checkIn} from 2:00 PM\nCheck-out: ${checkOut} by 12:00 PM\nAmount to pay: ${money}\nPlease complete payment to confirm your stay.`;
 }
 
 function ownerText(kind, booking = {}, { amount, currency } = {}) {
@@ -115,6 +124,9 @@ function ownerText(kind, booking = {}, { amount, currency } = {}) {
     booking_created: "new booking reserved (awaiting payment)",
     payment_confirmed: "payment confirmed",
     booking_cancelled: "booking cancelled",
+    check_in: "check-in day",
+    stay: "during-stay check-in",
+    check_out: "check-out day",
   }[kind] || kind;
   return `Mosphat alert: ${label} · ${reference} · ${paramText(booking.guest_name || booking.guestName)} · ${checkIn} → ${checkOut} · ${money}`;
 }
@@ -199,6 +211,9 @@ const KIND_TEMPLATE_KEY = {
   booking_created: "bookingCreated",
   payment_confirmed: "paymentConfirmed",
   booking_cancelled: "bookingCancelled",
+  check_in: "checkIn",
+  stay: "stay",
+  check_out: "checkOut",
 };
 
 /* Notify the guest (template first, text as fallback), and — only when
@@ -252,6 +267,12 @@ export function notifyPaymentConfirmed(booking, opts = {}) {
 /* Guest-cancelled (or admin-cancelled) booking. */
 export function notifyBookingCancelled(booking, opts = {}) {
   return notify("booking_cancelled", booking, opts);
+}
+
+/* Stay-lifecycle messages sent by the daily scheduled function
+   (netlify/functions/stay-messages.mjs): kind is check_in | stay | check_out. */
+export function notifyStayMessage(booking, kind, opts = {}) {
+  return notify(kind, booking, opts);
 }
 
 /* ---------- receiving: flatten a webhook payload into plain events ---------- */

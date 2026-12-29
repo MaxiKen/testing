@@ -52,6 +52,7 @@
           <div class="field"><label for="bk-children">Children</label><input id="bk-children" type="number" min="0" max="16" value="0"><p class="field-error"></p></div>
           <div class="field full"><label>Special requests (optional)</label><textarea id="special-requests" rows="3" placeholder="Early check-in, extra towels, anything we should know…" aria-label="Early check-in, extra towels, anything we should know…"></textarea><p class="field-error"></p></div>
         </div>
+        <p class="form-note" style="margin-top:1.1rem"><strong>Check-in from 2:00 PM</strong> · <strong>Check-out by 12:00 PM</strong>. We'll message your arrival day, each day of your stay, and your departure day.</p>
         <button type="button" class="btn btn-primary" data-next style="margin-top:1.4rem">Continue</button>
       </section>
 
@@ -61,9 +62,27 @@
           <div class="field"><label for="guest-first">First name</label><input id="guest-first" type="text" autocomplete="given-name"><p class="field-error"></p></div>
           <div class="field"><label for="guest-last">Last name</label><input id="guest-last" type="text" autocomplete="family-name"><p class="field-error"></p></div>
           <div class="field"><label for="guest-email">Email</label><input id="guest-email" type="email" autocomplete="email"><p class="field-error"></p></div>
-          <div class="field"><label for="guest-phone">Phone</label><input id="guest-phone" type="tel" autocomplete="tel" placeholder="+234 801 234 5678"><p class="field-error"></p></div>
-          <div class="field full"><label>Country</label><select id="guest-country" aria-label="guest-country"><option selected>Nigeria</option><option>Ghana</option><option>Kenya</option><option>South Africa</option><option>United Kingdom</option><option>United States</option><option>Canada</option><option>United Arab Emirates</option><option>Other</option></select><p class="field-error"></p></div>
+          <div class="field"><label for="guest-phone-country">Country</label><select id="guest-phone-country" aria-label="Phone country"></select><p class="field-error"></p></div>
+          <div class="field"><label for="guest-phone">Phone</label><input id="guest-phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="0810 034 6220"><p class="field-note small muted" id="guest-phone-hint">Type the number the way you dial it — we add the country code for you.</p><p class="field-error"></p></div>
+          <div class="field full"><span class="field-label" id="guest-id-label">Government ID — choose one</span>
+            <div class="stack" role="radiogroup" aria-labelledby="guest-id-label" style="gap:.5rem">
+              <label class="radio-card"><input type="radio" name="guest-id-type" value="nin" checked> <span><strong>NIN</strong> <span class="muted small">— National Identification Number</span></span></label>
+              <label class="radio-card"><input type="radio" name="guest-id-type" value="voters_card"> <span><strong>Voter's Card</strong> <span class="muted small">— the VIN on your PVC</span></span></label>
+              <label class="radio-card"><input type="radio" name="guest-id-type" value="passport"> <span><strong>International Passport</strong></span></label>
+            </div>
+            <input id="guest-id-number" type="text" autocomplete="off" aria-label="Government ID number" placeholder="12345678901" style="margin-top:.6rem">
+            <p class="field-note small muted" id="guest-id-hint">11 digits only, e.g. 12345678901 — on your NIMC slip or card. No spaces or letters.</p>
+            <p class="field-error" id="guest-id-error"></p>
+          </div>
+          <div class="field full"><span class="field-label" id="guest-notif-label">How should we send your booking updates?</span>
+            <div class="stack" role="radiogroup" aria-labelledby="guest-notif-label" style="gap:.5rem">
+              <label class="radio-card"><input type="radio" name="guest-notification" value="whatsapp" checked> <span><strong>WhatsApp</strong> <span class="muted small">— to your phone number above</span></span></label>
+              <label class="radio-card"><input type="radio" name="guest-notification" value="email"> <span><strong>Email</strong> <span class="muted small">— to your email address above</span></span></label>
+            </div>
+            <p class="field-error" id="guest-notif-error"></p>
+          </div>
         </div>
+        <p class="form-note" style="margin-top:1.1rem"><strong>Check-in from 2:00 PM</strong> on your arrival date · <strong>Check-out by 12:00 PM</strong> on your departure date.</p>
         <div style="display:flex;gap:.7rem;margin-top:1.4rem;flex-wrap:wrap">
           <button type="button" class="btn btn-outline" data-back>Back</button>
           <button type="button" class="btn btn-primary" data-next>Review booking</button>

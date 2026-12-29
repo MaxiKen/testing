@@ -68,6 +68,11 @@ function rememberProfile(user) {
     email: user?.email || "",
     phone: user?.phone || "",
     country: user?.country || "Nigeria",
+    notificationPreference: user?.notificationPreference || "whatsapp",
+    phoneVerified: Boolean(user?.phoneVerified),
+    emailVerified: Boolean(user?.emailVerified),
+    idType: user?.idType || "",
+    idNumber: user?.idNumber || "",
     role: user?.role || "guest",
   });
   StorageService.setLoggedIn(true);

@@ -99,10 +99,27 @@ export const ApiService = {
     return request("/api/me");
   },
 
-  saveMyProfile({ name, phone, country }) {
+  saveMyProfile({ name, phone, country, phoneDialCode, notificationPreference, idType, idNumber }) {
     return request("/api/me", {
       method: "PATCH",
-      body: JSON.stringify({ name, phone, country }),
+      body: JSON.stringify({ name, phone, country, phoneDialCode, notificationPreference, idType, idNumber }),
+    });
+  },
+
+  /* OTP contact verification: request a 6-digit code on the guest's chosen
+     channel (WhatsApp or email), then verify it. The server sends it from
+     the account's own phone/email — the browser never supplies a destination. */
+  requestOtp({ channel } = {}) {
+    return request("/api/otp", {
+      method: "POST",
+      body: JSON.stringify({ action: "request", channel }),
+    });
+  },
+
+  verifyOtp({ channel, code } = {}) {
+    return request("/api/otp", {
+      method: "POST",
+      body: JSON.stringify({ action: "verify", channel, code }),
     });
   },
 

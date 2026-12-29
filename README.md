@@ -111,6 +111,7 @@ Blog-length explanations live in `docs/`:
 [install as an app](docs/install-as-app.md) ·
 [the activity log](docs/activity-log.md) ·
 [WhatsApp notifications](docs/whatsapp.md) ·
+[notifications, Brevo email and OTP](docs/notifications.md) ·
 [custom domain](docs/custom-domain.md).
 
 ## Generated files
