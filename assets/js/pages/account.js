@@ -52,9 +52,9 @@ if (registerForm) {
   const regPhoneInput = qs("#reg-phone");
   const regPhoneHint = qs("#reg-phone-hint");
   initPhoneInput({ select: regPhoneSelect, input: regPhoneInput, hint: regPhoneHint });
-  const regIdRadios = qsa('input[name="reg-id-type"]');
-  initGovId({ radios: regIdRadios, input: qs("#reg-id-number"), hint: qs("#reg-id-hint") });
-  const readPreference = () => registerForm.querySelector('input[name="reg-notification"]:checked')?.value || "whatsapp";
+  const regIdSelect = qs("#reg-id-type");
+  initGovId({ select: regIdSelect, input: qs("#reg-id-number"), hint: qs("#reg-id-hint") });
+  const readPreference = () => qs("#reg-notification")?.value || "whatsapp";
 
   /* Live normalisation preview: 0810… shows as +234810… the moment it parses. */
   const regPreview = () => {
@@ -115,7 +115,7 @@ if (registerForm) {
     const password = qs("#reg-password").value;
     const preference = readPreference();
     const phoneParsed = regPreview();
-    const govId = readGovId(regIdRadios, qs("#reg-id-number"));
+    const govId = readGovId(regIdSelect, qs("#reg-id-number"));
 
     ok = setFieldError(qs("#reg-first"), isRequired(firstName) ? "" : "Enter your first name") && ok;
     ok = setFieldError(qs("#reg-last"), isRequired(lastName) ? "" : "Enter your last name") && ok;
@@ -350,28 +350,29 @@ if (editForm) {
   const editPhoneInput = qs("#edit-phone");
   const editPhoneHint = qs("#edit-phone-hint");
   initPhoneInput({ select: editPhoneSelect, input: editPhoneInput, hint: editPhoneHint });
-  const editIdRadios = qsa('input[name="edit-id-type"]');
-  initGovId({ radios: editIdRadios, input: qs("#edit-id-number"), hint: qs("#edit-id-hint") });
+  const editIdSelect = qs("#edit-id-type");
+  initGovId({ select: editIdSelect, input: qs("#edit-id-number"), hint: qs("#edit-id-hint") });
 
   qs("#edit-first").value = profile.firstName || "";
   qs("#edit-last").value = profile.lastName || "";
   qs("#edit-email").value = profile.email || "";
   prefillPhone(editPhoneSelect, editPhoneInput, { phone: profile.phone || "", country: profile.country || "Nigeria" });
-  prefillGovId(editIdRadios, qs("#edit-id-number"), { idType: profile.idType || "", idNumber: profile.idNumber || "" });
+  prefillGovId(editIdSelect, qs("#edit-id-number"), { idType: profile.idType || "", idNumber: profile.idNumber || "" });
   const editPreference = profile.notificationPreference === "email" ? "email" : "whatsapp";
-  editForm.querySelectorAll('input[name="edit-notification"]').forEach(r => { r.checked = r.value === editPreference; });
+  const editNotifSelect = qs("#edit-notification");
+  if (editNotifSelect) editNotifSelect.value = editPreference;
 
   const verifiedNote = qs("#edit-verified-note");
   const refreshVerifiedNote = () => {
     if (!verifiedNote) return;
-    const pref = editForm.querySelector('input[name="edit-notification"]:checked')?.value || "whatsapp";
+    const pref = editNotifSelect?.value || "whatsapp";
     const verified = pref === "email" ? profile.emailVerified : profile.phoneVerified;
     verifiedNote.textContent = verified
       ? `Your ${pref === "email" ? "email" : "phone"} is verified.`
       : `Your ${pref === "email" ? "email" : "phone"} isn't verified yet — send a code below after saving.`;
   };
   refreshVerifiedNote();
-  editForm.querySelectorAll('input[name="edit-notification"]').forEach(r => r.addEventListener("change", refreshVerifiedNote));
+  editNotifSelect?.addEventListener("change", refreshVerifiedNote);
 
   const editPreview = () => {
     const parsed = readPhone(editPhoneSelect, editPhoneInput);
@@ -388,7 +389,7 @@ if (editForm) {
 
   /* OTP: works on the saved profile, so save first, then send/verify. */
   const editOtpStatus = qs("#edit-otp-status");
-  const editOtpChannel = () => editForm.querySelector('input[name="edit-notification"]:checked')?.value || "whatsapp";
+  const editOtpChannel = () => editNotifSelect?.value || "whatsapp";
   qs("#edit-otp-send")?.addEventListener("click", async () => {
     const channel = editOtpChannel();
     if (editOtpStatus) editOtpStatus.textContent = "Sending…";
@@ -429,7 +430,7 @@ if (editForm) {
     const phoneParsed = editPreview();
     ok = setFieldError(editPhoneInput,
       !editPhoneInput.value.trim() || phoneParsed.valid ? "" : phoneParsed.error || "Enter a valid phone number") && ok;
-    const govId = readGovId(editIdRadios, qs("#edit-id-number"));
+    const govId = readGovId(editIdSelect, qs("#edit-id-number"));
     const idErrorEl = qs("#edit-id-error");
     const idTouched = qs("#edit-id-number").value.trim() !== "";
     if (idErrorEl) idErrorEl.textContent = idTouched && !govId.valid ? govId.error : "";

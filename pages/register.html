@@ -42,21 +42,23 @@
       <div class="field full"><label for="reg-email">Email</label><input id="reg-email" type="email" autocomplete="email"><p class="field-error"></p></div>
       <div class="field"><label for="reg-phone-country">Country</label><select id="reg-phone-country" aria-label="Phone country"></select><p class="field-error"></p></div>
       <div class="field"><label for="reg-phone">Phone number</label><input id="reg-phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="0810 034 6220"><p class="field-note small muted" id="reg-phone-hint">Type the number the way you dial it — we add the country code for you.</p><p class="field-error"></p></div>
-      <div class="field full"><span class="field-label" id="reg-id-label">Government ID — choose one</span>
-        <div class="stack" role="radiogroup" aria-labelledby="reg-id-label" style="gap:.5rem">
-          <label class="radio-card"><input type="radio" name="reg-id-type" value="nin" checked> <span><strong>NIN</strong> <span class="muted small">— National Identification Number</span></span></label>
-          <label class="radio-card"><input type="radio" name="reg-id-type" value="voters_card"> <span><strong>Voter's Card</strong> <span class="muted small">— the VIN on your PVC</span></span></label>
-          <label class="radio-card"><input type="radio" name="reg-id-type" value="passport"> <span><strong>International Passport</strong></span></label>
+      <div class="field full"><label for="reg-id-type">Government ID <span class="muted small">(pick one)</span></label>
+        <div style="display:flex;gap:.6rem;flex-wrap:wrap">
+          <select id="reg-id-type" aria-label="Government ID type" style="flex:1 1 180px">
+            <option value="nin">NIN</option>
+            <option value="voters_card">Voter's Card</option>
+            <option value="passport">International Passport</option>
+          </select>
+          <input id="reg-id-number" type="text" autocomplete="off" aria-label="Government ID number" placeholder="12345678901" style="flex:2 1 200px">
         </div>
-        <input id="reg-id-number" type="text" autocomplete="off" aria-label="Government ID number" placeholder="12345678901" style="margin-top:.6rem">
         <p class="field-note small muted" id="reg-id-hint">11 digits only, e.g. 12345678901 — on your NIMC slip or card. No spaces or letters.</p>
         <p class="field-error" id="reg-id-error"></p>
       </div>
-      <div class="field full"><span class="field-label" id="reg-notif-label">How should we send your booking updates?</span>
-        <div class="stack" role="radiogroup" aria-labelledby="reg-notif-label" style="gap:.5rem">
-          <label class="radio-card"><input type="radio" name="reg-notification" value="whatsapp" checked> <span><strong>WhatsApp</strong> <span class="muted small">— booking, payment, check-in and stay messages to your phone</span></span></label>
-          <label class="radio-card"><input type="radio" name="reg-notification" value="email"> <span><strong>Email</strong> <span class="muted small">— the same updates to your inbox</span></span></label>
-        </div>
+      <div class="field full"><label for="reg-notification">Booking updates by</label>
+        <select id="reg-notification">
+          <option value="whatsapp">WhatsApp</option>
+          <option value="email">Email</option>
+        </select>
         <p class="field-note small muted">We'll send a short verification code to that contact to prove it's yours. You can change this anytime in your profile.</p>
         <p class="field-error" id="reg-notif-error"></p>
       </div>

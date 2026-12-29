@@ -114,6 +114,10 @@ Blog-length explanations live in `docs/`:
 [notifications, Brevo email and OTP](docs/notifications.md) ·
 [custom domain](docs/custom-domain.md).
 
+**Start here:** [guideline.md](guideline.md) — the whole project in one file:
+every service (GitHub, Netlify, Neon, Paystack, Meta, Brevo, WhoGoHost), which
+keys go where and why, how bookings/payments/messages flow, and what's pending.
+
 ## Generated files
 
 Three things are built and committed, so a plain checkout (and any host that

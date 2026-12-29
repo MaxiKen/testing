@@ -64,8 +64,8 @@ if (form) {
     const guestPhoneInput = qs("#guest-phone");
     const guestPhoneHint = qs("#guest-phone-hint");
     initPhoneInput({ select: guestPhoneSelect, input: guestPhoneInput, hint: guestPhoneHint });
-    const guestIdRadios = qsa('input[name="guest-id-type"]');
-    initGovId({ radios: guestIdRadios, input: qs("#guest-id-number"), hint: qs("#guest-id-hint") });
+    const guestIdSelect = qs("#guest-id-type");
+    initGovId({ select: guestIdSelect, input: qs("#guest-id-number"), hint: qs("#guest-id-hint") });
     const guestPreview = () => {
       const parsed = readPhone(guestPhoneSelect, guestPhoneInput);
       if (guestPhoneHint) {
@@ -77,8 +77,7 @@ if (form) {
     };
     guestPhoneInput?.addEventListener("input", guestPreview);
     guestPhoneSelect?.addEventListener("change", guestPreview);
-    const readGuestPreference = () =>
-      form.querySelector('input[name="guest-notification"]:checked')?.value || "whatsapp";
+    const readGuestPreference = () => qs("#guest-notification")?.value || "whatsapp";
 
     const profile = StorageService.getProfile();
     if (profile) {
@@ -86,9 +85,10 @@ if (form) {
       qs("#guest-last").value = profile.lastName || "";
       qs("#guest-email").value = profile.email || "";
       prefillPhone(guestPhoneSelect, guestPhoneInput, { phone: profile.phone || "", country: profile.country || "Nigeria" });
-      prefillGovId(guestIdRadios, qs("#guest-id-number"), { idType: profile.idType || "", idNumber: profile.idNumber || "" });
+      prefillGovId(guestIdSelect, qs("#guest-id-number"), { idType: profile.idType || "", idNumber: profile.idNumber || "" });
       const pref = profile.notificationPreference === "email" ? "email" : "whatsapp";
-      form.querySelectorAll('input[name="guest-notification"]').forEach(r => { r.checked = r.value === pref; });
+      const notifSelect = qs("#guest-notification");
+      if (notifSelect) notifSelect.value = pref;
       guestPreview();
     }
 
@@ -189,7 +189,7 @@ if (form) {
          through the one service that owns "who is signed in", so the header
          updates without a reload. */
       const parsedForSession = guestPreview();
-      const govIdForSession = readGovId(guestIdRadios, qs("#guest-id-number"));
+      const govIdForSession = readGovId(guestIdSelect, qs("#guest-id-number"));
       SessionService.setUser({
         email: guestEmail,
         name: guestName,
@@ -251,7 +251,7 @@ if (form) {
       ok = setFieldError(qs("#guest-email"), isEmail(qs("#guest-email").value) ? "" : "Enter a valid email address") && ok;
       const parsed = guestPreview();
       ok = setFieldError(qs("#guest-phone"), parsed.valid ? "" : parsed.error || "Enter a valid phone number") && ok;
-      const govId = readGovId(guestIdRadios, qs("#guest-id-number"));
+      const govId = readGovId(guestIdSelect, qs("#guest-id-number"));
       const idErrorEl = qs("#guest-id-error");
       if (idErrorEl) idErrorEl.textContent = govId.valid ? "" : govId.error;
       ok = govId.valid && ok;
@@ -263,7 +263,7 @@ if (form) {
       if (step === 2) { /* fill review */
         const { a, checkIn, checkOut, nights, q } = renderSummary();
         const parsed = readPhone(guestPhoneSelect, guestPhoneInput);
-        const govId = readGovId(guestIdRadios, qs("#guest-id-number"));
+        const govId = readGovId(guestIdSelect, qs("#guest-id-number"));
         const preference = readGuestPreference();
         qs("#review-slot").innerHTML = `
           <dl class="kv">
@@ -289,7 +289,7 @@ if (form) {
       const guestEmail = qs("#guest-email").value.trim();
       const phoneParsed = guestPreview();
       const guestPhone = phoneParsed.valid ? phoneParsed.e164 : qs("#guest-phone").value.trim();
-      const govId = readGovId(guestIdRadios, qs("#guest-id-number"));
+      const govId = readGovId(guestIdSelect, qs("#guest-id-number"));
       const notificationPreference = readGuestPreference();
       const submitBtn = form.querySelector('button[type="submit"]');
       const origText = submitBtn?.textContent || "Pay with Paystack";
