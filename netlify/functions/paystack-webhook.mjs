@@ -2,6 +2,7 @@ import { neon } from "@neondatabase/serverless";
 import { recordActivity } from "./_lib/activity.mjs";
 import crypto from "node:crypto";
 import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
+import { notifyPaymentConfirmed } from "./_lib/whatsapp.mjs";
 
 export default async (req) => {
   if (req.method !== "POST") return badRequest("Method not allowed.", 405);
@@ -42,6 +43,15 @@ export default async (req) => {
             await sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS paystack_ref TEXT`;
             await sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ`;
           } catch {}
+          /* Snapshot before confirming, so the WhatsApp payment message goes
+             out only on the unpaid → confirmed change and duplicates neither
+             this webhook nor the verify endpoint. */
+          const beforeRows = await sql`
+            SELECT * FROM bookings
+            WHERE UPPER(reference) = UPPER(${bookingRef}) OR notes LIKE ${"%[paystack_ref:" + reference + "]%"}
+            LIMIT 1
+          `;
+          const bookingBefore = beforeRows[0] || null;
           await sql`
             UPDATE bookings
             SET status = 'confirmed',
@@ -57,6 +67,9 @@ export default async (req) => {
             path: "/api/paystack/webhook",
             meta: { reference, bookingReference: bookingRef, amount: paidAmountNaira, currency: tx.currency || "NGN", source: "webhook" },
           });
+          if (bookingBefore && !bookingBefore.paid_at && bookingBefore.status !== "confirmed") {
+            await notifyPaymentConfirmed(bookingBefore, { amount: paidAmountNaira, currency: tx.currency || "NGN" });
+          }
         } else {
           await sql`
             UPDATE bookings

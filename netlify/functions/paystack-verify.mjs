@@ -1,6 +1,7 @@
 import { neon } from "@neondatabase/serverless";
 import { recordActivity } from "./_lib/activity.mjs";
 import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
+import { notifyPaymentConfirmed } from "./_lib/whatsapp.mjs";
 
 export default async (req) => {
   if (req.method !== "GET") return badRequest("Method not allowed.", 405);
@@ -39,6 +40,16 @@ export default async (req) => {
           } catch {}
           const paidAt = tx.paid_at ? new Date(tx.paid_at).toISOString() : new Date().toISOString();
           if (paid) {
+            /* Snapshot before confirming: the WhatsApp payment message is
+               sent only on the unpaid → confirmed change, so the guest gets
+               it once even though both this verify call and the Paystack
+               webhook confirm the same payment. */
+            const beforeRows = await sql`
+              SELECT * FROM bookings
+              WHERE UPPER(reference) = UPPER(${bookingRef}) OR notes LIKE ${"%[paystack_ref:" + reference + "]%"}
+              LIMIT 1
+            `;
+            const bookingBefore = beforeRows[0] || null;
             // Only confirm if the Paystack-verified amount covers the booking total
             await sql`
               UPDATE bookings
@@ -60,6 +71,9 @@ export default async (req) => {
                 currency: tx.currency || "NGN", channel: tx.channel || "", paidAt,
               },
             });
+            if (bookingBefore && !bookingBefore.paid_at && bookingBefore.status !== "confirmed") {
+              await notifyPaymentConfirmed(bookingBefore, { amount: paidAmountNaira, currency: tx.currency || "NGN" });
+            }
           } else {
             await sql`
               UPDATE bookings

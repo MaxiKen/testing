@@ -64,6 +64,7 @@ HTML file plus one page script — never two places.
 | Book, look up, cancel | `GET`/`POST /api/bookings` |
 | Who is signed in | `GET /api/me` |
 | Start / confirm a payment | `POST /api/paystack/init`, `GET /api/paystack/verify`, the signed webhook |
+| WhatsApp booking/payment notifications + replies | `GET`/`POST /api/whatsapp/webhook` (Meta Callback URL; sending is server-side, see [docs/whatsapp.md](docs/whatsapp.md)) |
 | Sign in, register, reset a password | `/api/auth/*` (Neon Auth) |
 | Published reviews | `GET /api/reviews` |
 | Newsletter, uploads | `POST /api/newsletter`, `POST /api/upload`, `GET /api/media` |
@@ -108,7 +109,8 @@ Blog-length explanations live in `docs/`:
 [payments](docs/payments.md) · [caching and updates](docs/caching-and-updates.md) ·
 [reliability](docs/reliability.md) · [the home page](docs/home-page.md) ·
 [install as an app](docs/install-as-app.md) ·
-[the activity log](docs/activity-log.md).
+[the activity log](docs/activity-log.md) ·
+[WhatsApp notifications](docs/whatsapp.md).
 
 ## Generated files
 
@@ -162,7 +164,9 @@ and pull request.
 same names in `.env.local`): `DATABASE_URL`, `NEON_AUTH_BASE_URL`,
 `NEON_AUTH_JWKS_URL`, `PAYSTACK_SECRET_KEY`, `ADMIN_EMAILS`,
 `NEON_AWS_ACCESS_KEY_ID`, `NEON_AWS_SECRET_ACCESS_KEY`, `NEON_AWS_REGION`,
-`NEON_AWS_BUCKET`.
+`NEON_AWS_BUCKET`, and — only when WhatsApp notifications are switched on —
+`WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_ACCESS_TOKEN`,
+`WHATSAPP_PHONE_NUMBER_ID` ([docs/whatsapp.md](docs/whatsapp.md)).
 
 **Before the first deploy**
 
@@ -178,7 +182,10 @@ same names in `.env.local`): `DATABASE_URL`, `NEON_AUTH_BASE_URL`,
    **`netlify/functions`** — all three are in `netlify.toml`, so there is nothing
    to type; just check Netlify picked them up.
 6. Paystack → Webhook URL: `https://mosphatluxuryapartment.com/api/paystack/webhook`.
-7. HTTPS is automatic; the HSTS header comes from `_headers`.
+7. WhatsApp (Meta) → Callback URL: `https://mosphatluxuryapartment.com/api/whatsapp/webhook`,
+   Verify token and env vars per [docs/whatsapp.md](docs/whatsapp.md). Optional
+   until the Meta app is ready — bookings work without it.
+8. HTTPS is automatic; the HSTS header comes from `_headers`.
 
 **Every deploy**
 

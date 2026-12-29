@@ -28,6 +28,7 @@ export const TYPES = {
   cancel: "Booking cancelled",
   newsletter: "Newsletter sign-up",
   enquiry: "Contact message",
+  whatsapp: "WhatsApp message",
 };
 
 export const TYPE_KEYS = Object.keys(TYPES);

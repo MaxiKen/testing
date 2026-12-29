@@ -663,6 +663,7 @@ const LOG_TYPES = {
   cancel: "Booking cancelled",
   newsletter: "Newsletter sign-up",
   enquiry: "Contact message",
+  whatsapp: "WhatsApp message",
 };
 
 function logTime(iso) {

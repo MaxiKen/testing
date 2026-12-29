@@ -23,6 +23,43 @@ export function getStorageConfig() {
   };
 }
 
+/* Default template names approved in Meta Business Settings → WhatsApp →
+   Message templates. Env vars override them when the owner names templates
+   differently; the parameters each template takes are fixed in
+   _lib/whatsapp.mjs (see docs/whatsapp.md for the exact copy to approve). */
+export const WHATSAPP_DEFAULT_TEMPLATES = {
+  bookingCreated: "booking_created",
+  paymentConfirmed: "payment_confirmed",
+  bookingCancelled: "booking_cancelled",
+};
+
+/* WhatsApp Cloud API settings. Only the verify token is needed to pass Meta's
+   webhook check; sending additionally needs a permanent access token and the
+   phone-number ID from the Meta app. Everything WhatsApp stays unset (and
+   sending stays a quiet no-op) until the owner fills these in Netlify. */
+export function getWhatsAppConfig(env = process.env) {
+  const verifyToken = env.WHATSAPP_VERIFY_TOKEN || "";
+  const accessToken = env.WHATSAPP_ACCESS_TOKEN || env.WHATSAPP_TOKEN || "";
+  const phoneNumberId = env.WHATSAPP_PHONE_NUMBER_ID || "";
+  return {
+    verifyToken,
+    appSecret: env.WHATSAPP_APP_SECRET || "",
+    accessToken,
+    phoneNumberId,
+    businessAccountId: env.WHATSAPP_BUSINESS_ACCOUNT_ID || "",
+    apiVersion: env.WHATSAPP_GRAPH_API_VERSION || env.WHATSAPP_API_VERSION || "v23.0",
+    ownerPhone: env.WHATSAPP_OWNER_PHONE || env.WHATSAPP_OWNER_NUMBER || "",
+    templateLanguage: env.WHATSAPP_TEMPLATE_LANGUAGE || "en_US",
+    templates: {
+      bookingCreated: env.WHATSAPP_TEMPLATE_BOOKING_CREATED || WHATSAPP_DEFAULT_TEMPLATES.bookingCreated,
+      paymentConfirmed: env.WHATSAPP_TEMPLATE_PAYMENT_CONFIRMED || WHATSAPP_DEFAULT_TEMPLATES.paymentConfirmed,
+      bookingCancelled: env.WHATSAPP_TEMPLATE_BOOKING_CANCELLED || WHATSAPP_DEFAULT_TEMPLATES.bookingCancelled,
+    },
+    webhookConfigured: Boolean(verifyToken),
+    messagingConfigured: Boolean(accessToken && phoneNumberId),
+  };
+}
+
 export function json(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
     status,
