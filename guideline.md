@@ -191,9 +191,10 @@ business number:
 | `WHATSAPP_APP_SECRET` | Signs webhook POSTs (`X-Hub-Signature-256`) so we can trust they really came from Meta | Meta app → Settings → Basic → App secret |
 | `WHATSAPP_BUSINESS_ACCOUNT_ID` | Optional: the WhatsApp Business account (WABA) ID | Meta Business Settings |
 
-Callback URL in Meta: `https://mosphat.netlify.app/api/whatsapp/webhook`
-(move to `mosphat.com.ng` after §5, same token). Subscribe to the `messages`
-field. Incoming events are logged to the activity log.
+Callback URL in Meta: `https://mosphat.com.ng/api/whatsapp/webhook`
+(the same path works on the `netlify.app` host too; token unchanged).
+Subscribe to the `messages` field. Incoming events are logged to the
+activity log.
 
 **Sending (cloud API)** — needs, in addition:
 
