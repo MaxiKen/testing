@@ -15,13 +15,11 @@ In **Meta for Developers → your app → WhatsApp → Configuration → Webhook
 | **Callback URL** | `https://mosphat.com.ng/api/whatsapp/webhook` |
 | **Verify token** | `PASTE_YOUR_VERIFY_TOKEN_HERE` |
 
-`mosphat.com.ng` is the site's domain (see `docs/custom-domain.md` for the
-WhoGoHost DNS + Netlify steps). Meta must be able to reach the callback over
-HTTPS, so paste this URL only once the domain is connected in Netlify and
-its TLS certificate is issued; until then the identical path on the Netlify
-domain (`https://mosphat.netlify.app/api/whatsapp/webhook`) works with the
-same token — switch Meta to the `.com.ng` URL (Verify and save again) as
-soon as the domain is live.
+`mosphat.com.ng` is the site's domain and is live over HTTPS (see
+`docs/custom-domain.md` for the WhoGoHost DNS + Netlify steps), so Meta
+uses the `.com.ng` callback above (Verify and save). The identical path on
+the Netlify domain (`https://mosphat.netlify.app/api/whatsapp/webhook`)
+also answers with the same token as a fallback.
 
 The verify token only works if the **same token** is also set on the server
 as `WHATSAPP_VERIFY_TOKEN` in Netlify (Step 2 below). Meta sends it back on
