@@ -43,7 +43,7 @@ committed to Git — Netlify's secret scanner will block the deploy if they are)
 | **Neon Auth** | Guest/admin sign-up, sign-in, passwords, sessions | `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL` | Neon Auth project settings → Netlify env |
 | **Paystack** | Card/bank/USSD payments | `PAYSTACK_SECRET_KEY` | Paystack dashboard → Settings → API keys → Netlify env |
 | **Meta WhatsApp** | WhatsApp messages to guests + incoming-message webhook | `WHATSAPP_*` (see §9) | Meta app + Netlify env (must match) |
-| **Brevo** | Email notifications + OTP-by-email | `BREVO_API_KEY`, sender | Brevo dashboard → SMTP & API → Netlify env (**placeholder today**) |
+| **Brevo** | Email notifications + OTP-by-email | `BREVO_API_KEY`, sender | Brevo dashboard → SMTP & API → Netlify env (**live**) |
 | **Neon Object Storage** | Apartment photos/videos | `NEON_AWS_*` | Neon storage settings → Netlify env |
 
 **Not secrets, but editable data:** the business WhatsApp number guests see,
@@ -222,16 +222,17 @@ Template names can be overridden per env var (`WHATSAPP_TEMPLATE_BOOKING_CREATED
 
 ---
 
-## 10. Brevo — email (placeholder today)
+## 10. Brevo — email (live)
 
 - Env vars: **`BREVO_API_KEY`** (Brevo → SMTP & API → API Keys),
   **`BREVO_SENDER_EMAIL`** (must be a *verified sender* in Brevo; defaults to
   the published site email), **`BREVO_SENDER_NAME`** (optional).
 - Used for email-channel guests: booking/payment/stay emails identical in
   content to the WhatsApp versions, plus OTP-by-email.
-- **Status: not connected yet.** With no key set, email sends are quiet
-  no-ops and `/api/health` shows `email.configured: false`. Guests default to
-  WhatsApp. Connect steps: `docs/notifications.md`.
+- **Status: connected.** `BREVO_API_KEY` is set in Netlify (never in the
+  repo) and `/api/health` shows `email.configured: true`. Email sends
+  still need the sender verified in Brevo; with no key set they are quiet
+  no-ops. Guests default to WhatsApp. Steps: `docs/notifications.md`.
 
 ## 11. OTP signing key
 
@@ -378,7 +379,7 @@ repo carries names only, in `.env.example`.
 | `WHATSAPP_TEMPLATE_*` (7) | Meta | Approved template names | Sending (**pending approval**) |
 | `WHATSAPP_TEMPLATE_LANGUAGE` | Meta | Template language (`en_US`) | Optional |
 | `WHATSAPP_OWNER_PHONE` | Meta | Fallback owner-alert number | Optional (Site Settings wins) |
-| `BREVO_API_KEY` | Brevo | Email sending + OTP-by-email | Email (**placeholder**) |
+| `BREVO_API_KEY` | Brevo | Email sending + OTP-by-email | Email (**live**) |
 | `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` | Brevo | Verified sender identity | Email |
 | `OTP_SIGNING_KEY` | — | Hashes OTP codes before storage (`getOtpKey`) | OTP signing |
 | `NEON_AWS_ACCESS_KEY_ID`, `NEON_AWS_SECRET_ACCESS_KEY`, `NEON_AWS_REGION`, `NEON_AWS_ENDPOINT_URL_S3`, `NEON_STORAGE_BUCKET` | Neon Storage | Media uploads (`upload.mjs`) | Photos/videos |
@@ -417,7 +418,8 @@ profile present-stay card · activity log · admin dashboard.
    callbacks to the new domain.
 2. WhatsApp sending: permanent access token + phone number ID in Netlify and
    the 7 templates approved in Meta (§9) — then `messagingConfigured: true`.
-3. Brevo: API key + verified sender (§10) — then `email.configured: true`.
+3. Brevo: confirm the sender address is verified in Brevo (§10), or sends
+   will be rejected.
 4. Set `OTP_SIGNING_KEY` in Netlify (§11).
 5. Optional: create `hello@mosphat.com.ng` mailbox; switch public email +
    Brevo sender to it.

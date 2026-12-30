@@ -50,7 +50,7 @@ If the channel isn't configured yet, requesting a code answers **503** with
 a friendly "message us and we'll verify manually" note — the UI shows that
 instead of pretending a code is on its way.
 
-## Connect Brevo (email) — placeholder today
+## Connect Brevo (email)
 
 1. Brevo account → **SMTP & API → API Keys** → create an API key (a long
    string — treat it like a password, server-side only).
