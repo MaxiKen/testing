@@ -53,11 +53,12 @@
         <p class="field-note small muted" id="edit-id-hint">Pick one ID — NIN, voter's card or passport. We'll only check its format.</p>
         <p class="field-error" id="edit-id-error"></p>
       </div>
-      <div class="field full"><label for="edit-notification">Booking updates by</label>
-        <select id="edit-notification">
-          <option value="whatsapp">WhatsApp</option>
-          <option value="email">Email</option>
-        </select>
+      <div class="field full"><span class="field-label" id="edit-notif-label">Booking updates by</span>
+        <div class="choice-pills" role="radiogroup" aria-labelledby="edit-notif-label">
+          <label class="choice-pill"><input type="radio" name="edit-notification" value="whatsapp" checked><span>WhatsApp <span class="pill-badge">Recommended</span></span></label>
+          <label class="choice-pill"><input type="radio" name="edit-notification" value="email"><span>Email</span></label>
+        </div>
+        <p class="field-note small muted" id="edit-notif-hint">Recommended — booking updates, payment confirmation and stay messages arrive instantly on WhatsApp.</p>
         <p class="field-note small muted" id="edit-verified-note"></p>
         <p class="field-error" id="edit-notif-error"></p>
       </div>

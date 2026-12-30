@@ -1,4 +1,4 @@
-import{d as o}from"./chunk-AKYX432G.js";var E='button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';function g({title:m,message:b,confirmText:p="Confirm",cancelText:y="Cancel"}){return new Promise(v=>{let a=document.activeElement,t=document.createElement("div");t.className="modal-backdrop",t.innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+import{d as o}from"./chunk-WWOLEYUC.js";var E='button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';function g({title:m,message:b,confirmText:p="Confirm",cancelText:y="Cancel"}){return new Promise(v=>{let a=document.activeElement,t=document.createElement("div");t.className="modal-backdrop",t.innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
       <h3 id="modal-title">${o(m)}</h3><p>${o(b)}</p>
       <div class="modal-actions">
         <button class="btn btn-outline" data-cancel>${o(y)}</button>

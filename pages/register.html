@@ -54,12 +54,12 @@
         <p class="field-note small muted" id="reg-id-hint">11 digits only, e.g. 12345678901 — on your NIMC slip or card. No spaces or letters.</p>
         <p class="field-error" id="reg-id-error"></p>
       </div>
-      <div class="field full"><label for="reg-notification">Booking updates by</label>
-        <select id="reg-notification">
-          <option value="whatsapp">WhatsApp</option>
-          <option value="email">Email</option>
-        </select>
-        <p class="field-note small muted">We'll send a short verification code to that contact to prove it's yours. You can change this anytime in your profile.</p>
+      <div class="field full"><span class="field-label" id="reg-notif-label">Booking updates by</span>
+        <div class="choice-pills" role="radiogroup" aria-labelledby="reg-notif-label">
+          <label class="choice-pill"><input type="radio" name="reg-notification" value="whatsapp" checked><span>WhatsApp <span class="pill-badge">Recommended</span></span></label>
+          <label class="choice-pill"><input type="radio" name="reg-notification" value="email"><span>Email</span></label>
+        </div>
+        <p class="field-note small muted" id="reg-notif-hint">Recommended — booking updates, payment confirmation and stay messages arrive instantly on WhatsApp. We'll send a short verification code there to prove it's yours.</p>
         <p class="field-error" id="reg-notif-error"></p>
       </div>
       <div class="field full"><label for="reg-password">Password</label><input id="reg-password" type="password" autocomplete="new-password"><p class="field-note small muted">At least 8 characters. Tap the eye to check what you typed.</p><p class="field-error"></p></div>

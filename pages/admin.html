@@ -292,6 +292,21 @@
           </div>
         </div>
         <div class="admin-card">
+          <h2>Booking Messages</h2>
+          <p class="small" style="margin-bottom:1rem">Reference for how booking updates reach guests. Each guest chooses WhatsApp or Email (in their profile, or at booking); the setting below is only the starting default for new guests.</p>
+          <div class="admin-form-grid">
+            <label>Default channel for new guests
+              <select id="set-default-channel">
+                <option value="whatsapp">WhatsApp (recommended)</option>
+                <option value="email">Email</option>
+              </select>
+              <span class="small muted" style="display:block;margin-top:.35rem;font-weight:400">WhatsApp is better: messages arrive instantly and reliably. Email may be sent to spam/junk folders — guests who choose Email are warned to check there.</span>
+            </label>
+          </div>
+          <div id="booking-messages-status" class="small" style="margin-top:1rem"></div>
+          <p class="small" style="margin-top:1rem"><strong>What guests receive:</strong> booking reserved · payment confirmed · booking cancelled · welcome on check-in day (from 2:00 PM) · a comfort check-in each day of the stay · thank-you on check-out day (by 12:00 PM) · and a one-time verification code when they verify their phone or email (once verified, that contact never needs verifying again).</p>
+        </div>
+        <div class="admin-card">
           <h2>Site Theme Colors</h2>
           <p class="small" style="margin-bottom:1rem">Changes apply live across the entire website via CSS variables.</p>
           <div class="admin-form-grid">

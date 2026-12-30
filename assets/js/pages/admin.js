@@ -859,6 +859,26 @@ function renderSettings() {
   qs("#hero-main").value = s.heroImages?.main || "";
   qs("#hero-top").value = s.heroImages?.top || "";
   qs("#hero-bottom").value = s.heroImages?.bottom || "";
+  const defaultChannel = qs("#set-default-channel");
+  if (defaultChannel) defaultChannel.value = s.defaultNotificationChannel === "email" ? "email" : "whatsapp";
+  loadBookingMessageStatus();
+}
+
+/* Live channel status for the Booking Messages reference card, from
+   /api/health flags (values are never exposed). */
+async function loadBookingMessageStatus() {
+  const slot = qs("#booking-messages-status");
+  if (!slot) return;
+  try {
+    const res = await ApiService.health();
+    const waOn = Boolean(res?.services?.whatsapp?.messagingConfigured);
+    const emOn = Boolean(res?.services?.email?.configured);
+    slot.innerHTML = `<strong>Channels right now:</strong> WhatsApp sending ${waOn ? "<strong>on</strong>" : "<strong>off</strong>"} · Email ${emOn ? "<strong>on</strong>" : "<strong>off</strong>"}.`
+      + (waOn ? "" : "<br>WhatsApp is off until the permanent access token + phone number ID are set in Environment variables and the message templates are approved in Meta.")
+      + (emOn ? "" : "<br>Email is off until the Brevo API key is set in Environment variables. Until then, guests who chose Email receive no messages (WhatsApp guests are unaffected).");
+  } catch {
+    slot.textContent = "";
+  }
 }
 
 async function loadAllData() {
@@ -1168,6 +1188,7 @@ function bindEvents() {
         address: qs("#set-address").value.trim(),
         instagramHandle: qs("#set-ig").value.trim(),
         mapsUrl: qs("#set-maps").value.trim(),
+        defaultNotificationChannel: qs("#set-default-channel")?.value === "email" ? "email" : "whatsapp",
         colors: {
           primary: qs("#col-primary").value,
           primaryDark: qs("#col-primary-dark").value,

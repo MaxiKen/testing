@@ -1,5 +1,5 @@
 import { qs, qsa, escapeHtml, getParam, pageUrl, assetUrl, todayISO, nightsBetween } from "../utils/helpers.js";
-import { CONFIG } from "../config.js";
+import { CONFIG, onSettingsChanged } from "../config.js";
 import { ApartmentService } from "../services/apartment-service.js";
 import { AvailabilityService } from "../services/availability-service.js";
 import { ApiService } from "../services/api-service.js";
@@ -7,7 +7,7 @@ import { StorageService } from "../services/storage-service.js";
 import { SessionService } from "../services/session-service.js";
 import { formatPrice, formatDate, formatDateTime, plural } from "../utils/formatters.js";
 import { isEmail, isRequired, setFieldError } from "../utils/validators.js";
-import { initPhoneInput, initGovId, readPhone, readGovId, prefillPhone, prefillGovId } from "../components/phone-input.js";
+import { initPhoneInput, initGovId, initChannelPills, readPhone, readGovId, prefillPhone, prefillGovId } from "../components/phone-input.js";
 import { toast } from "../components/notifications.js";
 import { apartmentsReady } from "../data/apartments.js";
 import { showError } from "../components/data-state.js";
@@ -77,7 +77,11 @@ if (form) {
     };
     guestPhoneInput?.addEventListener("input", guestPreview);
     guestPhoneSelect?.addEventListener("change", guestPreview);
-    const readGuestPreference = () => qs("#guest-notification")?.value || "whatsapp";
+    const guestChannel = initChannelPills({
+      radios: qsa('input[name="guest-notification"]'),
+      hint: qs("#guest-notif-hint"),
+    });
+    const readGuestPreference = guestChannel.read;
 
     const profile = StorageService.getProfile();
     if (profile) {
@@ -86,10 +90,14 @@ if (form) {
       qs("#guest-email").value = profile.email || "";
       prefillPhone(guestPhoneSelect, guestPhoneInput, { phone: profile.phone || "", country: profile.country || "Nigeria" });
       prefillGovId(guestIdSelect, qs("#guest-id-number"), { idType: profile.idType || "", idNumber: profile.idNumber || "" });
-      const pref = profile.notificationPreference === "email" ? "email" : "whatsapp";
-      const notifSelect = qs("#guest-notification");
-      if (notifSelect) notifSelect.value = pref;
+      if (profile.notificationPreference === "email" || profile.notificationPreference === "whatsapp") {
+        guestChannel.setValue(profile.notificationPreference);
+      }
       guestPreview();
+    }
+    /* No saved preference? Follow the admin's default channel until touched. */
+    if (!profile?.notificationPreference) {
+      onSettingsChanged((cfg) => guestChannel.applyDefault(cfg.defaultNotificationChannel));
     }
 
     const current = () => ApartmentService.getBySlug(select.value) || apartments[0];
