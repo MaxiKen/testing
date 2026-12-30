@@ -144,3 +144,42 @@ export function prefillGovId(select, input, { idType = "", idNumber = "" } = {})
   if (select && idType && GOV_ID_KEYS.includes(idType)) select.value = idType;
   if (input) input.value = idNumber || "";
 }
+
+/* Notification channel picker: two compact pills (WhatsApp / Email) with a
+   one-line hint that explains the trade-off — WhatsApp is recommended
+   because email can be filtered into spam or junk folders. The admin-chosen
+   default (Site Settings → Booking messages) pre-selects until the guest
+   touches the pills themselves. */
+export const CHANNEL_HINTS = {
+  whatsapp: "Recommended — booking updates, payment confirmation and stay messages arrive instantly on WhatsApp.",
+  email: "Heads up: email can be filtered into spam or junk. If a code or message doesn't arrive, check there first.",
+};
+
+export function channelHintText(value) {
+  return CHANNEL_HINTS[value === "email" ? "email" : "whatsapp"];
+}
+
+export function initChannelPills({ radios = [], hint, onChange } = {}) {
+  const state = { touched: false };
+  const read = () => radios.find(r => r.checked)?.value || "whatsapp";
+  const refresh = () => {
+    if (hint) hint.textContent = channelHintText(read());
+    if (onChange) onChange(read());
+  };
+  const setValue = (value) => {
+    const v = value === "email" ? "email" : "whatsapp";
+    radios.forEach(r => { r.checked = r.value === v; });
+    refresh();
+  };
+  radios.forEach(r => r.addEventListener("change", () => {
+    state.touched = true;
+    refresh();
+  }));
+  refresh();
+  return {
+    read,
+    setValue,
+    applyDefault: (value) => { if (!state.touched) setValue(value); },
+    isTouched: () => state.touched,
+  };
+}

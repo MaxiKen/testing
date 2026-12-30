@@ -33,6 +33,9 @@ const FALLBACK = {
   socials: { instagram: "https://www.instagram.com/mosphatluxuryapartment/", facebook: "", x: "", tiktok: "" },
   currency: "NGN",
   currencySymbol: "₦",
+  /* Admin-chosen default channel for new guests (Site Settings → Booking
+     messages). WhatsApp is the recommended default. */
+  defaultNotificationChannel: "whatsapp",
   locale: "en-NG",
   country: "Nigeria",
   pageSize: 9,
@@ -52,7 +55,7 @@ try {
   console.warn("data/site.json unavailable — using built-in defaults.", err);
 }
 
-const CONTACT_KEYS = ["businessName", "phone", "email", "whatsapp", "address", "mapsUrl", "instagramHandle"];
+const CONTACT_KEYS = ["businessName", "phone", "email", "whatsapp", "address", "mapsUrl", "instagramHandle", "defaultNotificationChannel"];
 
 /* CONFIG is a single object that is updated in place, so modules that captured
    it (header, footer, booking…) always read the freshest values. */

@@ -5,8 +5,8 @@ import { ApartmentService } from "../services/apartment-service.js";
 import { propertyGridHTML } from "../components/property-card.js";
 import { formatPrice, formatDate, formatDateTime, plural } from "../utils/formatters.js";
 import { isEmail, isRequired, setFieldError } from "../utils/validators.js";
-import { initPhoneInput, initGovId, readPhone, readGovId, prefillPhone, prefillGovId } from "../components/phone-input.js";
-import { CONFIG } from "../config.js";
+import { initPhoneInput, initGovId, initChannelPills, readPhone, readGovId, prefillPhone, prefillGovId } from "../components/phone-input.js";
+import { CONFIG, onSettingsChanged } from "../config.js";
 import { toast } from "../components/notifications.js";
 import { confirmModal } from "../components/modal.js";
 import { installAppCardHTML, initInstallAppCard } from "../components/install-app.js";
@@ -54,7 +54,13 @@ if (registerForm) {
   initPhoneInput({ select: regPhoneSelect, input: regPhoneInput, hint: regPhoneHint });
   const regIdSelect = qs("#reg-id-type");
   initGovId({ select: regIdSelect, input: qs("#reg-id-number"), hint: qs("#reg-id-hint") });
-  const readPreference = () => qs("#reg-notification")?.value || "whatsapp";
+  const regChannel = initChannelPills({
+    radios: qsa('input[name="reg-notification"]'),
+    hint: qs("#reg-notif-hint"),
+  });
+  const readPreference = regChannel.read;
+  /* Pre-select the admin's default channel until the guest chooses. */
+  onSettingsChanged((cfg) => regChannel.applyDefault(cfg.defaultNotificationChannel));
 
   /* Live normalisation preview: 0810… shows as +234810… the moment it parses. */
   const regPreview = () => {
@@ -358,21 +364,32 @@ if (editForm) {
   qs("#edit-email").value = profile.email || "";
   prefillPhone(editPhoneSelect, editPhoneInput, { phone: profile.phone || "", country: profile.country || "Nigeria" });
   prefillGovId(editIdSelect, qs("#edit-id-number"), { idType: profile.idType || "", idNumber: profile.idNumber || "" });
-  const editPreference = profile.notificationPreference === "email" ? "email" : "whatsapp";
-  const editNotifSelect = qs("#edit-notification");
-  if (editNotifSelect) editNotifSelect.value = editPreference;
+  const editPreference = profile.notificationPreference === "email" ? "email"
+    : profile.notificationPreference === "whatsapp" ? "whatsapp"
+      : (CONFIG.defaultNotificationChannel === "email" ? "email" : "whatsapp");
 
   const verifiedNote = qs("#edit-verified-note");
+  const editChannelRadios = qsa('input[name="edit-notification"]');
+  const readEditChannel = () => editChannelRadios.find(r => r.checked)?.value || "whatsapp";
   const refreshVerifiedNote = () => {
     if (!verifiedNote) return;
-    const pref = editNotifSelect?.value || "whatsapp";
+    const pref = readEditChannel();
     const verified = pref === "email" ? profile.emailVerified : profile.phoneVerified;
     verifiedNote.textContent = verified
-      ? `Your ${pref === "email" ? "email" : "phone"} is verified.`
-      : `Your ${pref === "email" ? "email" : "phone"} isn't verified yet — send a code below after saving.`;
+      ? `Your ${pref === "email" ? "email" : "phone"} is verified ✓ — you only verify once. We'll ask again only if you change it.`
+      : `Your ${pref === "email" ? "email" : "phone"} isn't verified yet — send a code below after saving. Once verified, you won't need to do it again.`;
   };
+  const editChannel = initChannelPills({
+    radios: editChannelRadios,
+    hint: qs("#edit-notif-hint"),
+    onChange: refreshVerifiedNote,
+  });
+  editChannel.setValue(editPreference);
   refreshVerifiedNote();
-  editNotifSelect?.addEventListener("change", refreshVerifiedNote);
+  /* No saved preference yet? Follow the admin's default when settings land. */
+  if (!profile.notificationPreference) {
+    onSettingsChanged((cfg) => editChannel.applyDefault(cfg.defaultNotificationChannel));
+  }
 
   const editPreview = () => {
     const parsed = readPhone(editPhoneSelect, editPhoneInput);
@@ -389,7 +406,7 @@ if (editForm) {
 
   /* OTP: works on the saved profile, so save first, then send/verify. */
   const editOtpStatus = qs("#edit-otp-status");
-  const editOtpChannel = () => editNotifSelect?.value || "whatsapp";
+  const editOtpChannel = () => editChannel.read();
   qs("#edit-otp-send")?.addEventListener("click", async () => {
     const channel = editOtpChannel();
     if (editOtpStatus) editOtpStatus.textContent = "Sending…";

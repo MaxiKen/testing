@@ -136,7 +136,7 @@ Full step-by-step with troubleshooting: `docs/custom-domain.md`.
 | `user_profiles` | One row per account: name, phone (E.164), country, notification preference (`whatsapp`/`email`), `phone_verified_at`/`email_verified_at`, ID type+number, role | `_lib/auth.mjs` |
 | `otp_challenges` | Verification codes — **only a hash** of each code, expiry, attempts | `otp.mjs` |
 | `stay_notifications` | One row per booking/day/message already sent (dedupe for the daily scheduler) | `_lib/notifications.mjs` |
-| `site_settings` | The admin-editable settings JSON (WhatsApp number, email, address, socials, promo) — §13 | `site-settings.mjs` |
+| `site_settings` | The admin-editable settings JSON (WhatsApp number, email, address, socials, promo, default notification channel) — §13 | `site-settings.mjs` |
 | `apartments` | Apartment listings (JSON `data` column + price/guests columns) | `apartments.mjs` |
 | `activity_log` | Everything that happened (bookings, logins, webhook events…) for Admin → Activity | `_lib/activity.mjs` |
 | `reviews`, `locations`, `newsletter_subscribers` | Site content/features | respective functions |
@@ -302,8 +302,12 @@ Immigration would need a provider later.
 ## 15. Notifications & OTP — the messaging rules
 
 - Each guest has ONE preferred channel (`user_profiles.notification_preference`:
-  `whatsapp` | `email`, default WhatsApp), chosen at registration, changeable
-  in Edit Profile, and also settable per-booking (saved back to the profile).
+  `whatsapp` | `email`), chosen at registration — starting from the admin
+  default in Site Settings → Booking messages (`defaultNotificationChannel`;
+  WhatsApp is recommended there because email can land in spam/junk) —
+  changeable in Edit Profile, and also settable per-booking (saved back to
+  the profile). Verification is once per contact: changing the phone number
+  itself re-opens phone verification.
 - Routing lives in `netlify/functions/_lib/notifications.mjs`: events →
   WhatsApp templates first (plain text fallback) or Brevo email, whichever
   channel the guest picked. Owner alert copies go to the Site Settings number.

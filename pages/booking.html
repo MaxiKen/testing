@@ -76,11 +76,12 @@
             <p class="field-note small muted" id="guest-id-hint">11 digits only, e.g. 12345678901 — on your NIMC slip or card. No spaces or letters.</p>
             <p class="field-error" id="guest-id-error"></p>
           </div>
-          <div class="field full"><label for="guest-notification">Booking updates by</label>
-            <select id="guest-notification">
-              <option value="whatsapp">WhatsApp</option>
-              <option value="email">Email</option>
-            </select>
+          <div class="field full"><span class="field-label" id="guest-notif-label">Booking updates by</span>
+            <div class="choice-pills" role="radiogroup" aria-labelledby="guest-notif-label">
+              <label class="choice-pill"><input type="radio" name="guest-notification" value="whatsapp" checked><span>WhatsApp <span class="pill-badge">Recommended</span></span></label>
+              <label class="choice-pill"><input type="radio" name="guest-notification" value="email"><span>Email</span></label>
+            </div>
+            <p class="field-note small muted" id="guest-notif-hint">Recommended — booking updates, payment confirmation and stay messages arrive instantly on WhatsApp.</p>
             <p class="field-error" id="guest-notif-error"></p>
           </div>
         </div>
