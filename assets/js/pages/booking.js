@@ -7,7 +7,7 @@ import { StorageService } from "../services/storage-service.js";
 import { SessionService } from "../services/session-service.js";
 import { formatPrice, formatDate, formatDateTime, plural } from "../utils/formatters.js";
 import { isEmail, isRequired, setFieldError } from "../utils/validators.js";
-import { initPhoneInput, initGovId, initChannelPills, readPhone, readGovId, prefillPhone, prefillGovId } from "../components/phone-input.js";
+import { initPhoneInput, initGovId, initChannelPills, readPhone, readGovId, prefillPhone } from "../components/phone-input.js";
 import { toast } from "../components/notifications.js";
 import { apartmentsReady } from "../data/apartments.js";
 import { showError } from "../components/data-state.js";
@@ -77,19 +77,111 @@ if (form) {
     };
     guestPhoneInput?.addEventListener("input", guestPreview);
     guestPhoneSelect?.addEventListener("change", guestPreview);
+    /* ID & verification (step 3): confirm ownership of the chosen contact
+       with a 6-digit code. Verification is once per contact — if the profile
+       already shows this channel verified, the badge says so and no code is
+       asked for. Codes need a signed-in account (the destination comes from
+       the profile), so guests see a note instead; their account is created
+       at payment and they confirm on their next booking. Declared before the
+       channel pills initialise because their onChange fires immediately. */
+    const bkOtpStatus = qs("#bk-otp-status");
+    const bkOtpVerifiedBox = qs("#bk-otp-verified");
+    const bkOtpBox = qs("#bk-otp-box");
+    const bkGuestNote = qs("#bk-guest-verify-note");
+    let bkVerifiedHere = false;
+    const bkPreferenceNow = () => qsa('input[name="guest-notification"]').find(r => r.checked)?.value || "whatsapp";
+    function bkContactVerified() {
+      if (bkVerifiedHere) return true;
+      const p = StorageService.getProfile() || {};
+      return bkPreferenceNow() === "email" ? Boolean(p.emailVerified) : Boolean(p.phoneVerified);
+    }
+    function refreshBkOtp() {
+      const signedIn = SessionService.isSignedIn();
+      const verified = bkContactVerified();
+      if (bkOtpVerifiedBox) {
+        bkOtpVerifiedBox.hidden = !verified;
+        const ch = bkOtpVerifiedBox.querySelector("#bk-otp-verified-channel");
+        if (ch) ch.textContent = bkPreferenceNow() === "email" ? "email" : "phone number";
+      }
+      if (bkOtpBox) bkOtpBox.hidden = !signedIn || verified;
+      if (bkGuestNote) bkGuestNote.hidden = signedIn || verified;
+      if (bkOtpStatus && signedIn && !verified) {
+        bkOtpStatus.textContent = bkPreferenceNow() === "email"
+          ? "We'll send a 6-digit code to your account email to confirm it's yours."
+          : "We'll send a 6-digit WhatsApp code to your number to confirm it's yours.";
+      }
+    }
+    qs("#bk-otp-send")?.addEventListener("click", async () => {
+      const channel = bkPreferenceNow();
+      if (!bkOtpStatus) return;
+      bkOtpStatus.textContent = "Sending…";
+      try {
+        /* WhatsApp codes go to the profile number. If this booking is the
+           first time the guest adds one, save it to the profile first so
+           the code goes to the number they just typed. */
+        if (channel === "whatsapp" && SessionService.isSignedIn()) {
+          const parsedNow = readPhone(guestPhoneSelect, guestPhoneInput);
+          if (!parsedNow.valid) {
+            bkOtpStatus.textContent = parsedNow.error || "Add a valid phone number above first.";
+            return;
+          }
+          if (parsedNow.e164 !== (StorageService.getProfile()?.phone || "")) {
+            const saved = await ApiService.saveMyProfile({
+              phone: parsedNow.e164, country: parsedNow.countryName, phoneDialCode: parsedNow.dialCode,
+            });
+            if (saved.user) SessionService.setUser(saved.user);
+          }
+        }
+        const res = await ApiService.requestOtp({ channel });
+        bkOtpStatus.textContent = `Code sent to ${res.destinationMasked || "your contact"} — expires in ${res.expiresInMinutes || 10} minutes.`;
+      } catch (err) {
+        bkOtpStatus.textContent = err.message || "We could not send the code yet — you can continue this booking and we'll check again next time.";
+      }
+    });
+    qs("#bk-otp-verify")?.addEventListener("click", async () => {
+      const code = qs("#bk-otp-code")?.value.trim() || "";
+      const errEl = qs("#bk-otp-error");
+      if (!/^\d{6}$/.test(code)) { if (errEl) errEl.textContent = "Enter the 6-digit code we sent you."; return; }
+      if (errEl) errEl.textContent = "";
+      try {
+        const { user } = await ApiService.verifyOtp({ channel: bkPreferenceNow(), code });
+        if (user) SessionService.setUser(user);
+        bkVerifiedHere = true;
+        refreshBkOtp();
+        toast("Contact verified.");
+      } catch (err) {
+        if (errEl) errEl.textContent = err.message || "That code doesn't match. Check it and try again.";
+      }
+    });
+    refreshBkOtp();
+
     const guestChannel = initChannelPills({
       radios: qsa('input[name="guest-notification"]'),
       hint: qs("#guest-notif-hint"),
+      onChange: () => refreshBkOtp(),
     });
     const readGuestPreference = guestChannel.read;
 
     const profile = StorageService.getProfile();
-    if (profile) {
+    if (profile?.email) {
+      /* Guest details come from the profile and are locked during booking;
+         the note on step 2 points at Edit profile. Step-3 contact details
+         follow the same rule — shown from the profile, with the phone
+         editable only when the profile has none yet. The government ID is
+         never prefilled: it is entered fresh on step 3 and recorded only
+         on the booking itself. */
       qs("#guest-first").value = profile.firstName || "";
       qs("#guest-last").value = profile.lastName || "";
+      qs("#guest-first").readOnly = true;
+      qs("#guest-last").readOnly = true;
+      qs("#guest-profile-note").hidden = false;
       qs("#guest-email").value = profile.email || "";
+      qs("#guest-email").readOnly = true;
       prefillPhone(guestPhoneSelect, guestPhoneInput, { phone: profile.phone || "", country: profile.country || "Nigeria" });
-      prefillGovId(guestIdSelect, qs("#guest-id-number"), { idType: profile.idType || "", idNumber: profile.idNumber || "" });
+      if (profile.phone) {
+        guestPhoneInput.readOnly = true;
+        guestPhoneSelect.disabled = true;
+      }
       if (profile.notificationPreference === "email" || profile.notificationPreference === "whatsapp") {
         guestChannel.setValue(profile.notificationPreference);
       }
@@ -157,6 +249,7 @@ if (form) {
         }
         accountSlot.innerHTML = `<p class="form-note">Paying as <strong>${escapeHtml(account.email)}</strong>. This booking, its receipt and any refund stay in this account. <a class="text-link" href="${pageUrl("login.html")}">Use a different account</a></p>`;
         renderSummary();
+        refreshBkOtp();
         return;
       }
       /* Keep whatever they have already typed if this runs twice. */
@@ -197,15 +290,12 @@ if (form) {
          through the one service that owns "who is signed in", so the header
          updates without a reload. */
       const parsedForSession = guestPreview();
-      const govIdForSession = readGovId(guestIdSelect, qs("#guest-id-number"));
       SessionService.setUser({
         email: guestEmail,
         name: guestName,
         phone: parsedForSession.valid ? parsedForSession.e164 : qs("#guest-phone").value.trim(),
         country: parsedForSession.countryName,
         notificationPreference: readGuestPreference(),
-        idType: govIdForSession.type,
-        idNumber: govIdForSession.normalized || "",
         role: "guest",
       });
       renderAccount();
@@ -222,9 +312,18 @@ if (form) {
     function showStep(n) {
       step = n;
       qsa(".booking-step").forEach((el, i) => el.classList.toggle("active", i === n - 1));
-      qsa(".step-pill").forEach((el, i) => el.classList.toggle("active", i === n - 1));
+      qsa(".step-pill").forEach((el, i) => {
+        el.classList.toggle("active", i === n - 1);
+        el.classList.toggle("done", i < n - 1);
+      });
+      if (n === 3) refreshBkOtp();
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
+    /* Finished-step headings are clickable to go back and change an answer.
+       Forward jumps stay locked behind each step's own validation. */
+    qsa(".step-pill").forEach((el, i) => {
+      el.addEventListener("click", () => { if (i + 1 < step) showStep(i + 1); });
+    });
     /* Nights the owner blocked or another guest booked come from the server, the
        same data the booking endpoint checks. Ask again before judging, so a tab
        left open for an hour cannot promise a night that has since gone. */
@@ -256,47 +355,64 @@ if (form) {
       let ok = true;
       ok = setFieldError(qs("#guest-first"), isRequired(qs("#guest-first").value) ? "" : "Enter your first name") && ok;
       ok = setFieldError(qs("#guest-last"), isRequired(qs("#guest-last").value) ? "" : "Enter your last name") && ok;
-      ok = setFieldError(qs("#guest-email"), isEmail(qs("#guest-email").value) ? "" : "Enter a valid email address") && ok;
-      const parsed = guestPreview();
-      ok = setFieldError(qs("#guest-phone"), parsed.valid ? "" : parsed.error || "Enter a valid phone number") && ok;
+      return ok;
+    }
+    /* Step 3 judges the ID and the contact booking updates will use: the
+       account email when signed in (otherwise the address typed here, which
+       becomes the account created at payment), and a valid phone number
+       whenever WhatsApp is the chosen channel — or whenever one is given. */
+    function validStep3() {
+      let ok = true;
       const govId = readGovId(guestIdSelect, qs("#guest-id-number"));
       const idErrorEl = qs("#guest-id-error");
       if (idErrorEl) idErrorEl.textContent = govId.valid ? "" : govId.error;
       ok = govId.valid && ok;
+      if (!account) {
+        ok = setFieldError(qs("#guest-email"), isEmail(qs("#guest-email").value) ? "" : "Enter a valid email address") && ok;
+      }
+      const parsed = guestPreview();
+      const phoneRequired = readGuestPreference() === "whatsapp";
+      ok = setFieldError(qs("#guest-phone"), parsed.valid || (!phoneRequired && !guestPhoneInput.value.trim()) ? "" : parsed.error || "Enter a valid phone number") && ok;
       return ok;
     }
     qsa("[data-next]").forEach(b => b.onclick = async () => {
       if (step === 1 && !(await validStep1())) return;
       if (step === 2 && !validStep2()) return;
-      if (step === 2) { /* fill review */
+      if (step === 3 && !validStep3()) return;
+      if (step === 3) { /* fill review */
         const { a, checkIn, checkOut, nights, q } = renderSummary();
         const parsed = readPhone(guestPhoneSelect, guestPhoneInput);
         const govId = readGovId(guestIdSelect, qs("#guest-id-number"));
         const preference = readGuestPreference();
+        const reviewEmail = account?.email || qs("#guest-email").value.trim();
+        const reviewPhone = parsed.valid ? parsed.e164 : (StorageService.getProfile()?.phone || "");
+        const verifiedText = bkContactVerified() ? " · contact verified ✓" : " · contact not verified yet";
         qs("#review-slot").innerHTML = `
           <dl class="kv">
             <dt>Apartment</dt><dd>${escapeHtml(a.name)}, ${escapeHtml(a.neighbourhood)}, ${escapeHtml(a.city)}</dd>
             <dt>Dates</dt><dd>${formatDate(checkIn)} → ${formatDate(checkOut)} (${plural(nights, "night")})</dd>
             <dt>Times</dt><dd>Check-in <strong>from 2:00 PM</strong> · Check-out <strong>by 12:00 PM</strong></dd>
-            <dt>Guest</dt><dd>${escapeHtml(qs("#guest-first").value)} ${escapeHtml(qs("#guest-last").value)} · ${escapeHtml(qs("#guest-email").value)} · ${escapeHtml(parsed.valid ? parsed.e164 : qs("#guest-phone").value)}</dd>
-            <dt>ID</dt><dd>${escapeHtml(govId.label || "Government ID")} on file</dd>
-            <dt>Updates</dt><dd>${preference === "email" ? "By email" : "By WhatsApp"} — booking, payment, check-in, stay and check-out messages</dd>
+            <dt>Guest</dt><dd>${escapeHtml(qs("#guest-first").value)} ${escapeHtml(qs("#guest-last").value)} · ${escapeHtml(reviewEmail)}${reviewPhone ? ` · ${escapeHtml(reviewPhone)}` : ""}</dd>
+            <dt>ID</dt><dd>${escapeHtml(govId.label || "Government ID")} — recorded on this booking only</dd>
+            <dt>Updates</dt><dd>${preference === "email" ? "By email" : "By WhatsApp"}${verifiedText} — booking, payment, check-in, stay and check-out messages</dd>
             <dt>Total</dt><dd><strong>${formatPrice(q.total)}</strong>${q.deposit ? ` + ${formatPrice(q.deposit)} refundable deposit` : ""}</dd>
           </dl>`;
       }
-      showStep(Math.min(step + 1, 3));
+      showStep(Math.min(step + 1, 4));
     });
     qsa("[data-back]").forEach(b => b.onclick = () => showStep(Math.max(step - 1, 1)));
 
     form.addEventListener("submit", async e => {
       e.preventDefault();
-      if (!(await validStep1()) || !validStep2()) { showStep(1); return; }
+      if (!(await validStep1())) { showStep(1); return; }
+      if (!validStep2()) { showStep(2); return; }
+      if (!validStep3()) { showStep(3); return; }
       if (!qs("#agree-terms").checked) { toast("Please agree to the terms to continue."); return; }
       const { a, checkIn, checkOut, nights, q, adults, children } = renderSummary();
       const guestName = `${qs("#guest-first").value.trim()} ${qs("#guest-last").value.trim()}`.trim();
-      const guestEmail = qs("#guest-email").value.trim();
+      const guestEmail = account?.email || qs("#guest-email").value.trim();
       const phoneParsed = guestPreview();
-      const guestPhone = phoneParsed.valid ? phoneParsed.e164 : qs("#guest-phone").value.trim();
+      const guestPhone = phoneParsed.valid ? phoneParsed.e164 : (StorageService.getProfile()?.phone || "");
       const govId = readGovId(guestIdSelect, qs("#guest-id-number"));
       const notificationPreference = readGuestPreference();
       const submitBtn = form.querySelector('button[type="submit"]');

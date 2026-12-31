@@ -99,10 +99,10 @@ export const ApiService = {
     return request("/api/me");
   },
 
-  saveMyProfile({ name, phone, country, phoneDialCode, notificationPreference, idType, idNumber }) {
+  saveMyProfile({ name, phone, country, phoneDialCode, notificationPreference }) {
     return request("/api/me", {
       method: "PATCH",
-      body: JSON.stringify({ name, phone, country, phoneDialCode, notificationPreference, idType, idNumber }),
+      body: JSON.stringify({ name, phone, country, phoneDialCode, notificationPreference }),
     });
   },
 

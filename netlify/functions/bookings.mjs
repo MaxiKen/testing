@@ -324,16 +324,15 @@ export default async (req) => {
         VALUES (${id}, ${reference}, ${apartmentId}, ${guestName}, ${normalizeEmail(guestEmail)}, ${guestPhoneE164}, ${guestId?.type || null}, ${guestId?.number || null}, ${checkIn}, ${checkOut}, ${guestCount}, ${priced.total}, ${notes || null}, ${accountId}, NOW() + (${HOLD_MINUTES} || ' minutes')::interval)
         RETURNING *
       `;
-      /* Keep the guest profile in step with this booking: phone, notification
-         channel and the ID they showed us (best-effort — the booking itself
-         already stands, and edit-profile can complete it later). */
+      /* Keep the guest profile in step with this booking: phone and
+         notification channel (best-effort — the booking itself already
+         stands, and edit-profile can complete it later). The government
+         ID stays on the booking row only; it is never copied here. */
       try {
         await sql`
           UPDATE user_profiles
           SET phone = COALESCE(${guestPhoneE164}, phone),
               notification_preference = COALESCE(${notificationPreference}, notification_preference),
-              id_type = COALESCE(${guestId?.type || null}, id_type),
-              id_number = COALESCE(${guestId?.number || null}, id_number),
               updated_at = NOW()
           WHERE user_id = ${accountId}
         `;

@@ -133,7 +133,7 @@ Full step-by-step with troubleshooting: `docs/custom-domain.md`.
 | Table | Holds | Created by |
 |---|---|---|
 | `bookings` | Every reservation: guest, dates, amount, status, Paystack ref, the one government ID shown (`guest_id_type/number`, admin-only) | `bookings.mjs` |
-| `user_profiles` | One row per account: name, phone (E.164), country, notification preference (`whatsapp`/`email`), `phone_verified_at`/`email_verified_at`, ID type+number, role | `_lib/auth.mjs` |
+| `user_profiles` | One row per account: name, phone (E.164), country, notification preference (`whatsapp`/`email`), `phone_verified_at`/`email_verified_at`, role | `_lib/auth.mjs` |
 | `otp_challenges` | Verification codes — **only a hash** of each code, expiry, attempts | `otp.mjs` |
 | `stay_notifications` | One row per booking/day/message already sent (dedupe for the daily scheduler) | `_lib/notifications.mjs` |
 | `site_settings` | The admin-editable settings JSON (WhatsApp number, email, address, socials, promo, default notification channel) — §13 | `site-settings.mjs` |
@@ -273,13 +273,18 @@ is no hard-coded number to hunt down. Fallback display values live in
 
 ## 14. How a booking flows, end to end
 
-1. Guest picks apartment + dates (check-in **2:00 PM**, check-out **12:00 PM**
-   — stated on the page) → guest details: name, email, phone (country
-   selector, trunk `0` auto-stripped), **one government ID** (NIN / voter's
-   card / passport, format-checked), notification channel (WhatsApp/email).
-2. An account is required: if the guest isn't signed in, the booking form
-   creates the Neon Auth account from the details just typed (or signs them
-   in), then saves phone/ID/preference to their profile.
+1. Four steps: (1) Your stay — apartment + dates (check-in **2:00 PM**,
+   check-out **12:00 PM**, stated on the page); (2) Guest details — first/last
+   name only, read-only from the profile when signed in (changes go through
+   Edit Profile); (3) ID & verification — one government ID (NIN / voter's
+   card / passport, format-checked), notification channel (WhatsApp/email),
+   contact details and the 6-digit OTP confirmation; (4) Review & payment.
+   Finished step headings are clickable to go back.
+2. An account is required to pay: if the guest isn't signed in, the booking
+   form creates the Neon Auth account at payment from the step-3 email (or
+   signs them in), then saves phone/preference to their profile. The ID is
+   stored ONLY on the booking row — never on the profile — and each booking
+   row is the permanent record of exactly what was entered at booking time.
 3. Server validates everything with the *same* shared rules the form uses
    (`shared/validation.mjs`), prices from the apartment row, checks
    blocked/booked nights, creates the booking (`pending`, 20-minute hold),
@@ -304,12 +309,15 @@ Immigration would need a provider later.
 ## 15. Notifications & OTP — the messaging rules
 
 - Each guest has ONE preferred channel (`user_profiles.notification_preference`:
-  `whatsapp` | `email`), chosen at registration — starting from the admin
+  `whatsapp` | `email`), chosen in Edit Profile — starting from the admin
   default in Site Settings → Booking messages (`defaultNotificationChannel`;
-  WhatsApp is recommended there because email can land in spam/junk) —
-  changeable in Edit Profile, and also settable per-booking (saved back to
-  the profile). Verification is once per contact: changing the phone number
-  itself re-opens phone verification.
+  WhatsApp is recommended there because email can land in spam/junk) — and
+  also settable at booking step 3 (saved back to the profile). Registration
+  collects only first name, last name, email and password (twice); the
+  profile then expands to phone/channel, and the profile page shows how
+  much of the record is filled in. Contact verification happens only at
+  booking step 3, once per contact: changing the phone number itself
+  re-opens phone verification.
 - Routing lives in `netlify/functions/_lib/notifications.mjs`: events →
   WhatsApp templates first (plain text fallback) or Brevo email, whichever
   channel the guest picked. Owner alert copies go to the Site Settings number.
