@@ -140,11 +140,6 @@ export function readGovId(select, input) {
   return { type, value, ...checked };
 }
 
-export function prefillGovId(select, input, { idType = "", idNumber = "" } = {}) {
-  if (select && idType && GOV_ID_KEYS.includes(idType)) select.value = idType;
-  if (input) input.value = idNumber || "";
-}
-
 /* Notification channel picker: two compact pills (WhatsApp / Email) with a
    one-line hint that explains the trade-off — WhatsApp is recommended
    because email can be filtered into spam or junk folders. The admin-chosen

@@ -1,7 +1,8 @@
 # Notifications: WhatsApp + Brevo email + OTP verification
 
-Guests pick **how booking updates reach them** — WhatsApp or email — at
-registration (and can change it in Edit Profile). Every booking notification
+Guests pick **how booking updates reach them** — WhatsApp or email — in
+Edit Profile (or at booking step 3). Registration itself asks only for
+first name, last name, email and password (twice). Every booking notification
 then goes to that one channel. Both channels are wired in code with
 **placeholder configuration**: until you set the real values in Netlify,
 sends are quiet no-ops and bookings/payments work exactly as before.
@@ -10,7 +11,7 @@ sends are quiet no-ops and bookings/payments work exactly as before.
 
 | Event | Trigger | WhatsApp | Email (Brevo) |
 |---|---|---|---|
-| Verification code (OTP) | Guest taps "Send code" at registration / Edit Profile | Template `otp_verification` (name, code, minutes), text fallback | "Your Mosphat verification code" |
+| Verification code (OTP) | Guest taps "Send code" at booking step 3 (ID & verification); once per contact | Template `otp_verification` (name, code, minutes), text fallback | "Your Mosphat verification code" |
 | Booking reserved | Booking created (checkout, 20-min hold) | Template `booking_created` | "Mosphat booking … reserved — complete payment" |
 | Payment confirmed | Paystack verified (return or webhook, once) | Template `payment_confirmed` | "Payment confirmed — Mosphat booking …" |
 | Booking cancelled | Guest/admin cancels | Template `booking_cancelled` | "Mosphat booking … cancelled" |
@@ -45,6 +46,10 @@ the claim and retries the next run.
   browser never supplies one.
 - `{ action: "verify", channel, code }` — checks the code timing-safely;
   on success marks `phone_verified_at` / `email_verified_at` on the profile.
+
+The booking page's ID & verification step is the only place codes are
+requested or entered — registration sends none, and Edit Profile shows
+verification status only.
 
 If the channel isn't configured yet, requesting a code answers **503** with
 a friendly "message us and we'll verify manually" note — the UI shows that
@@ -98,9 +103,11 @@ Sending needs (see `docs/whatsapp.md` for the webhook side):
 
 ## Government ID (format-checked only)
 
-Registration, booking and Edit Profile accept exactly **one** of: NIN
+Booking step 3 (ID & verification) asks for exactly **one** of: NIN
 (11 digits), Voter's Card VIN (19 alphanumeric chars, or the last-10 form),
-or International Passport (letter+digits). The browser and server share
+or International Passport (letter+digits). The ID is entered fresh on each
+booking — never prefilled — and stored only on that booking's record; it is
+not saved on the profile, and registration / Edit Profile collect no ID. The browser and server share
 `validateGovId()` in `shared/validation.mjs`, with a sample hint per type.
 This proves the number is **well-formed**, not that it exists —
 confirming against NIMC/INEC/Immigration needs a verification provider

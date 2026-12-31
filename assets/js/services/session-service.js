@@ -71,8 +71,6 @@ function rememberProfile(user) {
     notificationPreference: user?.notificationPreference || "whatsapp",
     phoneVerified: Boolean(user?.phoneVerified),
     emailVerified: Boolean(user?.emailVerified),
-    idType: user?.idType || "",
-    idNumber: user?.idNumber || "",
     role: user?.role || "guest",
   });
   StorageService.setLoggedIn(true);

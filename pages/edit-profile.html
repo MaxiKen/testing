@@ -36,23 +36,12 @@
   <div class="form-card">
     <h1 style="font-size:2rem">Edit profile</h1>
     <form id="edit-profile-form" novalidate style="margin-top:1.4rem"><div class="form-grid">
+      <div class="field full" id="edit-completion"></div>
       <div class="field"><label for="edit-first">First name</label><input id="edit-first" type="text" autocomplete="given-name"><p class="field-error"></p></div>
       <div class="field"><label for="edit-last">Last name</label><input id="edit-last" type="text" autocomplete="family-name"><p class="field-error"></p></div>
       <div class="field"><label for="edit-email">Email</label><input id="edit-email" type="email" autocomplete="email" readonly aria-describedby="edit-email-note"><p class="small muted" id="edit-email-note">Your sign-in email — message us if it needs changing.</p><p class="field-error"></p></div>
       <div class="field"><label for="edit-phone-country">Country</label><select id="edit-phone-country" aria-label="Phone country"></select><p class="field-error"></p></div>
       <div class="field"><label for="edit-phone">Phone number</label><input id="edit-phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="0810 034 6220"><p class="field-note small muted" id="edit-phone-hint">Type the number the way you dial it — we add the country code for you.</p><p class="field-error"></p></div>
-      <div class="field full"><label for="edit-id-type">Government ID <span class="muted small">(pick one)</span></label>
-        <div style="display:flex;gap:.6rem;flex-wrap:wrap">
-          <select id="edit-id-type" aria-label="Government ID type" style="flex:1 1 180px">
-            <option value="nin">NIN</option>
-            <option value="voters_card">Voter's Card</option>
-            <option value="passport">International Passport</option>
-          </select>
-          <input id="edit-id-number" type="text" autocomplete="off" aria-label="Government ID number" style="flex:2 1 200px">
-        </div>
-        <p class="field-note small muted" id="edit-id-hint">Pick one ID — NIN, voter's card or passport. We'll only check its format.</p>
-        <p class="field-error" id="edit-id-error"></p>
-      </div>
       <div class="field full"><span class="field-label" id="edit-notif-label">Booking updates by</span>
         <div class="choice-pills" role="radiogroup" aria-labelledby="edit-notif-label">
           <label class="choice-pill"><input type="radio" name="edit-notification" value="whatsapp" checked><span>WhatsApp <span class="pill-badge">Recommended</span></span></label>
@@ -61,17 +50,6 @@
         <p class="field-note small muted" id="edit-notif-hint">Recommended — booking updates, payment confirmation and stay messages arrive instantly on WhatsApp.</p>
         <p class="field-note small muted" id="edit-verified-note"></p>
         <p class="field-error" id="edit-notif-error"></p>
-      </div>
-    </div>
-    <div id="edit-otp-panel" style="margin-top:1.3rem">
-      <p class="small muted">Prove you own your contact: we send a 6-digit code to the channel above, you type it back, and booking messages are unlocked for it.</p>
-      <div class="form-grid" style="margin-top:.7rem">
-        <div class="field"><label for="edit-otp-code">6-digit code</label><input id="edit-otp-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••"><p class="field-error" id="edit-otp-error"></p></div>
-      </div>
-      <p class="small muted" id="edit-otp-status" role="status"></p>
-      <div style="display:flex;gap:.7rem;margin-top:.8rem;flex-wrap:wrap">
-        <button class="btn btn-outline btn-sm" type="button" id="edit-otp-send">Send verification code</button>
-        <button class="btn btn-primary btn-sm" type="button" id="edit-otp-verify">Verify</button>
       </div>
     </div>
     <div style="display:flex;gap:.7rem;margin-top:1.3rem;flex-wrap:wrap">

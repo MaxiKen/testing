@@ -5,7 +5,7 @@ import { ApartmentService } from "../services/apartment-service.js";
 import { propertyGridHTML } from "../components/property-card.js";
 import { formatPrice, formatDate, formatDateTime, plural } from "../utils/formatters.js";
 import { isEmail, isRequired, setFieldError } from "../utils/validators.js";
-import { initPhoneInput, initGovId, initChannelPills, readPhone, readGovId, prefillPhone, prefillGovId } from "../components/phone-input.js";
+import { initPhoneInput, initChannelPills, readPhone, prefillPhone } from "../components/phone-input.js";
 import { CONFIG, onSettingsChanged } from "../config.js";
 import { toast } from "../components/notifications.js";
 import { confirmModal } from "../components/modal.js";
@@ -48,70 +48,9 @@ loginForm?.addEventListener("submit", async e => {
 
 const registerForm = qs("#register-form");
 if (registerForm) {
-  const regPhoneSelect = qs("#reg-phone-country");
-  const regPhoneInput = qs("#reg-phone");
-  const regPhoneHint = qs("#reg-phone-hint");
-  initPhoneInput({ select: regPhoneSelect, input: regPhoneInput, hint: regPhoneHint });
-  const regIdSelect = qs("#reg-id-type");
-  initGovId({ select: regIdSelect, input: qs("#reg-id-number"), hint: qs("#reg-id-hint") });
-  const regChannel = initChannelPills({
-    radios: qsa('input[name="reg-notification"]'),
-    hint: qs("#reg-notif-hint"),
-  });
-  const readPreference = regChannel.read;
-  /* Pre-select the admin's default channel until the guest chooses. */
-  onSettingsChanged((cfg) => regChannel.applyDefault(cfg.defaultNotificationChannel));
-
-  /* Live normalisation preview: 0810… shows as +234810… the moment it parses. */
-  const regPreview = () => {
-    const parsed = readPhone(regPhoneSelect, regPhoneInput);
-    if (regPhoneHint) {
-      regPhoneHint.textContent = parsed.valid
-        ? `Saved as ${parsed.e164} — ${parsed.countryName}.`
-        : "Type the number the way you dial it — we add the country code for you.";
-    }
-    return parsed;
-  };
-  regPhoneInput?.addEventListener("input", regPreview);
-  regPhoneSelect?.addEventListener("change", regPreview);
-
-  /* OTP step, shown after signup: prove ownership of the chosen contact. */
-  const otpPanel = qs("#reg-otp-panel");
-  const otpStatus = qs("#reg-otp-status");
-  const setOtpStatus = (msg) => { if (otpStatus) otpStatus.textContent = msg; };
-  let otpChannel = "whatsapp";
-
-  async function sendRegistrationOtp(channel) {
-    try {
-      const res = await ApiService.requestOtp({ channel });
-      const where = res.destinationMasked || "your contact";
-      setOtpStatus(`Code sent to ${where}. It expires in ${res.expiresInMinutes || 10} minutes.`);
-      return true;
-    } catch (err) {
-      setOtpStatus(err.message || "We could not send the code yet — you can verify later from your profile.");
-      return false;
-    }
-  }
-
-  qs("#reg-otp-resend")?.addEventListener("click", () => sendRegistrationOtp(otpChannel));
-  qs("#reg-otp-verify")?.addEventListener("click", async () => {
-    const code = qs("#reg-otp-code").value.trim();
-    const errEl = qs("#reg-otp-error");
-    if (!/^\d{6}$/.test(code)) {
-      if (errEl) errEl.textContent = "Enter the 6-digit code we sent you.";
-      return;
-    }
-    if (errEl) errEl.textContent = "";
-    try {
-      const { user } = await ApiService.verifyOtp({ channel: otpChannel, code });
-      if (user) SessionService.setUser(user);
-      toast("Contact verified. Welcome to Mosphat.");
-      setTimeout(() => { location.href = pageUrl("profile.html"); }, 600);
-    } catch (err) {
-      if (errEl) errEl.textContent = err.message || "That code doesn't match. Check it and try again.";
-    }
-  });
-
+  /* Registration is deliberately just name, email and password (twice).
+     Phone number and the booking-update channel live on the profile;
+     contact codes are confirmed during booking. */
   registerForm.addEventListener("submit", async e => {
     e.preventDefault();
     let ok = true;
@@ -119,20 +58,13 @@ if (registerForm) {
     const lastName = qs("#reg-last").value.trim();
     const email = qs("#reg-email").value.trim();
     const password = qs("#reg-password").value;
-    const preference = readPreference();
-    const phoneParsed = regPreview();
-    const govId = readGovId(regIdSelect, qs("#reg-id-number"));
+    const password2 = qs("#reg-password2").value;
 
     ok = setFieldError(qs("#reg-first"), isRequired(firstName) ? "" : "Enter your first name") && ok;
     ok = setFieldError(qs("#reg-last"), isRequired(lastName) ? "" : "Enter your last name") && ok;
     ok = setFieldError(qs("#reg-email"), isEmail(email) ? "" : "Enter a valid email address") && ok;
-    ok = setFieldError(regPhoneInput,
-      preference === "whatsapp"
-        ? (phoneParsed.valid ? "" : phoneParsed.error || "Enter your WhatsApp number so we can reach you")
-        : (!regPhoneInput.value.trim() || phoneParsed.valid ? "" : phoneParsed.error)) && ok;
-    if (qs("#reg-id-error")) qs("#reg-id-error").textContent = govId.valid ? "" : govId.error;
-    ok = govId.valid && ok;
     ok = setFieldError(qs("#reg-password"), password.length >= 8 ? "" : "Use at least 8 characters") && ok;
+    ok = setFieldError(qs("#reg-password2"), password && password2 === password ? "" : "Passwords do not match") && ok;
     if (!ok) return;
 
     const btn = registerForm.querySelector('button[type="submit"]');
@@ -142,55 +74,21 @@ if (registerForm) {
       await ApiService.authSignUp(`${firstName} ${lastName}`.trim(), email, password);
       /* Ask the server who we are now, rather than assuming the sign-up response. */
       const { user } = await ApiService.me().catch(() => ({ user: null }));
-      const phoneE164 = phoneParsed.valid ? phoneParsed.e164 : "";
-      const countryName = phoneParsed.countryName;
       SessionService.setUser(user || {
-        name: `${firstName} ${lastName}`.trim(), email, phone: phoneE164, country: countryName,
-        notificationPreference: preference, idType: govId.type, idNumber: govId.normalized, role: "guest",
+        name: `${firstName} ${lastName}`.trim(), email, role: "guest",
       });
-      /* Save phone, country, notification channel and the one government ID
-         to the profile. Best-effort: if the session isn't ready yet (email
-         confirmation pending), the booking form collects the same details. */
+      /* Best-effort: if the session isn't ready yet (email confirmation
+         pending), the profile fills in on first sign-in. */
       try {
-        const saved = await ApiService.saveMyProfile({
-          name: `${firstName} ${lastName}`.trim(),
-          phone: phoneE164,
-          country: countryName,
-          phoneDialCode: phoneParsed.dialCode,
-          notificationPreference: preference,
-          idType: govId.type,
-          idNumber: govId.normalized,
-        });
+        const saved = await ApiService.saveMyProfile({ name: `${firstName} ${lastName}`.trim() });
         if (saved.user) SessionService.setUser(saved.user);
       } catch {}
       ActivityService.signup(email);
-
-      /* Prove ownership of the chosen contact with a 6-digit code. Shown
-         inline; skipping is fine — edit-profile offers the same step. */
-      otpChannel = preference;
-      if (otpPanel) {
-        otpPanel.hidden = false;
-        const textEl = qs("#reg-otp-text");
-        if (textEl) {
-          textEl.textContent = preference === "email"
-            ? `Account created. We sent a 6-digit code to ${email} — type it below to verify your email.`
-            : `Account created. We sent a 6-digit WhatsApp code to ${phoneE164} — type it below to verify your number.`;
-        }
-        registerForm.querySelector('button[type="submit"]')?.setAttribute("disabled", "");
-        await sendRegistrationOtp(preference);
-        otpPanel.scrollIntoView({ behavior: "smooth", block: "start" });
-        qs("#reg-otp-code")?.focus();
-      } else {
-        toast("Account created.");
-        setTimeout(() => { location.href = pageUrl("profile.html"); }, 500);
-      }
+      toast("Account created — add your phone number in your profile so we can reach you.");
+      setTimeout(() => { location.href = pageUrl("profile.html"); }, 600);
     } catch (err) {
       toast(err.message || "Could not create account.");
       if (btn) btn.disabled = false;
-    } finally {
-      /* If the OTP panel is up, keep the form locked — the account exists;
-         the panel's buttons are the way forward now. */
-      if (btn && otpPanel?.hidden) btn.disabled = false;
     }
   });
 }
@@ -261,6 +159,31 @@ if (resetForm) {
   });
 }
 
+/* How much of the guest's record is filled in: first name, last name,
+   email and phone number. The notification channel always has a value
+   (the admin default), so it is not graded. */
+const PROFILE_FIELDS = [
+  ["firstName", "first name"],
+  ["lastName", "last name"],
+  ["email", "email address"],
+  ["phone", "phone number"],
+];
+function profileCompletion(p = {}) {
+  const missing = PROFILE_FIELDS.filter(([key]) => !String(p[key] || "").trim()).map(([, label]) => label);
+  const filled = PROFILE_FIELDS.length - missing.length;
+  return { percent: Math.round((filled / PROFILE_FIELDS.length) * 100), missing };
+}
+function completionHTML(p) {
+  const { percent, missing } = profileCompletion(p);
+  return `<div class="completion" role="progressbar" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100" aria-label="Profile ${percent}% complete">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:.4rem">
+      <strong>Your profile is ${percent}% complete</strong>
+      <span class="small muted">${missing.length ? `Still to add: ${missing.join(" · ")}` : "All record details added ✓"}</span>
+    </div>
+    <div class="completion-track"><div class="completion-fill" style="width:${percent}%"></div></div>
+  </div>`;
+}
+
 /* Profile */
 const profileRoot = qs("#profile-root");
 if (profileRoot) {
@@ -278,6 +201,7 @@ if (profileRoot) {
           <p>${escapeHtml(profile.email)}</p>
         </div>
       </div>
+      <div style="margin-top:1.4rem">${completionHTML(profile)}</div>
       <dl class="kv" style="margin-top:1.6rem">
         <dt>Email</dt><dd>${escapeHtml(profile.email)}${profile.emailVerified ? " ✓" : ""}</dd>
         <dt>Phone</dt><dd>${escapeHtml(profile.phone || "Not added")}${profile.phoneVerified ? " ✓" : ""}</dd>
@@ -331,8 +255,6 @@ if (profileRoot) {
       notificationPreference: user.notificationPreference || "whatsapp",
       phoneVerified: Boolean(user.phoneVerified),
       emailVerified: Boolean(user.emailVerified),
-      idType: user.idType || "",
-      idNumber: user.idNumber || "",
       role: user.role || "guest",
     };
     SessionService.setUser(user);
@@ -356,14 +278,11 @@ if (editForm) {
   const editPhoneInput = qs("#edit-phone");
   const editPhoneHint = qs("#edit-phone-hint");
   initPhoneInput({ select: editPhoneSelect, input: editPhoneInput, hint: editPhoneHint });
-  const editIdSelect = qs("#edit-id-type");
-  initGovId({ select: editIdSelect, input: qs("#edit-id-number"), hint: qs("#edit-id-hint") });
 
   qs("#edit-first").value = profile.firstName || "";
   qs("#edit-last").value = profile.lastName || "";
   qs("#edit-email").value = profile.email || "";
   prefillPhone(editPhoneSelect, editPhoneInput, { phone: profile.phone || "", country: profile.country || "Nigeria" });
-  prefillGovId(editIdSelect, qs("#edit-id-number"), { idType: profile.idType || "", idNumber: profile.idNumber || "" });
   const editPreference = profile.notificationPreference === "email" ? "email"
     : profile.notificationPreference === "whatsapp" ? "whatsapp"
       : (CONFIG.defaultNotificationChannel === "email" ? "email" : "whatsapp");
@@ -377,7 +296,7 @@ if (editForm) {
     const verified = pref === "email" ? profile.emailVerified : profile.phoneVerified;
     verifiedNote.textContent = verified
       ? `Your ${pref === "email" ? "email" : "phone"} is verified ✓ — you only verify once. We'll ask again only if you change it.`
-      : `Your ${pref === "email" ? "email" : "phone"} isn't verified yet — send a code below after saving. Once verified, you won't need to do it again.`;
+      : `Your ${pref === "email" ? "email" : "phone"} isn't verified yet — you'll confirm it with a 6-digit code during booking (ID & verification step). Once verified, you won't need to do it again.`;
   };
   const editChannel = initChannelPills({
     radios: editChannelRadios,
@@ -404,40 +323,21 @@ if (editForm) {
   editPhoneSelect?.addEventListener("change", editPreview);
   if (editPhoneInput?.value) editPreview();
 
-  /* OTP: works on the saved profile, so save first, then send/verify. */
-  const editOtpStatus = qs("#edit-otp-status");
-  const editOtpChannel = () => editChannel.read();
-  qs("#edit-otp-send")?.addEventListener("click", async () => {
-    const channel = editOtpChannel();
-    if (editOtpStatus) editOtpStatus.textContent = "Sending…";
-    try {
-      const res = await ApiService.requestOtp({ channel });
-      if (editOtpStatus) editOtpStatus.textContent = `Code sent to ${res.destinationMasked || "your contact"} — expires in ${res.expiresInMinutes || 10} minutes.`;
-    } catch (err) {
-      if (editOtpStatus) editOtpStatus.textContent = err.message || "We could not send the code. Save your details first, then try again.";
-    }
-  });
-  qs("#edit-otp-verify")?.addEventListener("click", async () => {
-    const code = qs("#edit-otp-code").value.trim();
-    const errEl = qs("#edit-otp-error");
-    if (!/^\d{6}$/.test(code)) {
-      if (errEl) errEl.textContent = "Enter the 6-digit code we sent you.";
-      return;
-    }
-    if (errEl) errEl.textContent = "";
-    try {
-      const { user } = await ApiService.verifyOtp({ channel: editOtpChannel(), code });
-      if (user) {
-        SessionService.setUser(user);
-        if (editOtpChannel() === "email") profile.emailVerified = true; else profile.phoneVerified = true;
-        refreshVerifiedNote();
-      }
-      if (editOtpStatus) editOtpStatus.textContent = "Verified — thank you.";
-      toast("Contact verified.");
-    } catch (err) {
-      if (errEl) errEl.textContent = err.message || "That code doesn't match. Check it and try again.";
-    }
-  });
+  /* Live completion bar: grades the same four record fields as the profile page. */
+  const editCompletion = qs("#edit-completion");
+  const refreshEditCompletion = () => {
+    if (!editCompletion) return;
+    const parsedNow = readPhone(editPhoneSelect, editPhoneInput);
+    editCompletion.innerHTML = completionHTML({
+      firstName: qs("#edit-first")?.value || "",
+      lastName: qs("#edit-last")?.value || "",
+      email: qs("#edit-email")?.value || "",
+      phone: parsedNow.valid ? parsedNow.e164 : "",
+    });
+  };
+  ["#edit-first", "#edit-last"].forEach(sel => qs(sel)?.addEventListener("input", refreshEditCompletion));
+  editPhoneInput?.addEventListener("input", refreshEditCompletion);
+  refreshEditCompletion();
 
   editForm.addEventListener("submit", async e => {
     e.preventDefault();
@@ -447,11 +347,6 @@ if (editForm) {
     const phoneParsed = editPreview();
     ok = setFieldError(editPhoneInput,
       !editPhoneInput.value.trim() || phoneParsed.valid ? "" : phoneParsed.error || "Enter a valid phone number") && ok;
-    const govId = readGovId(editIdSelect, qs("#edit-id-number"));
-    const idErrorEl = qs("#edit-id-error");
-    const idTouched = qs("#edit-id-number").value.trim() !== "";
-    if (idErrorEl) idErrorEl.textContent = idTouched && !govId.valid ? govId.error : "";
-    ok = (!idTouched || govId.valid) && ok;
     if (!ok) return;
 
     const firstName = qs("#edit-first").value.trim();
@@ -459,7 +354,7 @@ if (editForm) {
     const email = qs("#edit-email").value.trim();
     const phone = phoneParsed.valid ? phoneParsed.e164 : "";
     const country = phoneParsed.countryName;
-    const notificationPreference = editOtpChannel();
+    const notificationPreference = editChannel.read();
     const saveBtn = editForm.querySelector('button[type="submit"]');
     const originalText = saveBtn?.textContent || "Save changes";
     if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = "Saving…"; }
@@ -472,16 +367,16 @@ if (editForm) {
         country,
         phoneDialCode: phoneParsed.dialCode,
         notificationPreference,
-        idType: govId.type || undefined,
-        idNumber: govId.valid ? govId.normalized : undefined,
       });
-      StorageService.saveProfile({
+      const mergedProfile = {
         ...(StorageService.getProfile() || {}),
         firstName, lastName, email, phone, country,
         notificationPreference,
-        idType: govId.valid ? govId.type : (profile.idType || ""),
-        idNumber: govId.valid ? govId.normalized : (profile.idNumber || ""),
-      });
+      };
+      /* ID belongs to bookings only — never carry it on the profile. */
+      delete mergedProfile.idType;
+      delete mergedProfile.idNumber;
+      StorageService.saveProfile(mergedProfile);
       toast("Profile updated.");
       setTimeout(() => location.href = pageUrl("profile.html"), 600);
     } catch (err) {

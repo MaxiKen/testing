@@ -1,7 +1,7 @@
 import { neon } from "@neondatabase/serverless";
 import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
 import { ensureUserProfilesTable, requireUser } from "./_lib/auth.mjs";
-import { GOV_ID_KEYS, countryByName, normalizeGovId, parsePhoneNumber, validateGovId } from "./_lib/validate.mjs";
+import { countryByName, parsePhoneNumber } from "./_lib/validate.mjs";
 
 function shape(profile) {
   return {
@@ -13,9 +13,6 @@ function shape(profile) {
     notificationPreference: profile.notification_preference || "whatsapp",
     phoneVerified: Boolean(profile.phone_verified_at),
     emailVerified: Boolean(profile.email_verified_at),
-    idType: profile.id_type || "",
-    /* The guest's own ID number, for their own edit form only. */
-    idNumber: profile.id_number || "",
     role: profile.role,
   };
 }
@@ -34,8 +31,9 @@ export default async (req) => {
      and the email stays owned by the auth provider. Phone numbers arrive in
      any shape the form allows (local with trunk 0, or full international)
      and are stored E.164 via the shared parser; changing the number clears
-     its OTP verification. ID is one document only: NIN, voter's card, or
-     passport — format-checked here and in the browser. */
+     its OTP verification. Government ID is deliberately NOT part of the
+     profile: a guest shows one ID per booking, recorded on the booking
+     row only (see bookings.mjs). */
   const dbUrl = getDatabaseUrl();
   if (!dbUrl) return badRequest("This isn't available right now. Please try again later.", 500);
 
@@ -46,7 +44,6 @@ export default async (req) => {
   const name = clean(body.name, 120);
   const country = clean(body.country, 80);
   const preferenceRaw = clean(body.notificationPreference, 20);
-  const idTypeRaw = clean(body.idType, 30);
 
   let phone;
   if (body.phone !== undefined) {
@@ -72,25 +69,9 @@ export default async (req) => {
     notificationPreference = preferenceRaw;
   }
 
-  let idType = auth.profile.id_type || null;
-  let idNumber = auth.profile.id_number || null;
-  if (idTypeRaw !== undefined || body.idNumber !== undefined) {
-    const nextType = idTypeRaw || idType || "";
-    const nextNumber = clean(body.idNumber, 40) || "";
-    if (nextNumber) {
-      if (!GOV_ID_KEYS.includes(nextType)) {
-        return badRequest("Choose one ID type: NIN, voter's card, or passport.");
-      }
-      const checked = validateGovId(nextType, nextNumber);
-      if (!checked.valid) return badRequest(checked.error);
-      idType = nextType;
-      idNumber = checked.normalized;
-    }
-  }
-
   if (name !== undefined && name.length < 2) return badRequest("Enter your full name.");
   if (name === undefined && phone === undefined && country === undefined
-    && notificationPreference === undefined && idTypeRaw === undefined && body.idNumber === undefined) {
+    && notificationPreference === undefined) {
     return badRequest("Nothing to update.");
   }
 
@@ -106,8 +87,6 @@ export default async (req) => {
           country = ${country !== undefined ? country : (auth.profile.country || "Nigeria")},
           notification_preference = ${notificationPreference !== undefined ? notificationPreference : (auth.profile.notification_preference || "whatsapp")},
           phone_verified_at = ${phoneChanged ? null : auth.profile.phone_verified_at || null},
-          id_type = ${idType},
-          id_number = ${idNumber},
           updated_at = NOW()
       WHERE user_id = ${auth.profile.user_id}
       RETURNING *
