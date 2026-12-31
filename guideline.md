@@ -209,10 +209,12 @@ activity log.
 
 **Templates** (Meta only delivers pre-approved templates outside the 24-hour
 reply window). Body variables in order: name, reference, check-in, check-out,
-amount — except OTP (name, code, minutes):
+amount — except OTP, which is Meta's Authentication copy-code template:
+fixed body "{{1}} is your verification code." and the server sends the code
+as both the body parameter and the Copy code button parameter:
 
 `booking_created` · `payment_confirmed` · `booking_cancelled` ·
-`otp_verification` · `checkin_reminder` · `stay_welcome` · `checkout_reminder`
+`otp` · `checkin_reminder` · `stay_welcome` · `checkout_reminder`
 
 Template names can be overridden per env var (`WHATSAPP_TEMPLATE_BOOKING_CREATED`,
 `_PAYMENT_CONFIRMED`, `_BOOKING_CANCELLED`, `_OTP`, `_CHECKIN`, `_STAY`,

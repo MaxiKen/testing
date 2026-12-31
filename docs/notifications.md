@@ -12,7 +12,7 @@ sends are quiet no-ops and bookings/payments work exactly as before.
 
 | Event | Trigger | WhatsApp | Email (Brevo) |
 |---|---|---|---|
-| Verification code (OTP) | Guest taps "Send code" at booking step 3 (ID & verification); once per contact | Template `otp_verification` (name, code, minutes), text fallback | "Your Mosphat verification code" |
+| Verification code (OTP) | Guest taps "Send code" at booking step 3 (ID & verification); once per contact | Template `otp` (Authentication copy-code; code sent as body + button parameter) | "Your Mosphat verification code" |
 | Booking reserved | Booking created (checkout, 20-min hold) | Template `booking_created` | "Mosphat booking … reserved — complete payment" |
 | Payment confirmed | Paystack verified (return or webhook, once) | Template `payment_confirmed` | "Payment confirmed — Mosphat booking …" |
 | Booking cancelled | Guest/admin cancels | Template `booking_cancelled` | "Mosphat booking … cancelled" |
@@ -89,7 +89,7 @@ Sending needs (see `docs/whatsapp.md` for the webhook side):
   | `WHATSAPP_TEMPLATE_BOOKING_CREATED` | `booking_created` | name, reference, check-in, check-out, amount |
   | `WHATSAPP_TEMPLATE_PAYMENT_CONFIRMED` | `payment_confirmed` | name, reference, check-in, check-out, amount |
   | `WHATSAPP_TEMPLATE_BOOKING_CANCELLED` | `booking_cancelled` | name, reference, check-in, check-out, amount |
-  | `WHATSAPP_TEMPLATE_OTP` | `otp_verification` | name, code, expires-minutes |
+  | `WHATSAPP_TEMPLATE_OTP` | `otp` | code (Authentication body + Copy code button) |
   | `WHATSAPP_TEMPLATE_CHECKIN` | `checkin_reminder` | name, reference, check-in, check-out, amount |
   | `WHATSAPP_TEMPLATE_STAY` | `stay_welcome` | name, reference, check-in, check-out, amount |
   | `WHATSAPP_TEMPLATE_CHECKOUT` | `checkout_reminder` | name, reference, check-in, check-out, amount |

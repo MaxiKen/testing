@@ -51,10 +51,11 @@ Codes can only arrive once WhatsApp sending is live:
 
 1. Netlify env: permanent `WHATSAPP_ACCESS_TOKEN` (System User) +
    `WHATSAPP_PHONE_NUMBER_ID`. (See `docs/whatsapp.md`.)
-2. Meta Business settings: approve the **`otp_verification`** template
-   (category: Authentication; body variables: name, code, minutes —
-   suggested copy in `docs/notifications.md`). If you name it differently,
-   set `WHATSAPP_TEMPLATE_OTP` in Netlify to your template's name.
+2. Meta Business settings: approve the **`otp`** template
+   (category Authentication, Copy code button, English US; fixed body
+   "{{1}} is your verification code." — the server sends the code as both
+   the body parameter and the Copy code button parameter). If you name it
+   differently, set `WHATSAPP_TEMPLATE_OTP` in Netlify to your template's name.
 3. Redeploy after changing env vars, then confirm
    `https://mosphat.com.ng/api/health` shows WhatsApp
    `messagingConfigured: true`.

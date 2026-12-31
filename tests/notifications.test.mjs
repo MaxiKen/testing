@@ -13,6 +13,7 @@ import {
   resolveGuestRoute,
   runStayMessages,
   sendEmailMessage,
+  sendOtpMessage,
   stayMessageKindForDate,
   stayMessageText,
 } from "../netlify/functions/_lib/notifications.mjs";
@@ -209,6 +210,37 @@ test("OTP hashes are keyed and destination-bound; masking hides the middle", () 
   assert.notEqual(hashOtpCode("123456", "+2348103346220", "whatsapp"), hashOtpCode("123457", "+2348103346220", "whatsapp"));
   assert.notEqual(hashOtpCode("123456", "+2348103346220", "whatsapp"), hashOtpCode("123456", "guest@example.com", "email"));
   assert.equal(maskDestination("email", "guest@example.com"), "g***@example.com");
+});
+
+test("WhatsApp OTP sends via the Authentication copy-code template, code in body and button", async () => {
+  let captured = null;
+  const res = await sendOtpMessage(
+    { channel: "whatsapp", destination: "+2348103346220", name: "Adaeze Obi", code: "482913", expiresMinutes: 5 },
+    {
+      config: {
+        accessToken: "test-token",
+        phoneNumberId: "1234567890",
+        templateLanguage: "en_US",
+        templates: { otp: "otp" },
+      },
+      fetchImpl: async (url, init) => {
+        captured = { url, body: JSON.parse(init.body) };
+        return { ok: true, status: 200, json: async () => ({ messages: [{ id: "wamid.otp" }] }) };
+      },
+    },
+  );
+  assert.equal(res.ok, true);
+  assert.equal(res.channel, "whatsapp");
+  assert.equal(captured.body.template.name, "otp");
+  assert.deepEqual(captured.body.template.components, [
+    { type: "body", parameters: [{ type: "text", text: "482913" }] },
+    {
+      type: "button",
+      sub_type: "url",
+      index: "0",
+      parameters: [{ type: "text", text: "482913" }],
+    },
+  ]);
 });
 
 /* ---------- Brevo email ---------- */
