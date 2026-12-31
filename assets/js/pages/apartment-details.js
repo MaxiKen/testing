@@ -231,6 +231,7 @@ if (!apartment) {
       ${q.deposit ? `<div><span>Refundable deposit (payable separately)</span><span>${formatPrice(q.deposit)}</span></div>` : ""}
       <div class="price-total"><span>Estimated total</span><span>${formatPrice(q.total)}</span></div>`
       : `<p class="form-note">Select check-in and check-out dates to see the total price.</p>`;
+    syncBookLinks();
     return nights;
   }
   function drawCalendar() {
@@ -239,6 +240,7 @@ if (!apartment) {
       onChange: ({ checkIn, checkOut }) => { inEl.value = checkIn; outEl.value = checkOut; renderQuote(); } });
   }
   [inEl, outEl].forEach(el => el.addEventListener("change", () => { drawCalendar(); renderQuote(); }));
+  guestsEl?.addEventListener("change", () => syncBookLinks());
   drawCalendar(); renderQuote();
 
   /* Live availability — admin-blocked nights plus confirmed bookings — is the
@@ -283,16 +285,44 @@ if (!apartment) {
     }
   };
 
-  qs("#book-now").onclick = async (e) => {
+  /* Both Book buttons (booking panel + fixed mobile bar) carry the currently
+     selected dates and guest count. Their hrefs are kept in sync on every
+     calendar/input change, so the dates transfer even if a click handler
+     never runs; the click handler only adds a best-effort live availability
+     check and must never dead-end silently (previously a slow or failed
+     re-check left the panel button apparently doing nothing, while the
+     mobile bar navigated without the dates). */
+  function bookUrl() {
+    const params = new URLSearchParams({ slug: a.slug });
+    if (guestsEl?.value) params.set("guests", guestsEl.value);
+    if (inEl?.value) params.set("checkIn", inEl.value);
+    if (outEl?.value) params.set("checkOut", outEl.value);
+    return `${pageUrl("booking.html")}?${params}`;
+  }
+  function syncBookLinks() {
+    const url = bookUrl();
+    ["#book-now", "#mobile-book"].forEach(sel => { const el = qs(sel); if (el) el.href = url; });
+  }
+  async function goBook(e) {
     e.preventDefault();
-    const params = new URLSearchParams({ slug: a.slug, guests: guestsEl?.value || "2" });
-    if (inEl?.value && outEl?.value) {
-      if (!(await validateDates())) return;
-      params.set("checkIn", inEl.value);
-      params.set("checkOut", outEl.value);
+    syncBookLinks();
+    if (inEl.value && outEl.value) {
+      let ok = null;
+      try {
+        /* Race the live re-check: a slow availability response must not make
+           the button feel broken. On timeout or error we still go — the
+           booking page (and the server) judge the dates again there. Only a
+           clear "unavailable" from the check stops the guest, with a toast. */
+        ok = await Promise.race([
+          validateDates(),
+          new Promise(res => setTimeout(() => res(null), 3000)),
+        ]);
+      } catch { ok = null; }
+      if (ok === false) return;
     }
-    location.href = `${pageUrl("booking.html")}?${params}`;
-  };
+    location.href = bookUrl();
+  }
+  qs("#book-now").onclick = goBook;
 
   /* Mobile booking bar */
   document.body.classList.add("has-mobile-bar");
@@ -301,6 +331,8 @@ if (!apartment) {
   bar.innerHTML = `<span class="price">${formatPrice(a.pricePerNight)} <span>/ night</span></span>
     <a class="btn btn-primary" id="mobile-book" data-no-spa href="${pageUrl("booking.html")}?slug=${encodeURIComponent(a.slug)}">Book now</a>`;
   document.body.append(bar);
+  bar.querySelector("#mobile-book").onclick = goBook;
+  syncBookLinks();
   onPageTeardown(() => { bar.remove(); document.body.classList.remove("has-mobile-bar"); });
 }
 }
