@@ -19,38 +19,133 @@ import { ActivityService } from "../services/activity-service.js";
 
 /* Role-based authentication powered by Neon Auth + Postgres user_profiles. */
 
+/* Accounts are keyed by an email inside the auth provider. A guest who
+   registers with only a WhatsApp number gets a placeholder account email
+   like 2348100...@phone.mosphat.com.ng — never shown in the UI and never
+   used for mail; their number is the contact that matters. */
+const SYNTH_EMAIL_SUFFIX = "@phone.mosphat.com.ng";
+const isSyntheticEmail = (e) => String(e || "").trim().toLowerCase().endsWith(SYNTH_EMAIL_SUFFIX);
+const syntheticEmailForPhone = (e164) => `${String(e164 || "").replace(/\D/g, "")}${SYNTH_EMAIL_SUFFIX}`;
+
 const loginForm = qs("#login-form");
-loginForm?.addEventListener("submit", async e => {
-  e.preventDefault();
-  const email = qs("#login-email").value.trim();
-  const password = qs("#login-password").value;
-  let ok = setFieldError(qs("#login-email"), isEmail(email) ? "" : "Enter a valid email address");
-  ok = setFieldError(qs("#login-password"), password.length >= 6 ? "" : "Password must be at least 6 characters") && ok;
-  if (!ok) return;
+if (loginForm) {
+  const loginPhoneSelect = qs("#login-phone-country");
+  const loginPhoneInput = qs("#login-phone");
+  if (loginPhoneSelect && loginPhoneInput) {
+    initPhoneInput({ select: loginPhoneSelect, input: loginPhoneInput, hint: qs("#login-phone-hint") });
+  }
+  let loginMode = "email";
+  const setLoginMode = (mode) => {
+    loginMode = mode;
+    qs("#login-email-field").hidden = mode !== "email";
+    qs("#login-phone-wrap").hidden = mode !== "phone";
+    qs("#login-mode-email").className = `btn btn-sm ${mode === "email" ? "btn-primary" : "btn-outline"}`;
+    qs("#login-mode-phone").className = `btn btn-sm ${mode === "phone" ? "btn-primary" : "btn-outline"}`;
+    qs("#login-code-box").hidden = true;
+  };
+  qs("#login-mode-email")?.addEventListener("click", () => setLoginMode("email"));
+  qs("#login-mode-phone")?.addEventListener("click", () => setLoginMode("phone"));
 
-  const btn = loginForm.querySelector('button[type="submit"]');
-  if (btn) btn.disabled = true;
-
-  try {
-    await ApiService.authSignIn(email, password);
-    /* The session now belongs to the server; take its word for who we are. */
+  const finishLogin = async (fallbackId) => {
     const { user } = await ApiService.me();
     SessionService.setUser(user);
-    ActivityService.login(user?.email || email);
+    ActivityService.login(user?.email || fallbackId);
     toast(user.role === "admin" ? "Welcome back, Admin." : "Welcome back.");
     setTimeout(() => { location.href = pageUrl("profile.html"); }, 450);
-  } catch (err) {
-    toast(err.message || "Invalid email or password.");
-  } finally {
-    if (btn) btn.disabled = false;
-  }
-});
+  };
+
+  /* WhatsApp code sign-in: fallback when phone + password is unavailable
+     (plugin off, number not linked yet, or password forgotten). */
+  let loginPhoneE164 = "";
+  qs("#login-code-send")?.addEventListener("click", async () => {
+    const status = qs("#login-code-status");
+    if (!loginPhoneE164) return;
+    if (status) status.textContent = "Sending your WhatsApp code…";
+    try {
+      await ApiService.phoneSendOtp(loginPhoneE164);
+      if (status) status.textContent = "Code sent to your WhatsApp — it expires in a few minutes.";
+      qs("#login-code-row").hidden = false;
+    } catch (err) {
+      if (status) status.textContent = err.message || "We could not send the WhatsApp code yet. Try email and password, or message us.";
+    }
+  });
+  qs("#login-code-verify")?.addEventListener("click", async () => {
+    const code = qs("#login-code")?.value.trim() || "";
+    const errEl = qs("#login-code-error");
+    if (!/^\d{6}$/.test(code)) { if (errEl) errEl.textContent = "Enter the 6-digit code we sent you."; return; }
+    if (errEl) errEl.textContent = "";
+    try {
+      await ApiService.phoneVerify({ phoneNumber: loginPhoneE164, code });
+      await finishLogin(loginPhoneE164);
+    } catch (err) {
+      if (errEl) errEl.textContent = err.message || "That code doesn't match. Check it and try again.";
+    }
+  });
+
+  loginForm.addEventListener("submit", async e => {
+    e.preventDefault();
+    const password = qs("#login-password").value;
+    const btn = loginForm.querySelector('button[type="submit"]');
+    if (btn) btn.disabled = true;
+    try {
+      if (loginMode === "email") {
+        const email = qs("#login-email").value.trim();
+        let ok = setFieldError(qs("#login-email"), isEmail(email) ? "" : "Enter a valid email address");
+        ok = setFieldError(qs("#login-password"), password.length >= 6 ? "" : "Password must be at least 6 characters") && ok;
+        if (!ok) return;
+        await ApiService.authSignIn(email, password);
+        await finishLogin(email);
+      } else {
+        const parsed = loginPhoneSelect && loginPhoneInput
+          ? readPhone(loginPhoneSelect, loginPhoneInput)
+          : { valid: false, error: "Enter your WhatsApp number." };
+        let ok = setFieldError(loginPhoneInput, parsed.valid ? "" : parsed.error || "Enter a valid WhatsApp number");
+        ok = setFieldError(qs("#login-password"), password.length >= 6 ? "" : "Password must be at least 6 characters") && ok;
+        if (!ok) return;
+        loginPhoneE164 = parsed.e164;
+        try {
+          await ApiService.signInPhoneNumber(parsed.e164, password);
+        } catch (err) {
+          qs("#login-code-box").hidden = false;
+          const status = qs("#login-code-status");
+          if (status) status.textContent = "That didn't sign you in. We can WhatsApp you a one-time code instead — tap Send WhatsApp code.";
+          toast(err.message || "Invalid phone number or password.");
+          return;
+        }
+        await finishLogin(parsed.e164);
+      }
+    } catch (err) {
+      toast(err.message || "Invalid email or password.");
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+}
 
 const registerForm = qs("#register-form");
 if (registerForm) {
-  /* Registration is deliberately just name, email and password (twice).
-     Phone number and the booking-update channel live on the profile;
-     contact codes are confirmed during booking. */
+  /* Registration: first/last name, password (twice) and at least one
+     contact — email and/or WhatsApp number. No code is sent or checked at
+     this stage; the contact is for sign-in/recovery (and booking updates
+     if chosen later). Phone-only signups get a placeholder account email
+     (see syntheticEmailForPhone) that the guest never sees. */
+  const regPhoneSelect = qs("#reg-phone-country");
+  const regPhoneInput = qs("#reg-phone");
+  const regPhoneHint = qs("#reg-phone-hint");
+  if (regPhoneSelect && regPhoneInput) {
+    initPhoneInput({ select: regPhoneSelect, input: regPhoneInput, hint: regPhoneHint });
+  }
+  const regPreview = () => {
+    if (!regPhoneInput) return { valid: false };
+    const parsed = readPhone(regPhoneSelect, regPhoneInput);
+    if (regPhoneHint) {
+      regPhoneHint.textContent = parsed.valid
+        ? `Saved as ${parsed.e164} — ${parsed.countryName}.`
+        : "Type the number the way you dial it — we add the country code for you.";
+    }
+    return parsed;
+  };
+  regPhoneInput?.addEventListener("input", regPreview);
   registerForm.addEventListener("submit", async e => {
     e.preventDefault();
     let ok = true;
@@ -62,7 +157,13 @@ if (registerForm) {
 
     ok = setFieldError(qs("#reg-first"), isRequired(firstName) ? "" : "Enter your first name") && ok;
     ok = setFieldError(qs("#reg-last"), isRequired(lastName) ? "" : "Enter your last name") && ok;
-    ok = setFieldError(qs("#reg-email"), isEmail(email) ? "" : "Enter a valid email address") && ok;
+    const phoneParsed = regPreview();
+    const hasPhoneInput = !!regPhoneInput?.value.trim();
+    const hasEmailInput = email.length > 0;
+    ok = setFieldError(qs("#reg-email"), !hasEmailInput && !hasPhoneInput
+      ? "Add at least one — your email or WhatsApp number"
+      : hasEmailInput && !isEmail(email) ? "Enter a valid email address" : "") && ok;
+    ok = setFieldError(regPhoneInput, hasPhoneInput && !phoneParsed.valid ? phoneParsed.error || "Enter a valid WhatsApp number" : "") && ok;
     ok = setFieldError(qs("#reg-password"), password.length >= 8 ? "" : "Use at least 8 characters") && ok;
     ok = setFieldError(qs("#reg-password2"), password && password2 === password ? "" : "Passwords do not match") && ok;
     if (!ok) return;
@@ -71,20 +172,24 @@ if (registerForm) {
     if (btn) btn.disabled = true;
 
     try {
-      await ApiService.authSignUp(`${firstName} ${lastName}`.trim(), email, password);
+      const accountEmail = hasEmailInput ? email : syntheticEmailForPhone(phoneParsed.e164);
+      await ApiService.authSignUp(`${firstName} ${lastName}`.trim(), accountEmail, password);
       /* Ask the server who we are now, rather than assuming the sign-up response. */
       const { user } = await ApiService.me().catch(() => ({ user: null }));
       SessionService.setUser(user || {
-        name: `${firstName} ${lastName}`.trim(), email, role: "guest",
+        name: `${firstName} ${lastName}`.trim(), email: accountEmail, role: "guest",
       });
       /* Best-effort: if the session isn't ready yet (email confirmation
          pending), the profile fills in on first sign-in. */
       try {
-        const saved = await ApiService.saveMyProfile({ name: `${firstName} ${lastName}`.trim() });
+        const saved = await ApiService.saveMyProfile({
+          name: `${firstName} ${lastName}`.trim(),
+          ...(phoneParsed.valid ? { phone: phoneParsed.e164, country: phoneParsed.countryName, phoneDialCode: phoneParsed.dialCode } : {}),
+        });
         if (saved.user) SessionService.setUser(saved.user);
       } catch {}
-      ActivityService.signup(email);
-      toast("Account created — add your phone number in your profile so we can reach you.");
+      ActivityService.signup(accountEmail);
+      toast("Account created — welcome to Mosphat. You can add anything missing in your profile.");
       setTimeout(() => { location.href = pageUrl("profile.html"); }, 600);
     } catch (err) {
       toast(err.message || "Could not create account.");
@@ -98,28 +203,81 @@ if (registerForm) {
    deliberately identical whether or not the address has an account, so this
    page cannot be used to find out who has signed up. */
 const forgotForm = qs("#forgot-form");
-forgotForm?.addEventListener("submit", async e => {
-  e.preventDefault();
-  const input = qs("#forgot-email");
-  const email = input.value.trim();
-  if (!setFieldError(input, isEmail(email) ? "" : "Enter a valid email address")) return;
-
-  const box = qs("#forgot-result");
-  const btn = forgotForm.querySelector('button[type="submit"]');
-  const label = btn?.textContent || "Send reset link";
-  if (btn) { btn.disabled = true; btn.textContent = "Sending…"; }
-  box.innerHTML = "";
-
-  try {
-    await ApiService.authRequestPasswordReset(email, `${location.origin}${pageUrl("reset-password.html")}`);
-    box.innerHTML = `<div class="notice">If <strong>${escapeHtml(email)}</strong> has an account, a reset link is on its way. Open the link on this device within an hour to choose a new password.</div>`;
-    forgotForm.reset();
-  } catch (err) {
-    box.innerHTML = `<div class="notice notice-error">${escapeHtml(err.message || "We could not send the reset link. Please try again.")}</div>`;
-  } finally {
-    if (btn) { btn.disabled = false; btn.textContent = label; }
+if (forgotForm) {
+  const forgotPhoneSelect = qs("#forgot-phone-country");
+  const forgotPhoneInput = qs("#forgot-phone");
+  if (forgotPhoneSelect && forgotPhoneInput) {
+    initPhoneInput({ select: forgotPhoneSelect, input: forgotPhoneInput, hint: qs("#forgot-phone-hint") });
   }
-});
+  let forgotMode = "email";
+  let forgotPhoneE164 = "";
+  const setForgotMode = (mode) => {
+    forgotMode = mode;
+    qs("#forgot-email-field").hidden = mode !== "email";
+    qs("#forgot-phone-wrap").hidden = mode !== "phone";
+    qs("#forgot-mode-email").className = `btn btn-sm ${mode === "email" ? "btn-primary" : "btn-outline"}`;
+    qs("#forgot-mode-phone").className = `btn btn-sm ${mode === "phone" ? "btn-primary" : "btn-outline"}`;
+  };
+  qs("#forgot-mode-email")?.addEventListener("click", () => setForgotMode("email"));
+  qs("#forgot-mode-phone")?.addEventListener("click", () => setForgotMode("phone"));
+
+  forgotForm.addEventListener("submit", async e => {
+    e.preventDefault();
+    const box = qs("#forgot-result");
+    const btn = forgotForm.querySelector('button[type="submit"]');
+    const label = btn?.textContent || "Continue";
+    if (btn) { btn.disabled = true; btn.textContent = "Sending…"; }
+    box.innerHTML = "";
+    try {
+      if (forgotMode === "email") {
+        const input = qs("#forgot-email");
+        const email = input.value.trim();
+        if (!setFieldError(input, isEmail(email) ? "" : "Enter a valid email address")) return;
+        await ApiService.authRequestPasswordReset(email, `${location.origin}${pageUrl("reset-password.html")}`);
+        box.innerHTML = `<div class="notice">If <strong>${escapeHtml(email)}</strong> has an account, a reset link is on its way. Open the link on this device within an hour to choose a new password.</div>`;
+        forgotForm.reset();
+        setForgotMode("email");
+      } else {
+        const parsed = forgotPhoneSelect && forgotPhoneInput
+          ? readPhone(forgotPhoneSelect, forgotPhoneInput)
+          : { valid: false, error: "Enter your WhatsApp number." };
+        if (!setFieldError(forgotPhoneInput, parsed.valid ? "" : parsed.error || "Enter a valid WhatsApp number")) return;
+        forgotPhoneE164 = parsed.e164;
+        await ApiService.requestPhonePasswordReset(forgotPhoneE164);
+        qs("#phone-reset-panel").hidden = false;
+        qs("#forgot-phone-status").textContent = "Your WhatsApp code is on its way — enter it below with your new password. (It only arrives if this number is linked to an account for WhatsApp sign-in.)";
+      }
+    } catch (err) {
+      box.innerHTML = `<div class="notice notice-error">${escapeHtml(err.message || "We could not send the recovery message. Please try again.")}</div>`;
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = label; }
+    }
+  });
+
+  qs("#phone-reset-btn")?.addEventListener("click", async () => {
+    const status = qs("#forgot-phone-status");
+    const code = qs("#forgot-code")?.value.trim() || "";
+    const newPw = qs("#forgot-newpw")?.value || "";
+    const newPw2 = qs("#forgot-newpw2")?.value || "";
+    let ok = setFieldError(qs("#forgot-code"), /^\d{6}$/.test(code) ? "" : "Enter the 6-digit code from WhatsApp");
+    ok = setFieldError(qs("#forgot-newpw"), newPw.length >= 8 ? "" : "Use at least 8 characters") && ok;
+    ok = setFieldError(qs("#forgot-newpw2"), newPw && newPw2 === newPw ? "" : "Passwords do not match") && ok;
+    if (!ok || !forgotPhoneE164) return;
+    const btn = qs("#phone-reset-btn");
+    if (btn) btn.disabled = true;
+    try {
+      await ApiService.resetPhonePassword({ phoneNumber: forgotPhoneE164, otp: code, newPassword: newPw });
+      qs("#forgot-result").innerHTML = `<div class="notice">Password changed — log in with your new password.</div>`;
+      qs("#phone-reset-panel").hidden = true;
+      toast("Password changed.");
+      setTimeout(() => { location.href = pageUrl("login.html"); }, 900);
+    } catch (err) {
+      if (status) status.textContent = err.message || "That code didn't work. Check it and try again — codes expire after a few minutes.";
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+}
 
 /* Reset password. /pages/reset-password.html?token=… from the email. */
 const resetForm = qs("#reset-form");
@@ -189,6 +347,7 @@ const profileRoot = qs("#profile-root");
 if (profileRoot) {
   const renderProfile = (profile) => {
     const initials = `${profile.firstName?.[0] || ""}${profile.lastName?.[0] || ""}`.toUpperCase() || "G";
+    const displayEmail = isSyntheticEmail(profile.email) ? "Not added" : profile.email;
     const isAdmin = profile.role === "admin";
     profileRoot.innerHTML = `<div class="card info-card">
       <div class="profile-head">
@@ -198,12 +357,12 @@ if (profileRoot) {
             <h2 style="font-size:1.7rem">${escapeHtml(profile.firstName)} ${escapeHtml(profile.lastName)}</h2>
             ${isAdmin ? `<span class="badge badge-success">Admin</span>` : ""}
           </div>
-          <p>${escapeHtml(profile.email)}</p>
+          <p>${escapeHtml(displayEmail)}</p>
         </div>
       </div>
       <div style="margin-top:1.4rem">${completionHTML(profile)}</div>
       <dl class="kv" style="margin-top:1.6rem">
-        <dt>Email</dt><dd>${escapeHtml(profile.email)}${profile.emailVerified ? " ✓" : ""}</dd>
+        <dt>Email</dt><dd>${escapeHtml(displayEmail)}${profile.emailVerified ? " ✓" : ""}</dd>
         <dt>Phone</dt><dd>${escapeHtml(profile.phone || "Not added")}${profile.phoneVerified ? " ✓" : ""}</dd>
         <dt>Country</dt><dd>${escapeHtml(profile.country || "Nigeria")}</dd>
         <dt>Booking updates</dt><dd>${profile.notificationPreference === "email" ? "Email" : "WhatsApp"}</dd>
@@ -281,7 +440,11 @@ if (editForm) {
 
   qs("#edit-first").value = profile.firstName || "";
   qs("#edit-last").value = profile.lastName || "";
-  qs("#edit-email").value = profile.email || "";
+  qs("#edit-email").value = isSyntheticEmail(profile.email) ? "" : (profile.email || "");
+  if (isSyntheticEmail(profile.email)) {
+    const note = qs("#edit-email-note");
+    if (note) note.textContent = "No email on this account — recovery works through your WhatsApp number. Message us if you need an email added.";
+  }
   prefillPhone(editPhoneSelect, editPhoneInput, { phone: profile.phone || "", country: profile.country || "Nigeria" });
   const editPreference = profile.notificationPreference === "email" ? "email"
     : profile.notificationPreference === "whatsapp" ? "whatsapp"
@@ -296,7 +459,7 @@ if (editForm) {
     const verified = pref === "email" ? profile.emailVerified : profile.phoneVerified;
     verifiedNote.textContent = verified
       ? `Your ${pref === "email" ? "email" : "phone"} is verified ✓ — you only verify once. We'll ask again only if you change it.`
-      : `Your ${pref === "email" ? "email" : "phone"} isn't verified yet — you'll confirm it with a 6-digit code during booking (ID & verification step). Once verified, you won't need to do it again.`;
+      : `Your ${pref === "email" ? "email" : "phone"} isn't verified yet — you'll confirm it with a 6-digit code during booking (ID & verification step), which also switches on sign-in and recovery with it. Once verified, you won't need to do it again.`;
   };
   const editChannel = initChannelPills({
     radios: editChannelRadios,
@@ -343,7 +506,7 @@ if (editForm) {
     e.preventDefault();
     let ok = true;
     ok = setFieldError(qs("#edit-first"), isRequired(qs("#edit-first").value) ? "" : "Enter your first name") && ok;
-    ok = setFieldError(qs("#edit-email"), isEmail(qs("#edit-email").value) ? "" : "Enter a valid email address") && ok;
+    ok = setFieldError(qs("#edit-email"), !qs("#edit-email").value.trim() || isEmail(qs("#edit-email").value) ? "" : "Enter a valid email address") && ok;
     const phoneParsed = editPreview();
     ok = setFieldError(editPhoneInput,
       !editPhoneInput.value.trim() || phoneParsed.valid ? "" : phoneParsed.error || "Enter a valid phone number") && ok;

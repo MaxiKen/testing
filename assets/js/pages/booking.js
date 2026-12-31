@@ -16,6 +16,10 @@ import { friendlyMessage } from "../utils/net.js";
 /* ---------- Booking journey ---------- */
 const form = qs("#booking-form");
 if (form) {
+  /* Phone-only accounts carry a placeholder account email (suffix below)
+     — never shown in the UI and never used for mail. */
+  const SYNTH_EMAIL_SUFFIX = "@phone.mosphat.com.ng";
+  const isSynthEmail = (e) => String(e || "").trim().toLowerCase().endsWith(SYNTH_EMAIL_SUFFIX);
   /* The whole journey reads the live apartment list, so wait for the shared
      /api/apartments request — bounded — and say so while it is in flight. A
      failed request gets a real "try again" instead of an empty dropdown. */
@@ -89,6 +93,8 @@ if (form) {
     const bkOtpBox = qs("#bk-otp-box");
     const bkGuestNote = qs("#bk-guest-verify-note");
     let bkVerifiedHere = false;
+    let bkOtpMode = "ours";
+    let bkOtpPhone = "";
     const bkPreferenceNow = () => qsa('input[name="guest-notification"]').find(r => r.checked)?.value || "whatsapp";
     function bkContactVerified() {
       if (bkVerifiedHere) return true;
@@ -108,7 +114,7 @@ if (form) {
       if (bkOtpStatus && signedIn && !verified) {
         bkOtpStatus.textContent = bkPreferenceNow() === "email"
           ? "We'll send a 6-digit code to your account email to confirm it's yours."
-          : "We'll send a 6-digit WhatsApp code to your number to confirm it's yours.";
+          : "We'll WhatsApp a code to your number to confirm it's yours — that also switches on WhatsApp sign-in and password recovery for this account.";
       }
     }
     qs("#bk-otp-send")?.addEventListener("click", async () => {
@@ -116,21 +122,34 @@ if (form) {
       if (!bkOtpStatus) return;
       bkOtpStatus.textContent = "Sending…";
       try {
-        /* WhatsApp codes go to the profile number. If this booking is the
-           first time the guest adds one, save it to the profile first so
-           the code goes to the number they just typed. */
         if (channel === "whatsapp" && SessionService.isSignedIn()) {
           const parsedNow = readPhone(guestPhoneSelect, guestPhoneInput);
           if (!parsedNow.valid) {
             bkOtpStatus.textContent = parsedNow.error || "Add a valid phone number above first.";
             return;
           }
+          bkOtpPhone = parsedNow.e164;
+          /* WhatsApp codes go to the profile number. If this booking is the
+             first time the guest adds one, save it to the profile first. */
           if (parsedNow.e164 !== (StorageService.getProfile()?.phone || "")) {
             const saved = await ApiService.saveMyProfile({
               phone: parsedNow.e164, country: parsedNow.countryName, phoneDialCode: parsedNow.dialCode,
             });
             if (saved.user) SessionService.setUser(saved.user);
           }
+          /* Prefer Neon's phone flow: verifying links the number to the
+             account for WhatsApp sign-in/recovery. If the plugin is not
+             switched on yet, fall back to our own OTP delivery. */
+          try {
+            await ApiService.phoneSendOtp(parsedNow.e164);
+            bkOtpMode = "neon";
+            bkOtpStatus.textContent = `Code sent to ${parsedNow.e164} on WhatsApp — it expires in a few minutes.`;
+            return;
+          } catch {
+            bkOtpMode = "ours";
+          }
+        } else {
+          bkOtpMode = "ours";
         }
         const res = await ApiService.requestOtp({ channel });
         bkOtpStatus.textContent = `Code sent to ${res.destinationMasked || "your contact"} — expires in ${res.expiresInMinutes || 10} minutes.`;
@@ -144,8 +163,17 @@ if (form) {
       if (!/^\d{6}$/.test(code)) { if (errEl) errEl.textContent = "Enter the 6-digit code we sent you."; return; }
       if (errEl) errEl.textContent = "";
       try {
-        const { user } = await ApiService.verifyOtp({ channel: bkPreferenceNow(), code });
-        if (user) SessionService.setUser(user);
+        if (bkOtpMode === "neon" && bkPreferenceNow() === "whatsapp") {
+          await ApiService.phoneVerify({ phoneNumber: bkOtpPhone, code, updatePhoneNumber: true });
+          /* Mirror the confirmation onto our profile record. */
+          try {
+            const saved = await ApiService.saveMyProfile({ phoneLinked: true });
+            if (saved.user) SessionService.setUser(saved.user);
+          } catch {}
+        } else {
+          const { user } = await ApiService.verifyOtp({ channel: bkPreferenceNow(), code });
+          if (user) SessionService.setUser(user);
+        }
         bkVerifiedHere = true;
         refreshBkOtp();
         toast("Contact verified.");
@@ -175,8 +203,10 @@ if (form) {
       qs("#guest-first").readOnly = true;
       qs("#guest-last").readOnly = true;
       qs("#guest-profile-note").hidden = false;
-      qs("#guest-email").value = profile.email || "";
-      qs("#guest-email").readOnly = true;
+      if (!isSynthEmail(profile.email)) {
+        qs("#guest-email").value = profile.email || "";
+        qs("#guest-email").readOnly = true;
+      }
       prefillPhone(guestPhoneSelect, guestPhoneInput, { phone: profile.phone || "", country: profile.country || "Nigeria" });
       if (profile.phone) {
         guestPhoneInput.readOnly = true;
@@ -242,12 +272,14 @@ if (form) {
       if (!accountSlot) return;
       if (account) {
         const emailField = qs("#guest-email");
-        if (emailField) {
+        const synthAccount = isSynthEmail(account.email);
+        if (emailField && !synthAccount) {
           emailField.value = account.email;
           emailField.readOnly = true;
           emailField.title = "Bookings always use your account email.";
         }
-        accountSlot.innerHTML = `<p class="form-note">Paying as <strong>${escapeHtml(account.email)}</strong>. This booking, its receipt and any refund stay in this account. <a class="text-link" href="${pageUrl("login.html")}">Use a different account</a></p>`;
+        const payingAs = synthAccount ? "your phone account" : account.email;
+        accountSlot.innerHTML = `<p class="form-note">Paying as <strong>${escapeHtml(payingAs)}</strong>. This booking, its receipt and any refund stay in this account. <a class="text-link" href="${pageUrl("login.html")}">Use a different account</a></p>`;
         renderSummary();
         refreshBkOtp();
         return;
@@ -367,8 +399,11 @@ if (form) {
       const idErrorEl = qs("#guest-id-error");
       if (idErrorEl) idErrorEl.textContent = govId.valid ? "" : govId.error;
       ok = govId.valid && ok;
-      if (!account) {
-        ok = setFieldError(qs("#guest-email"), isEmail(qs("#guest-email").value) ? "" : "Enter a valid email address") && ok;
+      const acctEmail = account?.email || "";
+      if (!acctEmail || isSynthEmail(acctEmail)) {
+        const typedEmail = qs("#guest-email").value.trim();
+        const emailOk = isSynthEmail(acctEmail) ? (!typedEmail || isEmail(typedEmail)) : isEmail(typedEmail);
+        ok = setFieldError(qs("#guest-email"), emailOk ? "" : "Enter a valid email address") && ok;
       }
       const parsed = guestPreview();
       const phoneRequired = readGuestPreference() === "whatsapp";
@@ -384,7 +419,9 @@ if (form) {
         const parsed = readPhone(guestPhoneSelect, guestPhoneInput);
         const govId = readGovId(guestIdSelect, qs("#guest-id-number"));
         const preference = readGuestPreference();
-        const reviewEmail = account?.email || qs("#guest-email").value.trim();
+        const acctEmail = account?.email || "";
+        const typedEmail = qs("#guest-email").value.trim();
+        const reviewEmail = (!isSynthEmail(acctEmail) && acctEmail) || typedEmail || acctEmail;
         const reviewPhone = parsed.valid ? parsed.e164 : (StorageService.getProfile()?.phone || "");
         const verifiedText = bkContactVerified() ? " · contact verified ✓" : " · contact not verified yet";
         qs("#review-slot").innerHTML = `
@@ -410,7 +447,8 @@ if (form) {
       if (!qs("#agree-terms").checked) { toast("Please agree to the terms to continue."); return; }
       const { a, checkIn, checkOut, nights, q, adults, children } = renderSummary();
       const guestName = `${qs("#guest-first").value.trim()} ${qs("#guest-last").value.trim()}`.trim();
-      const guestEmail = account?.email || qs("#guest-email").value.trim();
+      const typedEmail = qs("#guest-email").value.trim();
+      const guestEmail = (account?.email && !isSynthEmail(account.email)) ? account.email : (typedEmail || account?.email || "");
       const phoneParsed = guestPreview();
       const guestPhone = phoneParsed.valid ? phoneParsed.e164 : (StorageService.getProfile()?.phone || "");
       const govId = readGovId(guestIdSelect, qs("#guest-id-number"));

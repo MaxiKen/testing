@@ -313,11 +313,16 @@ Immigration would need a provider later.
   default in Site Settings → Booking messages (`defaultNotificationChannel`;
   WhatsApp is recommended there because email can land in spam/junk) — and
   also settable at booking step 3 (saved back to the profile). Registration
-  collects only first name, last name, email and password (twice); the
-  profile then expands to phone/channel, and the profile page shows how
-  much of the record is filled in. Contact verification happens only at
-  booking step 3, once per contact: changing the phone number itself
-  re-opens phone verification.
+  collects first/last name, password (twice) and at least one contact —
+  email and/or WhatsApp number — with no code at signup (phone-only
+  accounts get a placeholder account email the guest never sees). The
+  profile page shows how much of the record is filled in. Guests can sign
+  in with email + password, phone + password, or a WhatsApp code, and
+  recover a forgotten password by email link or WhatsApp code (Neon phone
+  plugin; codes delivered to WhatsApp by our `neon-phone-webhook`
+  receiver — setup steps in `docs/phone-auth.md`). Contact verification
+  happens at booking step 3 / first recovery, once per contact: changing
+  the phone number itself re-opens phone verification.
 - Routing lives in `netlify/functions/_lib/notifications.mjs`: events →
   WhatsApp templates first (plain text fallback) or Brevo email, whichever
   channel the guest picked. Owner alert copies go to the Site Settings number.
@@ -426,6 +431,9 @@ profile present-stay card · activity log · admin dashboard.
    callbacks to the new domain.
 2. WhatsApp sending: permanent access token + phone number ID in Netlify and
    the 7 templates approved in Meta (§9) — then `messagingConfigured: true`.
+   Neon phone plugin: enable Phone Authentication + the `send.otp` webhook
+   to `/api/neon-phone-webhook` in the Neon Console — step-by-step in
+   `docs/phone-auth.md`.
 3. Brevo: confirm the sender address is verified in Brevo (§10), or sends
    will be rejected.
 4. Set `OTP_SIGNING_KEY` in Netlify (§11).

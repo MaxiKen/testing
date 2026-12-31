@@ -33,7 +33,10 @@ export default async (req) => {
      and are stored E.164 via the shared parser; changing the number clears
      its OTP verification. Government ID is deliberately NOT part of the
      profile: a guest shows one ID per booking, recorded on the booking
-     row only (see bookings.mjs). */
+     row only (see bookings.mjs). Phone numbers are unique across accounts
+     (they double as a sign-in/recovery identifier). `phoneLinked` is set
+     only after Neon confirmed the number at booking step 3 and marks the
+     profile phone verified. */
   const dbUrl = getDatabaseUrl();
   if (!dbUrl) return badRequest("This isn't available right now. Please try again later.", 500);
 
@@ -80,13 +83,23 @@ export default async (req) => {
   const sql = neon(dbUrl);
   try {
     await ensureUserProfilesTable(sql);
+    if (phone) {
+      const dup = await sql`
+        SELECT user_id FROM user_profiles
+        WHERE phone = ${phone} AND user_id <> ${auth.profile.user_id}
+        LIMIT 1
+      `;
+      if (dup.length) {
+        return badRequest("That WhatsApp number is already on another account. Use a different number, or log in to that account.", 409);
+      }
+    }
     const rows = await sql`
       UPDATE user_profiles
       SET full_name = ${name !== undefined ? name : (auth.profile.full_name || "")},
           phone = ${phone !== undefined ? phone : (auth.profile.phone || "")},
           country = ${country !== undefined ? country : (auth.profile.country || "Nigeria")},
           notification_preference = ${notificationPreference !== undefined ? notificationPreference : (auth.profile.notification_preference || "whatsapp")},
-          phone_verified_at = ${phoneChanged ? null : auth.profile.phone_verified_at || null},
+          phone_verified_at = CASE WHEN ${phoneChanged} THEN NULL WHEN ${body.phoneLinked === true} THEN NOW() ELSE phone_verified_at END,
           updated_at = NOW()
       WHERE user_id = ${auth.profile.user_id}
       RETURNING *

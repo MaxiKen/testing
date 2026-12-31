@@ -39,7 +39,11 @@
     <form id="register-form" novalidate><div class="form-grid">
       <div class="field"><label for="reg-first">First name</label><input id="reg-first" type="text" autocomplete="given-name"><p class="field-error"></p></div>
       <div class="field"><label for="reg-last">Last name</label><input id="reg-last" type="text" autocomplete="family-name"><p class="field-error"></p></div>
-      <div class="field full"><label for="reg-email">Email</label><input id="reg-email" type="email" autocomplete="email"><p class="field-error"></p></div>
+      <div class="field full"><label for="reg-email">Email <span class="muted small">(optional if you add a WhatsApp number)</span></label><input id="reg-email" type="email" autocomplete="email"><p class="field-error"></p>
+        <p class="field-note small muted" style="margin-top:.4rem"><strong>How we'll reach you:</strong> add at least one of email or WhatsApp number — we'll use it only if you choose it for booking updates and to help you recover your account if you forget your password. No code or verification now.</p>
+      </div>
+      <div class="field"><label for="reg-phone-country">Country</label><select id="reg-phone-country" aria-label="Phone country"></select><p class="field-error"></p></div>
+      <div class="field"><label for="reg-phone">WhatsApp number <span class="muted small">(optional if email added)</span></label><input id="reg-phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="0810 034 6220"><p class="field-note small muted" id="reg-phone-hint">Type the number the way you dial it — we add the country code for you.</p><p class="field-error"></p></div>
       <div class="field full"><label for="reg-password">Password</label><input id="reg-password" type="password" autocomplete="new-password"><p class="field-note small muted">At least 8 characters. Tap the eye to check what you typed.</p><p class="field-error"></p>
       <div class="field full"><label for="reg-password2">Repeat password</label><input id="reg-password2" type="password" autocomplete="new-password"><p class="field-error"></p></div></div>
     </div>
