@@ -1,69 +1,69 @@
-import{a as X}from"../chunks/chunk-LS77VCGJ.js";import{a as K}from"../chunks/chunk-KLRACV4D.js";import{d as V,e as U}from"../chunks/chunk-OTPH6PUD.js";import{a as Y}from"../chunks/chunk-NCDZTN4Z.js";import{a as _}from"../chunks/chunk-D2OSALBH.js";import{a as G}from"../chunks/chunk-NX7UJFMM.js";import{a as Q}from"../chunks/chunk-SXJ26JG3.js";import{c as J}from"../chunks/chunk-GI7NFEUG.js";import{e as x,f as C}from"../chunks/chunk-SNSG5X2S.js";import{a as k,b as W,c as R}from"../chunks/chunk-6R5CLFUG.js";import{a as L}from"../chunks/chunk-NOFJAAP6.js";import{a as v,b as z,c as A,d as i,f as I,h as w,j as N,k as B,m as D,r as H}from"../chunks/chunk-WWOLEYUC.js";function j(d,y=0){if(!d?.length)return;let e=y,s=document.createElement("div");s.className="lightbox",s.setAttribute("role","dialog"),s.setAttribute("aria-label","Photo gallery"),s.innerHTML=`<button class="lightbox-btn lightbox-close" aria-label="Close">\u2715</button>
+import{a as X}from"../chunks/chunk-LS77VCGJ.js";import{a as K}from"../chunks/chunk-KLRACV4D.js";import{d as V,e as R}from"../chunks/chunk-OTPH6PUD.js";import{a as Y}from"../chunks/chunk-NCDZTN4Z.js";import{a as _}from"../chunks/chunk-D2OSALBH.js";import{a as B}from"../chunks/chunk-NX7UJFMM.js";import{a as Q}from"../chunks/chunk-SXJ26JG3.js";import{c as J}from"../chunks/chunk-GI7NFEUG.js";import{e as x,f as P}from"../chunks/chunk-SNSG5X2S.js";import{a as k,b as W,c as T}from"../chunks/chunk-6R5CLFUG.js";import{a as L}from"../chunks/chunk-NOFJAAP6.js";import{a as v,b as z,c as A,d as a,f as I,h as w,j as N,k as q,m as D,r as C}from"../chunks/chunk-WWOLEYUC.js";function G(c,b=0){if(!c?.length)return;let e=b,s=document.createElement("div");s.className="lightbox",s.setAttribute("role","dialog"),s.setAttribute("aria-label","Photo gallery"),s.innerHTML=`<button class="lightbox-btn lightbox-close" aria-label="Close">\u2715</button>
     <button class="lightbox-btn lightbox-prev" aria-label="Previous photo">\u2039</button>
     <img alt="">
     <button class="lightbox-btn lightbox-next" aria-label="Next photo">\u203A</button>
-    <div class="lightbox-counter"></div>`,document.body.append(s),document.body.style.overflow="hidden";let g=s.querySelector("img"),f=s.querySelector(".lightbox-counter"),u=(o=0)=>{g.classList.remove("lightbox-photo-enter"),g.offsetWidth,g.dataset.motionDirection=String(o),g.src=w(d[e].src),g.alt=d[e].alt||"",f.textContent=`${e+1} / ${d.length}`,g.classList.add("lightbox-photo-enter")},l=o=>{e=(e+o+d.length)%d.length,u(o)},c=()=>{s.remove(),document.body.style.overflow="",document.removeEventListener("keydown",$)},$=o=>{o.key==="Escape"&&c(),o.key==="ArrowRight"&&l(1),o.key==="ArrowLeft"&&l(-1)};document.addEventListener("keydown",$),U(c),s.querySelector(".lightbox-close").onclick=c,s.querySelector(".lightbox-next").onclick=()=>l(1),s.querySelector(".lightbox-prev").onclick=()=>l(-1),s.addEventListener("click",o=>{o.target===s&&c()});let m=null;s.addEventListener("touchstart",o=>m=o.touches[0].clientX,{passive:!0}),s.addEventListener("touchend",o=>{if(m===null)return;let b=o.changedTouches[0].clientX-m;Math.abs(b)>45&&l(b<0?1:-1),m=null},{passive:!0}),u()}var F=["January","February","March","April","May","June","July","August","September","October","November","December"],Z=["Su","Mo","Tu","We","Th","Fr","Sa"];function ee(d,{apartment:y,checkIn:e="",checkOut:s="",onChange:g}){if(!d)return;let f=new Date,u=new Date(f.getFullYear(),f.getMonth(),1),l=e,c=s;function $(){let o=u.getFullYear(),b=u.getMonth(),M=new Date(o,b,1).getDay(),P=new Date(o,b+1,0).getDate(),S=u>new Date(f.getFullYear(),f.getMonth(),1),T=Z.map(n=>`<div class="calendar-dow">${n}</div>`).join("");for(let n=0;n<M;n++)T+="<div></div>";for(let n=1;n<=P;n++){let h=B(new Date(o,b,n)),t=x.isDateAvailable(y,h),a=h===l||h===c,r=l&&c&&h>l&&h<c;T+=`<button type="button" class="calendar-day ${a?"selected":""} ${r?"in-range":""}"
-        data-date="${h}" ${!t&&h!==c?"disabled":""}
-        aria-label="${h}${t?"":", unavailable"}">${n}</button>`}d.innerHTML=`<div class="calendar">
+    <div class="lightbox-counter"></div>`,document.body.append(s),document.body.style.overflow="hidden";let p=s.querySelector("img"),y=s.querySelector(".lightbox-counter"),u=(i=0)=>{p.classList.remove("lightbox-photo-enter"),p.offsetWidth,p.dataset.motionDirection=String(i),p.src=w(c[e].src),p.alt=c[e].alt||"",y.textContent=`${e+1} / ${c.length}`,p.classList.add("lightbox-photo-enter")},r=i=>{e=(e+i+c.length)%c.length,u(i)},l=()=>{s.remove(),document.body.style.overflow="",document.removeEventListener("keydown",$)},$=i=>{i.key==="Escape"&&l(),i.key==="ArrowRight"&&r(1),i.key==="ArrowLeft"&&r(-1)};document.addEventListener("keydown",$),R(l),s.querySelector(".lightbox-close").onclick=l,s.querySelector(".lightbox-next").onclick=()=>r(1),s.querySelector(".lightbox-prev").onclick=()=>r(-1),s.addEventListener("click",i=>{i.target===s&&l()});let m=null;s.addEventListener("touchstart",i=>m=i.touches[0].clientX,{passive:!0}),s.addEventListener("touchend",i=>{if(m===null)return;let h=i.changedTouches[0].clientX-m;Math.abs(h)>45&&r(h<0?1:-1),m=null},{passive:!0}),u()}var j=["January","February","March","April","May","June","July","August","September","October","November","December"],Z=["Su","Mo","Tu","We","Th","Fr","Sa"];function ee(c,{apartment:b,checkIn:e="",checkOut:s="",onChange:p}){if(!c)return;let y=new Date,u=new Date(y.getFullYear(),y.getMonth(),1),r=e,l=s;function $(){let i=u.getFullYear(),h=u.getMonth(),H=new Date(i,h,1).getDay(),O=new Date(i,h+1,0).getDate(),M=u>new Date(y.getFullYear(),y.getMonth(),1),S=Z.map(o=>`<div class="calendar-dow">${o}</div>`).join("");for(let o=0;o<H;o++)S+="<div></div>";for(let o=1;o<=O;o++){let t=q(new Date(i,h,o)),n=x.isDateAvailable(b,t),f=t===r||t===l,g=r&&l&&t>r&&t<l;S+=`<button type="button" class="calendar-day ${f?"selected":""} ${g?"in-range":""}"
+        data-date="${t}" ${!n&&t!==l?"disabled":""}
+        aria-label="${t}${n?"":", unavailable"}">${o}</button>`}c.innerHTML=`<div class="calendar">
       <div class="calendar-head">
-        <h3 aria-live="polite">${F[b]} ${o}</h3>
+        <h3 aria-live="polite">${j[h]} ${i}</h3>
         <div class="calendar-nav">
-          <button type="button" data-nav="-1" ${S?"":"disabled"} aria-label="Previous month">\u2039</button>
+          <button type="button" data-nav="-1" ${M?"":"disabled"} aria-label="Previous month">\u2039</button>
           <button type="button" data-nav="1" aria-label="Next month">\u203A</button>
         </div>
       </div>
-      <div class="calendar-grid" role="grid" aria-label="Available nights, ${F[b]} ${o}">${T}</div>
+      <div class="calendar-grid" role="grid" aria-label="Available nights, ${j[h]} ${i}">${S}</div>
       <div class="calendar-legend">
-        <span>\u25CF Selected</span><span><s>${f.getDate()}</s> Unavailable / past</span>
-        <span>Minimum stay: ${y.minStay||1} night(s)</span>
+        <span>\u25CF Selected</span><span><s>${y.getDate()}</s> Unavailable / past</span>
+        <span>Minimum stay: ${b.minStay||1} night(s)</span>
       </div>
       <p class="form-note" style="margin-top:.6rem">Select your check-in and check-out dates.</p>
-    </div>`,d.querySelectorAll("[data-nav]").forEach(n=>n.onclick=()=>{u=new Date(u.getFullYear(),u.getMonth()+ +n.dataset.nav,1),$()}),d.querySelectorAll("[data-date]").forEach(n=>n.onclick=()=>m(n.dataset.date));let p=[...d.querySelectorAll("[data-date]")],q=p.find(n=>n.dataset.date===l)||p.find(n=>!n.disabled)||p[0];p.forEach(n=>{n.tabIndex=n===q?0:-1}),d.querySelector(".calendar-grid").addEventListener("keydown",n=>{let h=n.target.closest("[data-date]");if(!h)return;let t=p.indexOf(h),a={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[n.key];if(a!=null){n.preventDefault();let r=t+a;for(;r>=0&&r<p.length&&p[r].disabled;)r+=a>0?1:-1;r>=0&&r<p.length&&(p.forEach(E=>{E.tabIndex=-1}),p[r].tabIndex=0,p[r].focus());return}if(n.key==="Home"||n.key==="End"){n.preventDefault();let r=n.key==="Home"?p.find(E=>!E.disabled):[...p].reverse().find(E=>!E.disabled);p.forEach(E=>{E.tabIndex=-1}),r&&(r.tabIndex=0,r.focus());return}if(n.key==="PageUp"||n.key==="PageDown"){n.preventDefault();let r=n.key==="PageUp"?-1:1;u=new Date(u.getFullYear(),u.getMonth()+r,1),$(),d.querySelector("[data-date]:not([disabled])")?.focus()}})}function m(o){if(!(o<N())){if(!l||l&&c||o<=l)l=o,c="";else{let b=x.check(y,l,o);b.available?c=o:(L(b.reason),l=o,c="")}$(),g?.({checkIn:l,checkOut:c,nights:l&&c?D(l,c):0})}}return $(),{getSelection:()=>({checkIn:l,checkOut:c})}}var ae=/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{6,})/i,ie=/vimeo\.com\/(?:video\/)?(\d+)/i;function oe(d){let y=String(d||"").trim();if(!y)return{kind:"none",id:""};let e=y.match(ae);if(e)return{kind:"youtube",id:e[1]};let s=y.match(ie);return s?{kind:"vimeo",id:s[1]}:{kind:"file",id:y}}function te({src:d,title:y="Video tour",poster:e="",id:s=""}={}){let{kind:g,id:f}=oe(d),u=i(y);return g==="youtube"?`<div class="video-frame"><iframe
-      src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(f)}?rel=0"
+    </div>`,c.querySelectorAll("[data-nav]").forEach(o=>o.onclick=()=>{u=new Date(u.getFullYear(),u.getMonth()+ +o.dataset.nav,1),$()}),c.querySelectorAll("[data-date]").forEach(o=>o.onclick=()=>m(o.dataset.date));let d=[...c.querySelectorAll("[data-date]")],U=d.find(o=>o.dataset.date===r)||d.find(o=>!o.disabled)||d[0];d.forEach(o=>{o.tabIndex=o===U?0:-1}),c.querySelector(".calendar-grid").addEventListener("keydown",o=>{let t=o.target.closest("[data-date]");if(!t)return;let n=d.indexOf(t),f={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[o.key];if(f!=null){o.preventDefault();let g=n+f;for(;g>=0&&g<d.length&&d[g].disabled;)g+=f>0?1:-1;g>=0&&g<d.length&&(d.forEach(E=>{E.tabIndex=-1}),d[g].tabIndex=0,d[g].focus());return}if(o.key==="Home"||o.key==="End"){o.preventDefault();let g=o.key==="Home"?d.find(E=>!E.disabled):[...d].reverse().find(E=>!E.disabled);d.forEach(E=>{E.tabIndex=-1}),g&&(g.tabIndex=0,g.focus());return}if(o.key==="PageUp"||o.key==="PageDown"){o.preventDefault();let g=o.key==="PageUp"?-1:1;u=new Date(u.getFullYear(),u.getMonth()+g,1),$(),c.querySelector("[data-date]:not([disabled])")?.focus()}})}function m(i){if(!(i<N())){if(!r||r&&l||i<=r)r=i,l="";else{let h=x.check(b,r,i);h.available?l=i:(L(h.reason),r=i,l="")}$(),p?.({checkIn:r,checkOut:l,nights:r&&l?D(r,l):0})}}return $(),{getSelection:()=>({checkIn:r,checkOut:l})}}var ae=/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{6,})/i,ie=/vimeo\.com\/(?:video\/)?(\d+)/i;function oe(c){let b=String(c||"").trim();if(!b)return{kind:"none",id:""};let e=b.match(ae);if(e)return{kind:"youtube",id:e[1]};let s=b.match(ie);return s?{kind:"vimeo",id:s[1]}:{kind:"file",id:b}}function te({src:c,title:b="Video tour",poster:e="",id:s=""}={}){let{kind:p,id:y}=oe(c),u=a(b);return p==="youtube"?`<div class="video-frame"><iframe
+      src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(y)}?rel=0"
       title="${u}" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-      referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>`:g==="vimeo"?`<div class="video-frame"><iframe
-      src="https://player.vimeo.com/video/${encodeURIComponent(f)}"
+      referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>`:p==="vimeo"?`<div class="video-frame"><iframe
+      src="https://player.vimeo.com/video/${encodeURIComponent(y)}"
       title="${u}" loading="lazy" allow="autoplay; fullscreen; picture-in-picture"
-      referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>`:g==="none"?"":`<div class="video-frame"><video${s?` id="${i(s)}"`:""} controls preload="none"${e?` poster="${i(w(e))}"`:""}>
-    <source src="${i(w(f))}" type="video/mp4">
+      referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>`:p==="none"?"":`<div class="video-frame"><video${s?` id="${a(s)}"`:""} controls preload="none"${e?` poster="${a(w(e))}"`:""}>
+    <source src="${a(w(y))}" type="video/mp4">
     Your browser does not support video playback.
-  </video></div>`}function ne(){let d=v("#details-root"),y=C.getBySlug(A("slug"))||C.getById(A("id"));if(!y)d.innerHTML=`<div class="container section"><div class="empty-state">
+  </video></div>`}function ne(){let c=v("#details-root"),b=P.getBySlug(A("slug"))||P.getById(A("id"));if(!b)c.innerHTML=`<div class="container section"><div class="empty-state">
     <h3>Apartment not found</h3>
     <p>This apartment may have been removed, or the link is incorrect.</p>
     <a class="btn btn-primary" href="${I("apartments.html")}">Browse all apartments</a>
-  </div></div>`;else{let M=function(){let t=m.value&&o.value?D(m.value,o.value):0,a=C.quote(e,Math.max(t,0));return v("#price-lines").innerHTML=t>0?`
-      <div><span>${k(a.nightly)} \xD7 ${R(t,"night")}</span><span>${k(a.subtotal)}</span></div>
-      ${a.discount?`<div><span>Discount (${e.discountPercent}%)</span><span>\u2212${k(a.discount)}</span></div>`:""}
-      ${a.cleaning?`<div><span>Cleaning fee</span><span>${k(a.cleaning)}</span></div>`:""}
-      ${a.deposit?`<div><span>Refundable deposit (payable separately)</span><span>${k(a.deposit)}</span></div>`:""}
-      <div class="price-total"><span>Estimated total</span><span>${k(a.total)}</span></div>`:'<p class="form-note">Select check-in and check-out dates to see the total price.</p>',O(),t},P=function(){ee(v("#calendar-slot"),{apartment:e,checkIn:m.value,checkOut:o.value,onChange:({checkIn:t,checkOut:a})=>{m.value=t,o.value=a,M()}})},q=function(){let t=new URLSearchParams({slug:e.slug});return b?.value&&t.set("guests",b.value),m?.value&&t.set("checkIn",m.value),o?.value&&t.set("checkOut",o.value),`${I("booking.html")}?${t}`},O=function(){let t=q();["#book-now","#mobile-book"].forEach(a=>{let r=v(a);r&&(r.href=t)})},e=y,s=Y.getById(e.locationId);K.view(e),document.title=`${e.name} \u2014 ${e.neighbourhood}, ${e.city} | ${H.businessName}`,v('meta[name="description"]')?.setAttribute("content",`${e.propertyType} in ${e.neighbourhood}, ${e.city}. Sleeps ${e.maxGuests}. ${k(e.pricePerNight)} per night.`);let g=document.createElement("script");g.type="application/ld+json",g.textContent=JSON.stringify({"@context":"https://schema.org","@type":"Apartment",name:e.name,description:e.description,address:{"@type":"PostalAddress",addressLocality:e.city,addressRegion:e.state,addressCountry:e.country},numberOfBedrooms:e.bedrooms,numberOfBathroomsTotal:e.bathrooms,occupancy:{"@type":"QuantitativeValue",maxValue:e.maxGuests}}),document.head.append(g);let f=G.isWishlisted(e.id),u=e.bedrooms===0?"Studio":R(e.bedrooms,"bedroom"),l={};e.amenities.forEach(t=>{let a=X[t];a&&(l[a.category]||=[]).push(a.label)});let c=Q.filter(t=>t.apartmentId===e.id),$=C.similar(e);d.innerHTML=`<div class="container">
+  </div></div>`;else{let H=function(){let t=new URLSearchParams({slug:e.slug});return h?.value&&t.set("guests",h.value),m?.value&&t.set("checkIn",m.value),i?.value&&t.set("checkOut",i.value),`${I("booking.html")}?${t}`},O=function(){let t=H();["#book-now","#mobile-book"].forEach(n=>{let f=v(n);f&&(f.href=t)})},M=function(){let t=m.value&&i.value?D(m.value,i.value):0,n=P.quote(e,Math.max(t,0));return v("#price-lines").innerHTML=t>0?`
+      <div><span>${k(n.nightly)} \xD7 ${T(t,"night")}</span><span>${k(n.subtotal)}</span></div>
+      ${n.discount?`<div><span>Discount (${e.discountPercent}%)</span><span>\u2212${k(n.discount)}</span></div>`:""}
+      ${n.cleaning?`<div><span>Cleaning fee</span><span>${k(n.cleaning)}</span></div>`:""}
+      ${n.deposit?`<div><span>Refundable deposit (payable separately)</span><span>${k(n.deposit)}</span></div>`:""}
+      <div class="price-total"><span>Estimated total</span><span>${k(n.total)}</span></div>`:'<p class="form-note">Select check-in and check-out dates to see the total price.</p>',O(),t},S=function(){ee(v("#calendar-slot"),{apartment:e,checkIn:m.value,checkOut:i.value,onChange:({checkIn:t,checkOut:n})=>{m.value=t,i.value=n,M()}})},e=b,s=Y.getById(e.locationId);K.view(e),document.title=`${e.name} \u2014 ${e.neighbourhood}, ${e.city} | ${C.businessName}`,v('meta[name="description"]')?.setAttribute("content",`${e.propertyType} in ${e.neighbourhood}, ${e.city}. Sleeps ${e.maxGuests}. ${k(e.pricePerNight)} per night.`);let p=document.createElement("script");p.type="application/ld+json",p.textContent=JSON.stringify({"@context":"https://schema.org","@type":"Apartment",name:e.name,description:e.description,address:{"@type":"PostalAddress",addressLocality:e.city,addressRegion:e.state,addressCountry:e.country},numberOfBedrooms:e.bedrooms,numberOfBathroomsTotal:e.bathrooms,occupancy:{"@type":"QuantitativeValue",maxValue:e.maxGuests}}),document.head.append(p);let y=B.isWishlisted(e.id),u=e.bedrooms===0?"Studio":T(e.bedrooms,"bedroom"),r={};e.amenities.forEach(t=>{let n=X[t];n&&(r[n.category]||=[]).push(n.label)});let l=Q.filter(t=>t.apartmentId===e.id),$=P.similar(e);c.innerHTML=`<div class="container">
     <nav class="breadcrumb" aria-label="Breadcrumb">
       <a href="../index.html">Home</a> <span>\u203A</span>
       <a href="${I("apartments.html")}">Apartments</a> <span>\u203A</span>
-      ${s?`<a href="${I("location-details.html")}?slug=${s.slug}">${i(s.name)}</a> <span>\u203A</span>`:""}
-      <span aria-current="page">${i(e.name)}</span>
+      ${s?`<a href="${I("location-details.html")}?slug=${s.slug}">${a(s.name)}</a> <span>\u203A</span>`:""}
+      <span aria-current="page">${a(e.name)}</span>
     </nav>
 
     <div class="flex-between" style="align-items:start">
       <div>
-        <h1 style="font-size:clamp(1.8rem,4vw,2.6rem)">${i(e.name)}</h1>
-        <p style="margin-top:.4rem">${i(e.neighbourhood)}, ${i(e.city)}, ${i(e.state)}
-          \xB7 ${i(e.propertyType)} \xB7 ${u} \xB7 ${R(e.bathrooms,"bathroom")} \xB7 Sleeps ${e.maxGuests}
+        <h1 style="font-size:clamp(1.8rem,4vw,2.6rem)">${a(e.name)}</h1>
+        <p style="margin-top:.4rem">${a(e.neighbourhood)}, ${a(e.city)}, ${a(e.state)}
+          \xB7 ${a(e.propertyType)} \xB7 ${u} \xB7 ${T(e.bathrooms,"bathroom")} \xB7 Sleeps ${e.maxGuests}
           ${e.rating?` \xB7 <span class="rating">${e.rating} (${e.reviewCount} reviews)</span>`:""}</p>
       </div>
       <div style="display:flex;gap:.6rem;flex-wrap:wrap">
-        <button class="btn btn-outline btn-sm" data-wishlist="${e.id}" id="save-btn">${f?"\u2665 Saved":"\u2661 Save"}</button>
+        <button class="btn btn-outline btn-sm" data-wishlist="${e.id}" id="save-btn">${y?"\u2665 Saved":"\u2661 Save"}</button>
         <button class="btn btn-outline btn-sm" data-share>Share</button>
       </div>
     </div>
 
     <div class="apt-gallery" style="margin-top:1.4rem">
       ${e.images?.length?`
-        <img class="apt-gallery-main" data-gallery="0" src="${w(e.images[0].src)}" alt="${i(e.images[0].alt)}">
+        <img class="apt-gallery-main" data-gallery="0" src="${w(e.images[0].src)}" alt="${a(e.images[0].alt)}">
         ${e.images.length>1?`<div class="apt-gallery-thumbs">
-          ${e.images.slice(1,5).map((t,a)=>{let r=a===3&&e.images.length>5?e.images.length-5:0;return`<button type="button" class="apt-gallery-thumb" data-gallery="${a+1}" aria-label="View photo ${a+2}">
-              <img src="${w(t.src)}" alt="${i(t.alt)}" loading="lazy">
-              ${r>0?`<span class="apt-gallery-more">+${r}</span>`:""}
+          ${e.images.slice(1,5).map((t,n)=>{let f=n===3&&e.images.length>5?e.images.length-5:0;return`<button type="button" class="apt-gallery-thumb" data-gallery="${n+1}" aria-label="View photo ${n+2}">
+              <img src="${w(t.src)}" alt="${a(t.alt)}" loading="lazy">
+              ${f>0?`<span class="apt-gallery-more">+${f}</span>`:""}
             </button>`}).join("")}
         </div>`:""}`:'<div class="empty-state"><h3>Photos coming soon</h3></div>'}
     </div>
@@ -72,32 +72,32 @@ import{a as X}from"../chunks/chunk-LS77VCGJ.js";import{a as K}from"../chunks/chu
       <div>
         <section class="details-section" style="padding-top:0">
           <h2>About this apartment</h2>
-          <p>${i(e.description)}</p>
+          <p>${a(e.description)}</p>
           ${e.highlights?.length?`<ul class="amenity-grid" style="margin-top:1.2rem">
-            ${e.highlights.map(t=>`<li class="amenity">${i(t)}</li>`).join("")}</ul>`:""}
+            ${e.highlights.map(t=>`<li class="amenity">${a(t)}</li>`).join("")}</ul>`:""}
         </section>
 
         ${e.videos?.length?`<section class="details-section">
           <h2>Video tour</h2>
           ${e.videos.map(t=>`<div style="margin-bottom:1.2rem">
             ${te({src:t.src,title:t.title||`${e.name} video tour`,poster:t.poster||e.images[0]?.src||""})}
-            <p class="small" style="margin-top:.5rem">${i(t.title||"Apartment video")}</p></div>`).join("")}
+            <p class="small" style="margin-top:.5rem">${a(t.title||"Apartment video")}</p></div>`).join("")}
         </section>`:""}
 
         <section class="details-section">
           <h2>Sleeping arrangements</h2>
           <div class="sleep-grid">
-            ${e.beds.map(t=>`<div class="card info-card"><h3 style="font-size:1.05rem">${i(t.room)}</h3>
-              <p>${t.count} \xD7 ${i(t.type)}</p></div>`).join("")}
+            ${e.beds.map(t=>`<div class="card info-card"><h3 style="font-size:1.05rem">${a(t.room)}</h3>
+              <p>${t.count} \xD7 ${a(t.type)}</p></div>`).join("")}
           </div>
           <p style="margin-top:1rem">Maximum occupancy: <strong>${e.maxGuests} guests</strong>.</p>
         </section>
 
         <section class="details-section">
           <h2>Amenities</h2>
-          ${Object.entries(l).map(([t,a])=>`
-            <h3 style="font-size:1.05rem;margin-block:1rem .6rem">${i(t)}</h3>
-            <ul class="amenity-grid">${a.map(r=>`<li class="amenity">${i(r)}</li>`).join("")}</ul>`).join("")}
+          ${Object.entries(r).map(([t,n])=>`
+            <h3 style="font-size:1.05rem;margin-block:1rem .6rem">${a(t)}</h3>
+            <ul class="amenity-grid">${n.map(f=>`<li class="amenity">${a(f)}</li>`).join("")}</ul>`).join("")}
         </section>
 
         <section class="details-section" id="calendar-section">
@@ -108,13 +108,13 @@ import{a as X}from"../chunks/chunk-LS77VCGJ.js";import{a as K}from"../chunks/chu
 
         <section class="details-section">
           <h2>Location</h2>
-          <p><strong>${i(e.neighbourhood)}, ${i(e.city)}, ${i(e.state)}, ${i(e.country)}</strong></p>
-          ${s?`<p style="margin-top:.6rem">${i(s.description)}</p>
+          <p><strong>${a(e.neighbourhood)}, ${a(e.city)}, ${a(e.state)}, ${a(e.country)}</strong></p>
+          ${s?`<p style="margin-top:.6rem">${a(s.description)}</p>
             ${s.landmarks?.length?`<h3 style="font-size:1.05rem;margin-block:1rem .5rem">Nearby</h3>
-              <ul class="amenity-grid">${s.landmarks.map(t=>`<li class="amenity">${i(t)}</li>`).join("")}</ul>`:""}`:""}
+              <ul class="amenity-grid">${s.landmarks.map(t=>`<li class="amenity">${a(t)}</li>`).join("")}</ul>`:""}`:""}
           <div class="map-placeholder map-link-card" style="margin-top:1.2rem">
-            <div><strong>${i(H.address)}</strong><p>Open the location in Google Maps for directions.</p>
-            <a class="btn btn-primary" href="${e.lat!=null&&e.lng!=null?`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.lat+","+e.lng)}`:i(H.mapsUrl)}" target="_blank" rel="noopener">Open in Google Maps</a></div>
+            <div><strong>${a(C.address)}</strong><p>Open the location in Google Maps for directions.</p>
+            <a class="btn btn-primary" href="${e.lat!=null&&e.lng!=null?`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.lat+","+e.lng)}`:a(C.mapsUrl)}" target="_blank" rel="noopener">Open in Google Maps</a></div>
           </div>
           ${Number.isFinite(Number(e.lat))&&Number.isFinite(Number(e.lng))&&e.lat!==null&&e.lng!==null&&e.lat!==""&&e.lng!==""?`
             <div style="margin-top:1rem;border-radius:12px;overflow:hidden;border:1px solid var(--color-border)">
@@ -126,25 +126,25 @@ import{a as X}from"../chunks/chunk-LS77VCGJ.js";import{a as K}from"../chunks/chu
         <details class="details-collapsible">
           <summary>House rules</summary>
           <dl class="kv">
-            <dt>Check-in</dt><dd>From ${i(e.checkInTime)}</dd>
-            <dt>Check-out</dt><dd>By ${i(e.checkOutTime)}</dd>
-            <dt>Smoking</dt><dd>${i(e.houseRules.smoking)}</dd>
-            <dt>Pets</dt><dd>${i(e.houseRules.pets)}</dd>
-            <dt>Parties</dt><dd>${i(e.houseRules.parties)}</dd>
-            <dt>Noise</dt><dd>${i(e.houseRules.noise)}</dd>
+            <dt>Check-in</dt><dd>From ${a(e.checkInTime)}</dd>
+            <dt>Check-out</dt><dd>By ${a(e.checkOutTime)}</dd>
+            <dt>Smoking</dt><dd>${a(e.houseRules.smoking)}</dd>
+            <dt>Pets</dt><dd>${a(e.houseRules.pets)}</dd>
+            <dt>Parties</dt><dd>${a(e.houseRules.parties)}</dd>
+            <dt>Noise</dt><dd>${a(e.houseRules.noise)}</dd>
             <dt>Maximum guests</dt><dd>${e.maxGuests}</dd>
-            <dt>Identification</dt><dd>${i(e.houseRules.idRequired)}</dd>
-            <dt>Cancellation</dt><dd>${i(e.cancellationPolicy)}</dd>
+            <dt>Identification</dt><dd>${a(e.houseRules.idRequired)}</dd>
+            <dt>Cancellation</dt><dd>${a(e.cancellationPolicy)}</dd>
           </dl>
         </details>
 
-        <details class="details-collapsible" ${c.length?"open":""}>
-          <summary>Guest reviews (${c.length})</summary>
-          ${c.length?c.map(t=>`
+        <details class="details-collapsible" ${l.length?"open":""}>
+          <summary>Guest reviews (${l.length})</summary>
+          ${l.length?l.map(t=>`
             <article class="card review-card" style="margin-bottom:1rem">
               <p class="rating">${t.rating} / 5</p>
-              <p style="margin-block:.6rem">\u201C${i(t.comment)}\u201D</p>
-              <strong>${i(t.guestName)}</strong> <span class="muted small">${W(t.date)}</span>
+              <p style="margin-block:.6rem">\u201C${a(t.comment)}\u201D</p>
+              <strong>${a(t.guestName)}</strong> <span class="muted small">${W(t.date)}</span>
             </article>`).join(""):`<div class="empty-state"><h3>No reviews yet</h3>
              <p>Reviews from genuine completed stays will appear here.</p></div>`}
         </details>
@@ -162,7 +162,7 @@ import{a as X}from"../chunks/chunk-LS77VCGJ.js";import{a as K}from"../chunks/chu
             <input id="bk-checkout" type="date" min="${N()}"></div>
         </div>
         <div class="field"><label for="bk-guests">Guests</label>
-          <select id="bk-guests">${Array.from({length:e.maxGuests},(t,a)=>`<option value="${a+1}" ${a+1===Math.min(2,e.maxGuests)?"selected":""}>${a+1} guest${a?"s":""}</option>`).join("")}
+          <select id="bk-guests">${Array.from({length:e.maxGuests},(t,n)=>`<option value="${n+1}" ${n+1===Math.min(2,e.maxGuests)?"selected":""}>${n+1} guest${n?"s":""}</option>`).join("")}
           </select></div>
         <div class="price-lines" id="price-lines"></div>
         <button class="btn btn-outline btn-block" id="check-availability">Check availability</button>
@@ -175,5 +175,5 @@ import{a as X}from"../chunks/chunk-LS77VCGJ.js";import{a as K}from"../chunks/chu
       <div class="section-head"><div><p class="eyebrow">Keep looking</p><h2>Similar apartments</h2></div></div>
       <div class="property-grid">${_($)}</div>
     </section>`:""}
-  </div>`,z("[data-gallery]").forEach(t=>t.onclick=()=>j(e.images,+t.dataset.gallery)),v("#view-photos")?.addEventListener("click",()=>j(e.images,0)),V(document,"wishlist-changed",()=>{let t=v("#save-btn");t&&(t.textContent=G.isWishlisted(e.id)?"\u2665 Saved":"\u2661 Save")});let m=v("#bk-checkin"),o=v("#bk-checkout"),b=v("#bk-guests");m.value=A("checkIn"),o.value=A("checkOut"),A("guests")&&(b.value=Math.min(+A("guests"),e.maxGuests)),[m,o].forEach(t=>t.addEventListener("change",()=>{P(),M()})),b?.addEventListener("change",()=>O()),P(),M();let S=v("#availability-note");x.load(e.id).then(t=>{t.ok?S&&(S.hidden=!0):S&&(S.hidden=!1,S.textContent="Live availability could not be checked just now \u2014 your dates are confirmed again when you book."),P(),M()});async function T(){return x.hasFreshData(e)?!0:(await x.load(e.id)).ok}async function p(){if(!m.value||!o.value)return L("Please select check-in and check-out dates."),v("#calendar-section").scrollIntoView({behavior:"smooth"}),!1;let t=await T(),a=x.check(e,m.value,o.value);return a.available?(t||L("We could not re-check availability \u2014 your dates are confirmed when you book."),!0):(L(a.reason||"Those dates are unavailable."),!1)}v("#check-availability").onclick=async()=>{await p()&&L(`Good news \u2014 ${R(D(m.value,o.value),"night")} available for these dates.`)};async function n(t){if(t.preventDefault(),O(),m.value&&o.value){let a=null;try{a=await Promise.race([p(),new Promise(r=>setTimeout(()=>r(null),3e3))])}catch{a=null}if(a===!1)return}s.href=q()}v("#book-now").onclick=n,document.body.classList.add("has-mobile-bar");let h=document.createElement("div");h.className="mobile-booking-bar",h.innerHTML=`<span class="price">${k(e.pricePerNight)} <span>/ night</span></span>
-    <a class="btn btn-primary" id="mobile-book" data-no-spa href="${I("booking.html")}?slug=${encodeURIComponent(e.slug)}">Book now</a>`,document.body.append(h),h.querySelector("#mobile-book").onclick=n,O(),U(()=>{h.remove(),document.body.classList.remove("has-mobile-bar")})}}J({targets:[v("#details-root")],loading:"Loading apartment\u2026",errorTitle:"We could not load this apartment",render:ne});
+  </div>`,z("[data-gallery]").forEach(t=>t.onclick=()=>G(e.images,+t.dataset.gallery)),v("#view-photos")?.addEventListener("click",()=>G(e.images,0)),V(document,"wishlist-changed",()=>{let t=v("#save-btn");t&&(t.textContent=B.isWishlisted(e.id)?"\u2665 Saved":"\u2661 Save")});let m=v("#bk-checkin"),i=v("#bk-checkout"),h=v("#bk-guests");m.value=A("checkIn"),i.value=A("checkOut"),A("guests")&&(h.value=Math.min(+A("guests"),e.maxGuests)),[m,i].forEach(t=>t.addEventListener("change",()=>{S(),M()})),h?.addEventListener("change",()=>O()),S(),M();let d=v("#availability-note");x.load(e.id).then(t=>{t.ok?d&&(d.hidden=!0):d&&(d.hidden=!1,d.textContent="Live availability could not be checked just now \u2014 your dates are confirmed again when you book."),S(),M()});async function U(){return x.hasFreshData(e)?!0:(await x.load(e.id)).ok}async function F(){if(!m.value||!i.value)return L("Please select check-in and check-out dates."),v("#calendar-section").scrollIntoView({behavior:"smooth"}),!1;let t=await U(),n=x.check(e,m.value,i.value);return n.available?(t||L("We could not re-check availability \u2014 your dates are confirmed when you book."),!0):(L(n.reason||"Those dates are unavailable."),!1)}v("#check-availability").onclick=async()=>{await F()&&L(`Good news \u2014 ${T(D(m.value,i.value),"night")} available for these dates.`)},document.body.classList.add("has-mobile-bar");let o=document.createElement("div");o.className="mobile-booking-bar",o.innerHTML=`<span class="price">${k(e.pricePerNight)} <span>/ night</span></span>
+    <a class="btn btn-primary" id="mobile-book" data-no-spa href="${I("booking.html")}?slug=${encodeURIComponent(e.slug)}">Book now</a>`,document.body.append(o),O(),R(()=>{o.remove(),document.body.classList.remove("has-mobile-bar")})}}J({targets:[v("#details-root")],loading:"Loading apartment\u2026",errorTitle:"We could not load this apartment",render:ne});
