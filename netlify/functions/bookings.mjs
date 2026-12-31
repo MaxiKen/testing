@@ -335,6 +335,10 @@ export default async (req) => {
               notification_preference = COALESCE(${notificationPreference}, notification_preference),
               updated_at = NOW()
           WHERE user_id = ${accountId}
+            AND NOT EXISTS (
+              SELECT 1 FROM user_profiles p
+              WHERE p.phone = ${guestPhoneE164} AND p.user_id <> ${accountId}
+            )
         `;
       } catch {}
       /* The owner sees this in Admin → Activity log. Failure to log can never

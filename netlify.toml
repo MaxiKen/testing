@@ -33,6 +33,13 @@
   to = "/.netlify/functions/whatsapp-webhook"
   status = 200
 
+# Neon Auth send.otp webhook: delivers phone sign-in/recovery codes to
+# WhatsApp (docs/phone-auth.md). Must stay above the generic /api/* rule.
+[[redirects]]
+  from = "/api/neon-phone-webhook"
+  to = "/.netlify/functions/neon-phone-webhook"
+  status = 200
+
 [[redirects]]
   from = "/api/*"
   to = "/.netlify/functions/:splat"

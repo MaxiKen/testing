@@ -95,6 +95,45 @@ export const ApiService = {
     });
   },
 
+  /* Phone sign-in + recovery via the Neon phone plugin. Codes are delivered
+     to WhatsApp by our neon-phone-webhook receiver (docs/phone-auth.md);
+     every call fails gracefully until the plugin is enabled in the Neon
+     console, and callers fall back to email/password flows. */
+  signInPhoneNumber(phoneNumber, password) {
+    return request("/api/auth/sign-in/phone-number", {
+      method: "POST",
+      body: JSON.stringify({ phoneNumber, password }),
+    });
+  },
+
+  phoneSendOtp(phoneNumber) {
+    return request("/api/auth/phone-number/send-otp", {
+      method: "POST",
+      body: JSON.stringify({ phoneNumber }),
+    });
+  },
+
+  phoneVerify({ phoneNumber, code, updatePhoneNumber = false }) {
+    return request("/api/auth/phone-number/verify", {
+      method: "POST",
+      body: JSON.stringify({ phoneNumber, code, updatePhoneNumber }),
+    });
+  },
+
+  requestPhonePasswordReset(phoneNumber) {
+    return request("/api/auth/phone-number/request-password-reset", {
+      method: "POST",
+      body: JSON.stringify({ phoneNumber }),
+    });
+  },
+
+  resetPhonePassword({ phoneNumber, otp, newPassword }) {
+    return request("/api/auth/phone-number/reset-password", {
+      method: "POST",
+      body: JSON.stringify({ phoneNumber, otp, newPassword }),
+    });
+  },
+
   me() {
     return request("/api/me");
   },
