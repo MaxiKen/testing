@@ -22,7 +22,7 @@ import {
   notifyPaymentConfirmed as waPaymentConfirmed,
   notifyStayMessage as waStayMessage,
   normalizeWhatsAppPhone,
-  sendWhatsAppTemplate,
+  sendWhatsAppOtpTemplate,
   sendWhatsAppText,
 } from "./whatsapp.mjs";
 
@@ -217,11 +217,10 @@ export async function sendOtpMessage({ channel, destination, name = "", code, ex
     const cfg = opts.config || getWhatsAppConfig();
     const templateName = opts.templateName ?? cfg.templates?.otp ?? "";
     if (templateName) {
-      const result = await sendWhatsAppTemplate(
+      const result = await sendWhatsAppOtpTemplate(
         destination,
-        templateName,
-        [String(name).trim() || "Guest", String(code), String(expiresMinutes)],
-        opts,
+        String(code),
+        { ...opts, templateName },
       );
       return { ...result, channel: "whatsapp" };
     }

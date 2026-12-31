@@ -207,6 +207,41 @@ export async function sendWhatsAppTemplate(to, templateName, params = [], opts =
   }, opts);
 }
 
+/* Meta Authentication (copy-code) OTP templates have a fixed body —
+   "<CODE> is your verification code." — and the code must be sent twice:
+   once as the body parameter and once as the Copy code button parameter. */
+export async function sendWhatsAppOtpTemplate(to, code, opts = {}) {
+  const phone = normalizeWhatsAppPhone(to);
+  if (!phone) return { ok: false, skipped: true, reason: "invalid_phone" };
+  const otpCode = String(code ?? "").trim();
+  if (!otpCode) return { ok: false, skipped: true, reason: "empty_code" };
+  const cfg = opts.config || getWhatsAppConfig();
+  const name = String(opts.templateName ?? cfg.templates?.otp ?? "").trim();
+  if (!name) return { ok: false, skipped: true, reason: "no_template" };
+  return postMessage({
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to: phone,
+    type: "template",
+    template: {
+      name,
+      language: { code: opts.languageCode || cfg.templateLanguage || "en_US" },
+      components: [
+        {
+          type: "body",
+          parameters: [{ type: "text", text: otpCode }],
+        },
+        {
+          type: "button",
+          sub_type: "url",
+          index: "0",
+          parameters: [{ type: "text", text: otpCode }],
+        },
+      ],
+    },
+  }, opts);
+}
+
 const KIND_TEMPLATE_KEY = {
   booking_created: "bookingCreated",
   payment_confirmed: "paymentConfirmed",

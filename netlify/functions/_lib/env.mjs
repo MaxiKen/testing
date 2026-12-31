@@ -31,7 +31,7 @@ export const WHATSAPP_DEFAULT_TEMPLATES = {
   bookingCreated: "booking_created",
   paymentConfirmed: "payment_confirmed",
   bookingCancelled: "booking_cancelled",
-  otp: "otp_verification",
+  otp: "otp",
   checkIn: "checkin_reminder",
   stay: "stay_welcome",
   checkOut: "checkout_reminder",

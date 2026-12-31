@@ -22,6 +22,7 @@ import {
   notifyBookingCreated,
   notifyPaymentConfirmed,
   parseWebhookPayload,
+  sendWhatsAppOtpTemplate,
   sendWhatsAppTemplate,
   sendWhatsAppText,
   verifyWhatsAppSignature,
@@ -126,6 +127,7 @@ test("getWhatsAppConfig defaults the template names and reports what is configur
   assert.equal(bare.templates.bookingCreated, "booking_created");
   assert.equal(bare.templates.paymentConfirmed, "payment_confirmed");
   assert.equal(bare.templates.bookingCancelled, "booking_cancelled");
+  assert.equal(bare.templates.otp, "otp");
   assert.equal(bare.templateLanguage, "en_US");
 
   const ready = getWhatsAppConfig({
@@ -303,6 +305,36 @@ test("sendWhatsAppTemplate posts the template shape to the Graph messages endpoi
       }],
     },
   });
+});
+
+test("sendWhatsAppOtpTemplate posts Meta's Authentication copy-code shape (code in body and button)", async () => {
+  const { calls, fetchImpl } = fetchStub();
+  const res = await sendWhatsAppOtpTemplate("0810 007 2678", "482913", {
+    config: CONFIGURED, fetchImpl, templateName: "otp",
+  });
+  assert.equal(res.ok, true);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].body.type, "template");
+  assert.equal(calls[0].body.template.name, "otp");
+  assert.deepEqual(calls[0].body.template.components, [
+    {
+      type: "body",
+      parameters: [{ type: "text", text: "482913" }],
+    },
+    {
+      type: "button",
+      sub_type: "url",
+      index: "0",
+      parameters: [{ type: "text", text: "482913" }],
+    },
+  ]);
+
+  const quiet = fetchStub();
+  assert.equal(
+    (await sendWhatsAppOtpTemplate("08100072678", "  ", { config: CONFIGURED, fetchImpl: quiet.fetchImpl, templateName: "otp" })).reason,
+    "empty_code",
+  );
+  assert.equal(quiet.calls.length, 0);
 });
 
 test("sendWhatsAppText posts a plain text message and refuses empty/invalid input without calling Meta", async () => {
