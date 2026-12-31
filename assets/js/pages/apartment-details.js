@@ -221,6 +221,27 @@ if (!apartment) {
   inEl.value = getParam("checkIn"); outEl.value = getParam("checkOut");
   if (getParam("guests")) guestsEl.value = Math.min(+getParam("guests"), a.maxGuests);
 
+  /* Both Book buttons (panel + fixed mobile bar) are plain links whose href
+     always carries the current selection (slug, dates, guests) — kept in
+     sync on every calendar/input change. They intentionally have NO click
+     handler and NO availability gate: a tap must always navigate instantly.
+     Gating the tap on an async availability check made both buttons silently
+     do nothing whenever the check was slow or judged the dates unavailable
+     (the only feedback was a toast at the very bottom of the screen). The
+     booking page and the server re-validate the dates, so guidance lands
+     there instead. */
+  function bookUrl() {
+    const params = new URLSearchParams({ slug: a.slug });
+    if (guestsEl?.value) params.set("guests", guestsEl.value);
+    if (inEl?.value) params.set("checkIn", inEl.value);
+    if (outEl?.value) params.set("checkOut", outEl.value);
+    return `${pageUrl("booking.html")}?${params}`;
+  }
+  function syncBookLinks() {
+    const url = bookUrl();
+    ["#book-now", "#mobile-book"].forEach(sel => { const el = qs(sel); if (el) el.href = url; });
+  }
+
   function renderQuote() {
     const nights = inEl.value && outEl.value ? nightsBetween(inEl.value, outEl.value) : 0;
     const q = ApartmentService.quote(a, Math.max(nights, 0));
@@ -285,44 +306,8 @@ if (!apartment) {
     }
   };
 
-  /* Both Book buttons (booking panel + fixed mobile bar) carry the currently
-     selected dates and guest count. Their hrefs are kept in sync on every
-     calendar/input change, so the dates transfer even if a click handler
-     never runs; the click handler only adds a best-effort live availability
-     check and must never dead-end silently (previously a slow or failed
-     re-check left the panel button apparently doing nothing, while the
-     mobile bar navigated without the dates). */
-  function bookUrl() {
-    const params = new URLSearchParams({ slug: a.slug });
-    if (guestsEl?.value) params.set("guests", guestsEl.value);
-    if (inEl?.value) params.set("checkIn", inEl.value);
-    if (outEl?.value) params.set("checkOut", outEl.value);
-    return `${pageUrl("booking.html")}?${params}`;
-  }
-  function syncBookLinks() {
-    const url = bookUrl();
-    ["#book-now", "#mobile-book"].forEach(sel => { const el = qs(sel); if (el) el.href = url; });
-  }
-  async function goBook(e) {
-    e.preventDefault();
-    syncBookLinks();
-    if (inEl.value && outEl.value) {
-      let ok = null;
-      try {
-        /* Race the live re-check: a slow availability response must not make
-           the button feel broken. On timeout or error we still go — the
-           booking page (and the server) judge the dates again there. Only a
-           clear "unavailable" from the check stops the guest, with a toast. */
-        ok = await Promise.race([
-          validateDates(),
-          new Promise(res => setTimeout(() => res(null), 3000)),
-        ]);
-      } catch { ok = null; }
-      if (ok === false) return;
-    }
-    location.href = bookUrl();
-  }
-  qs("#book-now").onclick = goBook;
+  /* Book links need no wiring here: syncBookLinks above keeps their hrefs
+     current, and a tap navigates immediately. */
 
   /* Mobile booking bar */
   document.body.classList.add("has-mobile-bar");
@@ -331,7 +316,6 @@ if (!apartment) {
   bar.innerHTML = `<span class="price">${formatPrice(a.pricePerNight)} <span>/ night</span></span>
     <a class="btn btn-primary" id="mobile-book" data-no-spa href="${pageUrl("booking.html")}?slug=${encodeURIComponent(a.slug)}">Book now</a>`;
   document.body.append(bar);
-  bar.querySelector("#mobile-book").onclick = goBook;
   syncBookLinks();
   onPageTeardown(() => { bar.remove(); document.body.classList.remove("has-mobile-bar"); });
 }
