@@ -62,6 +62,44 @@ If the channel isn't configured yet, requesting a code answers **503** with
 a friendly "message us and we'll verify manually" note — the UI shows that
 instead of pretending a code is on its way.
 
+## Find out where a code failed
+
+Each WhatsApp code send leaves a trace at every hop: the booking's Neon
+request, Neon's webhook, and Meta's answer. Each trace names where the fault
+is, in one of five origins:
+
+| Origin | Meaning |
+|---|---|
+| Our code | A bug in the send path. The function log has the error. |
+| Our setup (Netlify settings) | A missing or wrong variable: token, phone-number ID, Neon URL. |
+| Neon (phone sign-in) | Neon refused the request, or never called our webhook. |
+| WhatsApp (Meta) | Meta refused the message. The error code and hint say why. |
+| Network | Netlify could not reach Meta or Neon. |
+
+To check, in order:
+
+1. **Report (nothing is sent).** Signed in as an admin, open
+   `https://mosphat.com.ng/api/otp-diagnostics`. It gives a verdict, the live
+   checks against Meta and Neon (token, phone number, the `otp` template's
+   language and status, Neon's public keys), and the traces from the last 24
+   hours. Set `WHATSAPP_BUSINESS_ACCOUNT_ID` to have the template checked.
+2. **One real test code (sends a message).** Signed in on the site, run this
+   in the browser console, with the number to test:
+
+   ```js
+   await fetch("/api/otp-diagnostics", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone: "+234…" }) }).then(r => r.json())
+   ```
+
+   The answer gives the origin and hint for that send. The code itself is
+   never returned.
+3. **Logs.** Netlify function logs show one line per trace; search for
+   `OTP trace`. The same events are in Admin → Activity log, type
+   "Verification code".
+
+A trace shows what WhatsApp **accepted**. Whether the handset received it is
+reported by Meta's later status update, which the WhatsApp webhook records as
+"WhatsApp delivery failed" in the activity log when it fails.
+
 ## Connect Brevo (email)
 
 1. Brevo account → **SMTP & API → API Keys** → create an API key (a long
@@ -89,7 +127,7 @@ Sending needs (see `docs/whatsapp.md` for the webhook side):
   | `WHATSAPP_TEMPLATE_BOOKING_CREATED` | `booking_created` | name, reference, check-in, check-out, amount |
   | `WHATSAPP_TEMPLATE_PAYMENT_CONFIRMED` | `payment_confirmed` | name, reference, check-in, check-out, amount |
   | `WHATSAPP_TEMPLATE_BOOKING_CANCELLED` | `booking_cancelled` | name, reference, check-in, check-out, amount |
-  | `WHATSAPP_TEMPLATE_OTP` | `otp` | code (Authentication body + Copy code button) |
+  | `WHATSAPP_TEMPLATE_OTP` | `otp` | code (Authentication body + Copy code button); always sent as `en_US` |
   | `WHATSAPP_TEMPLATE_CHECKIN` | `checkin_reminder` | name, reference, check-in, check-out, amount |
   | `WHATSAPP_TEMPLATE_STAY` | `stay_welcome` | name, reference, check-in, check-out, amount |
   | `WHATSAPP_TEMPLATE_CHECKOUT` | `checkout_reminder` | name, reference, check-in, check-out, amount |

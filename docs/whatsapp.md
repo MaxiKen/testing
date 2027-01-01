@@ -84,7 +84,7 @@ the deploy finishes returns errors.
 | `WHATSAPP_TEMPLATE_BOOKING_CREATED` | Only if your template has a different name (defaults shown in Step 5) | Booking message |
 | `WHATSAPP_TEMPLATE_PAYMENT_CONFIRMED` | Only if renamed | Payment message |
 | `WHATSAPP_TEMPLATE_BOOKING_CANCELLED` | Only if renamed | Cancellation message |
-| `WHATSAPP_TEMPLATE_LANGUAGE` | Only if templates are approved in a language other than `en_US` | Sending |
+| `WHATSAPP_TEMPLATE_LANGUAGE` | Only if booking templates are approved in a language other than `en_US`. Does not affect the OTP template, which is always sent as `en_US` | Sending |
 | `WHATSAPP_OWNER_PHONE` | Optional: a personal mobile in international format (e.g. `+234…`) | Also sends a short plain-text alert to the owner on every event |
 | `WHATSAPP_GRAPH_API_VERSION` | Optional version bump (default `v23.0`) | Sending |
 
@@ -144,7 +144,9 @@ space, or the deploy in Step 1 has not finished. `/api/health` reports
 
 Business Settings → **WhatsApp → Message templates → Create**. Category
 **Utility**, language **English (US)** unless you set
-`WHATSAPP_TEMPLATE_LANGUAGE`. The server always sends five body parameters
+`WHATSAPP_TEMPLATE_LANGUAGE`. The `otp` template must be **English (US)**
+(`en_US`, not plain "English"/`en`): the OTP send always uses `en_US` and
+Meta rejects a language that does not match the approved template. The server always sends five body parameters
 in this order — `{{1}}` guest name, `{{2}}` booking reference, `{{3}}`
 check-in, `{{4}}` check-out, `{{5}}` amount — so create the templates with
 exactly these names and parameters:
@@ -208,7 +210,7 @@ unaffected — the guest still gets the on-screen receipt.
 | `/api/health` shows `messagingConfigured: false` | `WHATSAPP_ACCESS_TOKEN` or `WHATSAPP_PHONE_NUMBER_ID` missing |
 | Bookings work, no WhatsApp ever arrives, no delivery-failed row | Template not yet approved, or sends are being refused before delivery — check Netlify function logs for “whatsapp send failed” and its Meta error code |
 | Error 131030 | Recipient not in the test recipient list (test setup only) |
-| Error 132000 / template language problems | Template name/language mismatch — approved name and `WHATSAPP_TEMPLATE_*` / `WHATSAPP_TEMPLATE_LANGUAGE` must agree |
+| Error 132000 / template language problems | Template name/language mismatch — approved name and `WHATSAPP_TEMPLATE_*` / `WHATSAPP_TEMPLATE_LANGUAGE` must agree. For `otp`, the approved language must be English (US) = `en_US` |
 | Error about the 24-hour window | A plain-text fallback was used outside the customer-service window — approve the templates in Step 5 |
 | Sends worked, then stopped about a day later | The ~24-hour sample access token expired — replace with the permanent System User token |
 | 401 on webhook POSTs in the function logs | `WHATSAPP_APP_SECRET` does not match the Meta app that owns the webhook |

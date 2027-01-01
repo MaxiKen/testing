@@ -204,7 +204,7 @@ activity log.
 | `WHATSAPP_PHONE_NUMBER_ID` | ID of the business phone number (not the number itself) | Meta app → WhatsApp → API Setup |
 | `WHATSAPP_GRAPH_API_VERSION` | Optional Graph API version (default `v23.0`) | — |
 | `WHATSAPP_TEMPLATE_*` | Names of approved message templates (below) | Meta → WhatsApp → Message templates |
-| `WHATSAPP_TEMPLATE_LANGUAGE` | Template language (default `en_US`) | — |
+| `WHATSAPP_TEMPLATE_LANGUAGE` | Booking template language (default `en_US`). The OTP template is always `en_US` | — |
 | `WHATSAPP_OWNER_PHONE` | Optional fallback number for owner alert copies (the Site Settings number wins — §13) | — |
 
 **Templates** (Meta only delivers pre-approved templates outside the 24-hour

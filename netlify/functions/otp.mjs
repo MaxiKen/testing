@@ -22,6 +22,7 @@ import { requireUser } from "./_lib/auth.mjs";
 import { badRequest, getDatabaseUrl, getOtpKey, json } from "./_lib/env.mjs";
 import { rateLimit, rejectCrossOrigin } from "./_lib/guard.mjs";
 import { sendOtpMessage } from "./_lib/notifications.mjs";
+import { classifySendResult, maskPhone, recordOtpTrace, buildTrace } from "./_lib/otp-diagnosis.mjs";
 import { parsePhoneNumber } from "./_lib/validate.mjs";
 import { timingSafeTextEqual } from "./_lib/whatsapp.mjs";
 import { shapeProfile } from "./me.mjs";
@@ -149,19 +150,23 @@ export async function requestOtpCode({ profile, channel, store, sendImpl = sendO
     code,
     expiresMinutes: OTP_TTL_MINUTES,
   });
+  /* WhatsApp sends get a trace for the admin report. Email is not traced. */
+  const trace = resolvedChannel === "whatsapp"
+    ? buildTrace({ stage: "otp_endpoint", ...classifySendResult(sent), phone: maskPhone(destination) })
+    : null;
   if (sent?.skipped) {
     return {
-      ok: false, status: 503, skipped: true,
+      ok: false, status: 503, skipped: true, trace,
       error: "Verification codes aren't switched on yet. Please message us on WhatsApp and we will verify your contact manually.",
     };
   }
   if (!sent?.ok) {
-    return { ok: false, status: 502, error: `We could not send the code. Please try again in a moment.` };
+    return { ok: false, status: 502, trace, error: `We could not send the code. Please try again in a moment.` };
   }
   return {
     ok: true, status: 200, channel: resolvedChannel,
     destinationMasked: maskDestination(resolvedChannel, destination),
-    expiresInMinutes: OTP_TTL_MINUTES, delivery: sent,
+    expiresInMinutes: OTP_TTL_MINUTES, delivery: sent, trace,
   };
 }
 
@@ -228,8 +233,9 @@ export default async (req) => {
     const result = body.action === "verify"
       ? await verifyOtpCode({ profile: auth.profile, channel, code: body.code, store })
       : await requestOtpCode({ profile: auth.profile, channel, store });
+    if (result.trace) await recordOtpTrace(result.trace, { sql });
     if (!result.ok) return badRequest(result.error, result.status || 400);
-    return json({ ok: true, ...result, delivery: undefined });
+    return json({ ok: true, ...result, delivery: undefined, trace: undefined });
   } catch (err) {
     console.error("otp:", err);
     return badRequest("Could not complete verification. Please try again.", 500);
