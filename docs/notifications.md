@@ -100,6 +100,12 @@ A trace shows what WhatsApp **accepted**. Whether the handset received it is
 reported by Meta's later status update, which the WhatsApp webhook records as
 "WhatsApp delivery failed" in the activity log when it fails.
 
+The verdict reads the newest send, so a failure that has been fixed stops
+showing. When WhatsApp refuses a sign-in code, the Neon webhook answers HTTP
+502 (not 200), and a retry of the same Neon event is sent again. Neon's docs
+don't say how it passes that error on to the booking page, so check the booking
+page the first time a refusal happens.
+
 ## Connect Brevo (email)
 
 1. Brevo account → **SMTP & API → API Keys** → create an API key (a long

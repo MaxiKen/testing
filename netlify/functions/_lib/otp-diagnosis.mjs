@@ -274,14 +274,25 @@ export function summariseDiagnosis({ checks = [], traces = [], now = Date.now() 
     };
   }
 
-  const latestFailure = traces
-    .filter(t => !t.ok && Date.parse(t.at) >= now - RECENT_MS)
+  /* The newest send decides, so a failure that has since been fixed stops
+     showing. Neon's "accepted" step is not the end of a send (the webhook
+     is), so it is left out here. */
+  const newest = traces
+    .filter(t => Date.parse(t.at) >= now - RECENT_MS)
+    .filter(t => !(t.stage === "neon_send_otp" && t.ok))
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
-  if (latestFailure) {
+  if (newest && !newest.ok) {
     return {
-      origin: latestFailure.origin,
-      summary: `${ORIGINS[latestFailure.origin] || latestFailure.origin}: ${latestFailure.summary || "failed"} (${latestFailure.at}).`,
-      hint: latestFailure.hint || "",
+      origin: newest.origin,
+      summary: `${ORIGINS[newest.origin] || newest.origin}: ${newest.summary || "failed"} (${newest.at}).`,
+      hint: newest.hint || "",
+    };
+  }
+  if (newest) {
+    return {
+      origin: "ok",
+      summary: `WhatsApp accepted the latest code (${newest.at}). Acceptance is not delivery: if no code arrived, check the Activity log for a "WhatsApp delivery failed" row after that time.`,
+      hint: "",
     };
   }
 

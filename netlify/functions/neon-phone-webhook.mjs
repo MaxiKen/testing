@@ -136,14 +136,22 @@ export default async (req) => {
     code,
     expiresMinutes,
   });
-  /* Still answer 200: Neon retries blocking webhooks only a few times inside
-     ~15s, and retrying cannot fix a configuration or Meta problem. The trace
-     says which one it was, and the report at /api/otp-diagnostics shows it. */
   await recordOtpTrace(buildTrace({
     stage: "neon_webhook",
     ...classifySendResult(result),
     phone: maskPhone(phone),
     eventId: eventId || null,
   }));
-  return json({ ok: true, delivered: Boolean(result.ok) });
+  if (result.ok) return json({ ok: true, delivered: true });
+  /* WhatsApp refused the code. Answer with an error, so Neon does not report
+     the sign-in code request as successful. Forget the event id too, so a
+     retry is really sent again instead of answered as a duplicate. A refused
+     message is not delivered, so a retry should not give the guest a second
+     code. The trace and /api/otp-diagnostics say which kind of refusal it was. */
+  if (eventId) handledEvents.delete(eventId);
+  return json({
+    ok: false,
+    delivered: false,
+    error: "We could not send the code on WhatsApp. Please try again in a moment.",
+  }, 502);
 };

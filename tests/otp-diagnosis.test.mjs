@@ -253,6 +253,37 @@ test("with every check passing and no failure, the verdict says so and suggests 
   assert.match(verdict.summary, /test code/);
 });
 
+test("a newer accepted send replaces an older failure, and says acceptance is not delivery", () => {
+  const traces = [
+    { stage: "neon_webhook", ok: true, origin: "ok", at: "2027-01-01T11:50:00.000Z", wamid: "wamid.x" },
+    { stage: "neon_webhook", ok: false, origin: "whatsapp", summary: "Meta refused the message (error 132001).", at: "2027-01-01T11:30:00.000Z", hint: "Template." },
+  ];
+  const verdict = summariseDiagnosis({ checks: [], traces, now: NOW });
+  assert.equal(verdict.origin, "ok");
+  assert.match(verdict.summary, /accepted the latest code/);
+  assert.match(verdict.summary, /delivery failed/);
+});
+
+test("a newer failure is shown even after an older success", () => {
+  const traces = [
+    { stage: "neon_webhook", ok: false, origin: "whatsapp", summary: "Meta refused the message (error 131042).", at: "2027-01-01T11:50:00.000Z" },
+    { stage: "neon_webhook", ok: true, origin: "ok", at: "2027-01-01T11:30:00.000Z" },
+  ];
+  const verdict = summariseDiagnosis({ checks: [], traces, now: NOW });
+  assert.equal(verdict.origin, "whatsapp");
+  assert.match(verdict.summary, /131042/);
+});
+
+test("Neon's own accepted step does not count as the final result", () => {
+  const traces = [
+    { stage: "neon_send_otp", ok: true, origin: "ok", at: "2027-01-01T11:57:00.000Z" },
+    { stage: "neon_webhook", ok: false, origin: "whatsapp", summary: "Meta refused the message (error 131030).", at: "2027-01-01T11:56:00.000Z" },
+  ];
+  const verdict = summariseDiagnosis({ checks: [], traces, now: NOW });
+  assert.equal(verdict.origin, "whatsapp");
+  assert.match(verdict.summary, /131030/);
+});
+
 test("with no live failure, the latest failed trace gives the origin", () => {
   const traces = [
     { stage: "neon_webhook", ok: false, origin: "whatsapp", summary: "Meta refused the message (error 131030).", at: "2027-01-01T11:30:00.000Z", hint: "Allowed list." },
@@ -451,13 +482,37 @@ test("a signed send.otp event with WhatsApp not configured is refused as our set
   }, "test-kid-1");
   holder.jwk = jwk;
   const { value: res, lines } = await withNeonReceiver(holder, () => captureLogs(() => handlerWebhook(request)));
-  assert.equal(res.status, 200, "Neon still gets a 200, so it does not retry");
+  assert.equal(res.status, 502, "Neon is told the send failed, so it does not report success");
   const body = await res.json();
+  assert.equal(body.ok, false);
   assert.equal(body.delivered, false);
+  assert.ok(!JSON.stringify(body).includes("112233"), "the code must not be echoed back");
   const text = lines.join("\n");
   assert.match(text, /OTP trace · Neon → WhatsApp delivery · FAILED · origin=our_config/);
   assert.match(text, /phone=\+•••6220/);
   assert.ok(!text.includes("112233"), "the code must not appear in the logs");
+});
+
+test("after WhatsApp refuses a code, a retry of the same Neon event is tried again, not answered as a duplicate", async () => {
+  const eventId = `evt-retry-${Date.now()}`;
+  const payload = {
+    event_type: "send.otp",
+    event_id: eventId,
+    event_data: { otp_code: "445566", phone_number: "+2348103346220", expires_in: 300 },
+    user: { name: "Ada" },
+  };
+  const first = await signedNeonRequest(payload, "test-kid-retry-1");
+  const holderA = { jwk: first.jwk };
+  const a = await withNeonReceiver(holderA, () => captureLogs(() => handlerWebhook(first.request)));
+  assert.equal(a.value.status, 502);
+
+  const second = await signedNeonRequest(payload, "test-kid-retry-2");
+  const holderB = { jwk: second.jwk };
+  const b = await withNeonReceiver(holderB, () => captureLogs(() => handlerWebhook(second.request)));
+  assert.equal(b.value.status, 502, "the retry is attempted, so it fails again rather than reporting duplicate");
+  const body = await b.value.json();
+  assert.equal(body.duplicate, undefined);
+  assert.match(b.lines.join("\n"), /OTP trace · Neon → WhatsApp delivery · FAILED/);
 });
 
 test("a signed send.otp event with no phone is refused as Neon's payload, and names the fields it did get, not their values", async () => {
