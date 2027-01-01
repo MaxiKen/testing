@@ -214,6 +214,10 @@ export async function sendWhatsAppTemplate(to, templateName, params = [], opts =
   }, opts);
 }
 
+/* The OTP template is approved as English (US). It is deliberately not read
+   from WHATSAPP_TEMPLATE_LANGUAGE, which belongs to the booking templates. */
+export const OTP_TEMPLATE_LANGUAGE = "en_US";
+
 /* Meta Authentication (copy-code) OTP templates have a fixed body —
    "<CODE> is your verification code." — and the code must be sent twice:
    once as the body parameter and once as the Copy code button parameter. */
@@ -232,7 +236,7 @@ export async function sendWhatsAppOtpTemplate(to, code, opts = {}) {
     type: "template",
     template: {
       name,
-      language: { code: opts.languageCode || cfg.templateLanguage || "en_US" },
+      language: { code: opts.languageCode || OTP_TEMPLATE_LANGUAGE },
       components: [
         {
           type: "body",

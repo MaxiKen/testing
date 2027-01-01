@@ -17,6 +17,7 @@ import { readFileSync } from "node:fs";
 
 import handler from "../netlify/functions/whatsapp-webhook.mjs";
 import {
+  OTP_TEMPLATE_LANGUAGE,
   normalizeWhatsAppPhone,
   notifyBookingCancelled,
   notifyBookingCreated,
@@ -360,6 +361,27 @@ test("sendWhatsAppOtpTemplate posts Meta's Authentication copy-code shape (code 
     "empty_code",
   );
   assert.equal(quiet.calls.length, 0);
+});
+
+test("the OTP template is always sent as en_US, whatever the booking template language is", async () => {
+  /* WHATSAPP_TEMPLATE_LANGUAGE belongs to the booking templates. Setting it to
+     "en" or "English" must not change the OTP, which Meta approved as English (US). */
+  for (const shared of ["en", "English", "en_GB"]) {
+    const { calls, fetchImpl } = fetchStub();
+    const res = await sendWhatsAppOtpTemplate("0810 007 2678", "482913", {
+      config: { ...CONFIGURED, templateLanguage: shared }, fetchImpl, templateName: "otp",
+    });
+    assert.equal(res.ok, true, shared);
+    assert.equal(calls[0].body.template.language.code, "en_US", shared);
+  }
+  assert.equal(OTP_TEMPLATE_LANGUAGE, "en_US");
+
+  /* Booking templates still follow WHATSAPP_TEMPLATE_LANGUAGE. */
+  const booking = fetchStub();
+  await sendWhatsAppTemplate("0810 007 2678", "booking_created", ["Ada"], {
+    config: { ...CONFIGURED, templateLanguage: "en_GB" }, fetchImpl: booking.fetchImpl,
+  });
+  assert.equal(booking.calls[0].body.template.language.code, "en_GB");
 });
 
 test("sendWhatsAppText posts a plain text message and refuses empty/invalid input without calling Meta", async () => {

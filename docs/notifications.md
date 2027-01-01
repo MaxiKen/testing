@@ -89,7 +89,7 @@ Sending needs (see `docs/whatsapp.md` for the webhook side):
   | `WHATSAPP_TEMPLATE_BOOKING_CREATED` | `booking_created` | name, reference, check-in, check-out, amount |
   | `WHATSAPP_TEMPLATE_PAYMENT_CONFIRMED` | `payment_confirmed` | name, reference, check-in, check-out, amount |
   | `WHATSAPP_TEMPLATE_BOOKING_CANCELLED` | `booking_cancelled` | name, reference, check-in, check-out, amount |
-  | `WHATSAPP_TEMPLATE_OTP` | `otp` | code (Authentication body + Copy code button) |
+  | `WHATSAPP_TEMPLATE_OTP` | `otp` | code (Authentication body + Copy code button); always sent as `en_US` |
   | `WHATSAPP_TEMPLATE_CHECKIN` | `checkin_reminder` | name, reference, check-in, check-out, amount |
   | `WHATSAPP_TEMPLATE_STAY` | `stay_welcome` | name, reference, check-in, check-out, amount |
   | `WHATSAPP_TEMPLATE_CHECKOUT` | `checkout_reminder` | name, reference, check-in, check-out, amount |
