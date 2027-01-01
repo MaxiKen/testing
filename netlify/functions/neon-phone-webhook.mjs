@@ -1,6 +1,13 @@
 import crypto from "node:crypto";
 import { getAuthConfig, json } from "./_lib/env.mjs";
 import { sendOtpMessage } from "./_lib/notifications.mjs";
+import {
+  buildTrace,
+  classifyNeonWebhookReason,
+  classifySendResult,
+  maskPhone,
+  recordOtpTrace,
+} from "./_lib/otp-diagnosis.mjs";
 
 /* Neon Auth `send.otp` webhook receiver (docs/phone-auth.md).
  *
@@ -26,17 +33,19 @@ async function fetchJwks(baseUrl) {
   return res.json();
 }
 
+/* Returns "ok", or the reason the request was refused (see
+   classifyNeonWebhookReason in _lib/otp-diagnosis.mjs). */
 async function verifyNeonWebhook(rawBody, headers) {
   const pick = (...names) => names.map(name => headers.get(name)).find(Boolean) || "";
   const signature = pick("neon-better-auth-signature", "x-neon-signature");
   const kid = pick("neon-better-auth-signature-kid", "x-neon-signature-kid");
   const timestamp = pick("neon-better-auth-timestamp", "x-neon-timestamp");
-  if (!signature || !kid || !timestamp) return false;
+  if (!signature || !kid || !timestamp) return "missing_headers";
   const tsMs = Number(timestamp);
-  if (!Number.isFinite(tsMs) || Math.abs(Date.now() - tsMs) > 5 * 60 * 1000) return false;
+  if (!Number.isFinite(tsMs) || Math.abs(Date.now() - tsMs) > 5 * 60 * 1000) return "stale_timestamp";
 
   const { baseUrl } = getAuthConfig();
-  if (!baseUrl) return false;
+  if (!baseUrl) return "no_auth_config";
 
   if (!jwksCache) jwksCache = await fetchJwks(baseUrl);
   let jwk = (jwksCache.keys || []).find(key => key.kid === kid);
@@ -44,28 +53,35 @@ async function verifyNeonWebhook(rawBody, headers) {
     jwksCache = await fetchJwks(baseUrl);
     jwk = (jwksCache.keys || []).find(key => key.kid === kid);
   }
-  if (!jwk) return false;
+  if (!jwk) return "unknown_kid";
 
   const publicKey = crypto.createPublicKey({ key: jwk, format: "jwk" });
   const [headerB64, emptyPayload, signatureB64] = signature.split(".");
-  if (emptyPayload !== "" || !headerB64 || !signatureB64) return false;
+  if (emptyPayload !== "" || !headerB64 || !signatureB64) return "bad_signature";
 
   const payloadB64 = Buffer.from(rawBody, "utf8").toString("base64url");
   const signingInput = `${headerB64}.${Buffer.from(`${timestamp}.${payloadB64}`, "utf8").toString("base64url")}`;
-  return crypto.verify(null, Buffer.from(signingInput), publicKey, Buffer.from(signatureB64, "base64url"));
+  const valid = crypto.verify(null, Buffer.from(signingInput), publicKey, Buffer.from(signatureB64, "base64url"));
+  return valid ? "ok" : "bad_signature";
 }
 
 export default async (req) => {
   if (req.method !== "POST") return json({ ok: false, error: "Method not allowed." }, 405);
 
   const rawBody = await req.text();
-  let verified = false;
+  let reason;
   try {
-    verified = await verifyNeonWebhook(rawBody, req.headers);
+    reason = await verifyNeonWebhook(rawBody, req.headers);
   } catch (err) {
     console.error("Neon webhook verification error:", err?.message || err);
+    reason = "jwks_error";
   }
-  if (!verified) return json({ ok: false, error: "Invalid signature." }, 401);
+  if (reason !== "ok") {
+    /* Not recorded in the database: anyone can send an unsigned request here. */
+    const diagnosis = classifyNeonWebhookReason(reason);
+    console.warn(`OTP trace · Neon → WhatsApp delivery · FAILED · origin=${diagnosis.origin} · ${diagnosis.summary}${diagnosis.hint ? ` · hint: ${diagnosis.hint}` : ""}`);
+    return json({ ok: false, error: "Invalid signature." }, 401);
+  }
 
   let payload;
   try {
@@ -97,7 +113,14 @@ export default async (req) => {
     || payload.event_data?.phoneNumber
     || "";
   if (!code || !phone) {
-    console.error("Neon send.otp webhook missing code/phone:", JSON.stringify(payload.event_data || {}));
+    /* Field names only: the event itself carries the code. */
+    const fields = Object.keys(payload.event_data || {}).join(", ") || "none";
+    await recordOtpTrace(buildTrace({
+      stage: "neon_webhook", ok: false, origin: "neon",
+      summary: "Neon's send.otp event has no code or phone number.",
+      hint: `Fields received: ${fields}. If Neon renamed them, update this receiver.`,
+      reason: "missing_code_or_phone", eventId: eventId || null,
+    }));
     return json({ ok: false, error: "Missing code or phone number." }, 400);
   }
 
@@ -113,20 +136,14 @@ export default async (req) => {
     code,
     expiresMinutes,
   });
-  if (!result.ok) {
-    /* Still answer 200: Neon retries blocking webhooks only a few times
-       inside ~15s, and a delivery problem here means WhatsApp sending is
-       not configured yet (see docs/phone-auth.md) — retrying cannot fix
-       that, but the failure is logged for the owner to see. */
-    console.error("Neon OTP WhatsApp delivery failed:", result.error || result.reason || "unknown");
-  } else {
-    /* Meta acceptance is not handset delivery: keep the wamid and pacing
-       status so a missing code can be matched to the status webhook. */
-    console.log(
-      "Neon OTP WhatsApp accepted:",
-      result.id || "no-wamid",
-      result.messageStatus || "accepted",
-    );
-  }
+  /* Still answer 200: Neon retries blocking webhooks only a few times inside
+     ~15s, and retrying cannot fix a configuration or Meta problem. The trace
+     says which one it was, and the report at /api/otp-diagnostics shows it. */
+  await recordOtpTrace(buildTrace({
+    stage: "neon_webhook",
+    ...classifySendResult(result),
+    phone: maskPhone(phone),
+    eventId: eventId || null,
+  }));
   return json({ ok: true, delivered: Boolean(result.ok) });
 };

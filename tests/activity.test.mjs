@@ -41,7 +41,7 @@ function sqlSpy({ fail = false } = {}) {
   return { sql, calls };
 }
 
-const ALL_TYPES = ["login", "logout", "signup", "view", "search", "booking", "payment", "cancel", "newsletter", "enquiry", "whatsapp"];
+const ALL_TYPES = ["login", "logout", "signup", "view", "search", "booking", "payment", "cancel", "newsletter", "enquiry", "whatsapp", "otp"];
 
 test("every event type has a human label, and only these are stored", () => {
   assert.deepEqual(TYPE_KEYS, ALL_TYPES);

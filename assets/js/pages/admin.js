@@ -664,6 +664,7 @@ const LOG_TYPES = {
   newsletter: "Newsletter sign-up",
   enquiry: "Contact message",
   whatsapp: "WhatsApp message",
+  otp: "Verification code",
 };
 
 function logTime(iso) {

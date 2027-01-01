@@ -29,6 +29,7 @@ export const TYPES = {
   newsletter: "Newsletter sign-up",
   enquiry: "Contact message",
   whatsapp: "WhatsApp message",
+  otp: "Verification code",
 };
 
 export const TYPE_KEYS = Object.keys(TYPES);
