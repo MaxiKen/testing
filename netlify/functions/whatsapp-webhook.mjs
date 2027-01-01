@@ -117,6 +117,8 @@ export default async (req) => {
   for (const event of parseWebhookPayload(payload)) {
     if (event.kind === "status" && event.status === "failed") {
       console.warn("whatsapp delivery failed:", event.id, event.error?.code || "", event.error?.message || "");
+    } else if (event.kind === "status" && event.status) {
+      console.log("whatsapp status:", event.id, event.status);
     }
     await logEvent(event);
   }

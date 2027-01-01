@@ -225,12 +225,14 @@ test("WhatsApp OTP sends via the Authentication copy-code template, code in body
       },
       fetchImpl: async (url, init) => {
         captured = { url, body: JSON.parse(init.body) };
-        return { ok: true, status: 200, json: async () => ({ messages: [{ id: "wamid.otp" }] }) };
+        return { ok: true, status: 200, json: async () => ({ messages: [{ id: "wamid.otp", message_status: "accepted" }] }) };
       },
     },
   );
   assert.equal(res.ok, true);
   assert.equal(res.channel, "whatsapp");
+  assert.equal(res.id, "wamid.otp");
+  assert.equal(res.messageStatus, "accepted");
   assert.equal(captured.body.template.name, "otp");
   assert.deepEqual(captured.body.template.components, [
     { type: "body", parameters: [{ type: "text", text: "482913" }] },

@@ -104,7 +104,7 @@ const CONFIGURED = {
   messagingConfigured: true,
 };
 
-function fetchStub(result = { ok: true, status: 200, body: { messages: [{ id: "wamid.1" }] } }) {
+function fetchStub(result = { ok: true, status: 200, body: { messages: [{ id: "wamid.1", message_status: "accepted" }] } }) {
   const calls = [];
   const fetchImpl = async (url, options) => {
     calls.push({ url, options, body: JSON.parse(options.body) });
@@ -249,6 +249,30 @@ test("a correctly signed POST is accepted with 200 { ok: true }", async () => {
   });
 });
 
+test("delivered status receipts are logged with their wamid for delivery tracking", async () => {
+  await withEnv({ WHATSAPP_APP_SECRET: SECRET }, async () => {
+    const payload = structuredClone(MESSAGE_PAYLOAD);
+    payload.entry[0].changes[0].value.messages = [];
+    payload.entry[0].changes[0].value.statuses = [{
+      id: "wamid.1",
+      recipient_id: "2348100072678",
+      status: "delivered",
+      timestamp: "1767000002",
+    }];
+    const raw = JSON.stringify(payload);
+    const originalLog = console.log;
+    const lines = [];
+    console.log = (...args) => lines.push(args.join(" "));
+    try {
+      const res = await handler(postRequest(raw, sign(raw)));
+      assert.equal(res.status, 200);
+    } finally {
+      console.log = originalLog;
+    }
+    assert.match(lines.join("\n"), /whatsapp status: wamid\.1 delivered/);
+  });
+});
+
 test("a POST with a bad or missing signature is refused when an app secret is set", async () => {
   await withEnv({ WHATSAPP_APP_SECRET: SECRET }, async () => {
     const raw = JSON.stringify(MESSAGE_PAYLOAD);
@@ -284,6 +308,7 @@ test("sendWhatsAppTemplate posts the template shape to the Graph messages endpoi
   const res = await sendWhatsAppTemplate("0810 007 2678", "booking_created", ["Ada Obi", "MSP-AB12CD34"], { config: CONFIGURED, fetchImpl });
   assert.equal(res.ok, true);
   assert.equal(res.id, "wamid.1");
+  assert.equal(res.messageStatus, "accepted");
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, "https://graph.facebook.com/v23.0/1234567890/messages");
   assert.equal(calls[0].options.method, "POST");
