@@ -119,6 +119,14 @@ export default async (req) => {
        not configured yet (see docs/phone-auth.md) — retrying cannot fix
        that, but the failure is logged for the owner to see. */
     console.error("Neon OTP WhatsApp delivery failed:", result.error || result.reason || "unknown");
+  } else {
+    /* Meta acceptance is not handset delivery: keep the wamid and pacing
+       status so a missing code can be matched to the status webhook. */
+    console.log(
+      "Neon OTP WhatsApp accepted:",
+      result.id || "no-wamid",
+      result.messageStatus || "accepted",
+    );
   }
   return json({ ok: true, delivered: Boolean(result.ok) });
 };

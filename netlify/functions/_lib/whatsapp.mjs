@@ -159,7 +159,14 @@ async function postMessage(payload, { fetchImpl, config } = {}) {
       console.warn("whatsapp send failed:", data?.error?.code || res.status, message);
       return { ok: false, skipped: false, status: res.status, code: data?.error?.code || null, error: message };
     }
-    return { ok: true, skipped: false, status: res.status, id: data?.messages?.[0]?.id || null };
+    const sentMessage = data?.messages?.[0] || {};
+    return {
+      ok: true,
+      skipped: false,
+      status: res.status,
+      id: sentMessage.id || null,
+      messageStatus: sentMessage.message_status || null,
+    };
   } catch (err) {
     console.warn("whatsapp send failed:", err?.name === "AbortError" ? "timed out" : err?.message || err);
     return { ok: false, skipped: false, error: err?.name === "AbortError" ? "WhatsApp request timed out." : String(err?.message || err) };
