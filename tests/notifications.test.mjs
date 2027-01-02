@@ -7,7 +7,7 @@ import {
   parsePhoneNumber,
   validateGovId,
 } from "../shared/validation.mjs";
-import { bookingText } from "../netlify/functions/_lib/whatsapp.mjs";
+import { bookingText } from "../netlify/functions/_lib/messages.mjs";
 import {
   notifyBookingEvent,
   resolveGuestRoute,
@@ -212,37 +212,78 @@ test("OTP hashes are keyed and destination-bound; masking hides the middle", () 
   assert.equal(maskDestination("email", "guest@example.com"), "g***@example.com");
 });
 
-test("WhatsApp OTP sends via the Authentication copy-code template, code in body and button", async () => {
+test("WhatsApp OTP goes out through Sendchamp's template endpoint", async () => {
   let captured = null;
   const res = await sendOtpMessage(
-    { channel: "whatsapp", destination: "+2348103346220", name: "Adaeze Obi", code: "482913", expiresMinutes: 5 },
+    { channel: "whatsapp", destination: "0810 334 6220", name: "Adaeze Obi", code: "482913", expiresMinutes: 5 },
     {
       config: {
-        accessToken: "test-token",
-        phoneNumberId: "1234567890",
-        templateLanguage: "en_US",
-        templates: { otp: "otp" },
+        apiKey: "SC-test-key",
+        baseUrl: "https://api.sendchamp.com/api/v1",
+        whatsappSender: "2348100072678",
+        templates: { otp: "9b2f-tpl-uuid" },
       },
       fetchImpl: async (url, init) => {
-        captured = { url, body: JSON.parse(init.body) };
-        return { ok: true, status: 200, json: async () => ({ messages: [{ id: "wamid.otp", message_status: "accepted" }] }) };
+        captured = { url, headers: init.headers, body: JSON.parse(init.body) };
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ code: 200, status: "success", data: { provider_reference: "MN-WHATSAPP-1" } }),
+        };
+      },
+    },
+  );
+
+  assert.equal(res.ok, true);
+  assert.equal(res.channel, "whatsapp");
+  assert.equal(res.id, "MN-WHATSAPP-1");
+
+  /* The trunk zero became a country code, and the key never lands in the body. */
+  assert.equal(captured.url, "https://api.sendchamp.com/api/v1/whatsapp/message/send");
+  assert.equal(captured.headers.Authorization, "Bearer SC-test-key");
+  assert.equal(captured.body.recipient, "2348103346220");
+  assert.equal(captured.body.sender, "2348100072678");
+  assert.equal(captured.body.type, "template");
+  /* The code is the first body parameter of the approved Authentication template. */
+  assert.equal(captured.body.template_code, "9b2f-tpl-uuid");
+  assert.deepEqual(captured.body.custom_data.Body, { "1": "482913" });
+});
+
+test("with no template code the OTP falls back to plain text", async () => {
+  let captured = null;
+  const res = await sendOtpMessage(
+    { channel: "whatsapp", destination: "+2348103346220", code: "482913" },
+    {
+      config: { apiKey: "k", baseUrl: "https://api.sendchamp.com/api/v1", whatsappSender: "2348100072678", templates: {} },
+      fetchImpl: async (url, init) => {
+        captured = JSON.parse(init.body);
+        return { ok: true, status: 200, json: async () => ({ code: 200, status: "success" }) };
       },
     },
   );
   assert.equal(res.ok, true);
-  assert.equal(res.channel, "whatsapp");
-  assert.equal(res.id, "wamid.otp");
-  assert.equal(res.messageStatus, "accepted");
-  assert.equal(captured.body.template.name, "otp");
-  assert.deepEqual(captured.body.template.components, [
-    { type: "body", parameters: [{ type: "text", text: "482913" }] },
+  assert.equal(captured.type, "text");
+  assert.match(captured.message, /482913/);
+});
+
+test("SMS is a real channel, and the code travels in the message", async () => {
+  let captured = null;
+  const res = await sendOtpMessage(
+    { channel: "sms", destination: "+2348103346220", code: "555111", expiresMinutes: 10 },
     {
-      type: "button",
-      sub_type: "url",
-      index: "0",
-      parameters: [{ type: "text", text: "482913" }],
+      config: { apiKey: "k", baseUrl: "https://api.sendchamp.com/api/v1", smsSender: "Mosphat", smsRoute: "dnd" },
+      fetchImpl: async (url, init) => {
+        captured = { url, body: JSON.parse(init.body) };
+        return { ok: true, status: 200, json: async () => ({ code: 200, status: "success", data: { id: "MN-SMS-1" } }) };
+      },
     },
-  ]);
+  );
+  assert.equal(res.ok, true);
+  assert.equal(captured.url, "https://api.sendchamp.com/api/v1/sms/send");
+  assert.deepEqual(captured.body.to, ["2348103346220"]);
+  assert.equal(captured.body.sender_name, "Mosphat");
+  assert.equal(captured.body.route, "dnd");
+  assert.match(captured.body.message, /555111/);
 });
 
 /* ---------- Brevo email ---------- */

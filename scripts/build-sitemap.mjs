@@ -30,12 +30,9 @@ const EXCLUDED = new Set([
   "pages/booking-success.html",
   "pages/booking-lookup.html",
   "pages/edit-profile.html",
-  "pages/forgot-password.html",
   "pages/login.html",
   "pages/my-bookings.html",
   "pages/profile.html",
-  "pages/register.html",
-  "pages/reset-password.html",
   "pages/wishlist.html",
 ]);
 

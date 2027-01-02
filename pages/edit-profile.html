@@ -39,15 +39,16 @@
       <div class="field full" id="edit-completion"></div>
       <div class="field"><label for="edit-first">First name</label><input id="edit-first" type="text" autocomplete="given-name"><p class="field-error"></p></div>
       <div class="field"><label for="edit-last">Last name</label><input id="edit-last" type="text" autocomplete="family-name"><p class="field-error"></p></div>
-      <div class="field"><label for="edit-email">Email</label><input id="edit-email" type="email" autocomplete="email" readonly aria-describedby="edit-email-note"><p class="small muted" id="edit-email-note">Your sign-in email — message us if it needs changing.</p><p class="field-error"></p></div>
       <div class="field"><label for="edit-phone-country">Country</label><select id="edit-phone-country" aria-label="Phone country"></select><p class="field-error"></p></div>
-      <div class="field"><label for="edit-phone">Phone number</label><input id="edit-phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="0810 034 6220"><p class="field-note small muted" id="edit-phone-hint">Type the number the way you dial it — we add the country code for you.</p><p class="field-error"></p></div>
+      <div class="field"><label for="edit-phone">WhatsApp number <span class="muted small">(your sign-in)</span></label><input id="edit-phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="0810 034 6220"><p class="field-note small muted" id="edit-phone-hint">Type the number the way you dial it — we add the country code for you.</p><p class="field-error"></p></div>
+      <div class="field full"><label for="edit-email">Email <span class="muted small">(optional — receipts only)</span></label><input id="edit-email" type="email" autocomplete="email" aria-describedby="edit-email-note"><p class="small muted" id="edit-email-note">You don't need one to sign in. Add it if you want receipts by email, or later choose email for updates.</p><p class="field-error"></p></div>
       <div class="field full"><span class="field-label" id="edit-notif-label">Booking updates by</span>
         <div class="choice-pills" role="radiogroup" aria-labelledby="edit-notif-label">
           <label class="choice-pill"><input type="radio" name="edit-notification" value="whatsapp" checked><span>WhatsApp <span class="pill-badge">Recommended</span></span></label>
+          <label class="choice-pill"><input type="radio" name="edit-notification" value="sms"><span>SMS</span></label>
           <label class="choice-pill"><input type="radio" name="edit-notification" value="email"><span>Email</span></label>
         </div>
-        <p class="field-note small muted" id="edit-notif-hint">Recommended — booking updates, payment confirmation and stay messages arrive instantly on WhatsApp.</p>
+        <p class="field-note small muted" id="edit-notif-hint">Recommended — booking updates, payment confirmation and stay messages arrive instantly on WhatsApp. You can switch to SMS at any time.</p>
         <p class="field-note small muted" id="edit-verified-note"></p>
         <p class="field-error" id="edit-notif-error"></p>
       </div>
@@ -67,7 +68,7 @@
       </div>
       <div id="cp-result" style="margin-top:1rem"></div>
       <div style="margin-top:1.1rem"><button class="btn btn-primary" type="submit">Change password</button></div>
-      <p class="small muted" style="margin-top:1rem">Forgot your current password? <a class="text-link" href="forgot-password.html">Reset it by email instead</a>.</p>
+      <p class="small muted" style="margin-top:1rem">Forgot your current password? <a class="text-link" href="login.html">Send yourself a WhatsApp code</a> and set a new one.</p>
     </form>
   </div>
 </div></div>

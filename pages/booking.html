@@ -91,12 +91,13 @@
           <div class="field full"><span class="field-label" id="guest-notif-label">Booking updates by</span>
             <div class="choice-pills" role="radiogroup" aria-labelledby="guest-notif-label">
               <label class="choice-pill"><input type="radio" name="guest-notification" value="whatsapp" checked><span>WhatsApp <span class="pill-badge">Recommended</span></span></label>
+              <label class="choice-pill"><input type="radio" name="guest-notification" value="sms"><span>SMS</span></label>
               <label class="choice-pill"><input type="radio" name="guest-notification" value="email"><span>Email</span></label>
             </div>
-            <p class="field-note small muted" id="guest-notif-hint">Recommended — booking updates, payment confirmation and stay messages arrive instantly on WhatsApp.</p>
+            <p class="field-note small muted" id="guest-notif-hint">Recommended — codes and booking updates arrive instantly on WhatsApp.</p>
             <p class="field-error" id="guest-notif-error"></p>
           </div>
-          <div class="field"><label for="guest-email">Email</label><input id="guest-email" type="email" autocomplete="email"><p class="field-error"></p></div>
+          <div class="field"><label for="guest-email">Email <span class="muted small">(optional — receipts only)</span></label><input id="guest-email" type="email" autocomplete="email" aria-describedby="guest-email-note"><p class="field-note small muted" id="guest-email-note">Not needed to book — we send everything to your WhatsApp number.</p><p class="field-error"></p></div>
           <div class="field"><label for="guest-phone-country">Country</label><select id="guest-phone-country" aria-label="Phone country"></select><p class="field-error"></p></div>
           <div class="field full"><label for="guest-phone">Phone number</label><input id="guest-phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="0810 034 6220"><p class="field-note small muted" id="guest-phone-hint">Type the number the way you dial it — we add the country code for you.</p><p class="field-error"></p></div>
         </div>

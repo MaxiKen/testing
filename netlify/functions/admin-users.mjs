@@ -63,7 +63,7 @@ export default async (req) => {
 
       const rows = await sql`
         INSERT INTO user_profiles (user_id, email, full_name, phone, country, role)
-        VALUES (${userId}, ${email}, ${fullName}, ${body.phone || ""}, ${body.country || "Nigeria"}, ${role})
+        VALUES (${userId}, ${email}, ${fullName}, ${body.phone || null}, ${body.country || "Nigeria"}, ${role})
         ON CONFLICT (email) DO UPDATE SET
           full_name = EXCLUDED.full_name,
           phone = EXCLUDED.phone,

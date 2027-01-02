@@ -46,20 +46,23 @@ Every stay and every payment belongs to a guest account:
   is signed in. The row it writes carries `user_id`, so a booking always has an owner.
 - The email on a booking must be the signed-in account's email (`409 code: "email_mismatch"` otherwise), which
   keeps a receipt from being filed under an unrelated address.
-- `paystack-init` also requires a session and only initialises a payment when the booking's `user_id` (or, for
-  bookings older than accounts, its guest email) belongs to that session. Paystack is sent the account email,
-  never the address the browser asked for.
-- Booking a stay therefore asks for a password in the payment step — one field, reusing the name, email and
-  phone already typed. If the email already has an account, the same password signs the guest in instead.
+- `paystack-init` also requires a session and only initialises a payment when the booking's `user_id` belongs
+  to that session. Paystack needs an email address for every transaction, so the account's optional receipts
+  address is used when there is one; otherwise a non-routable placeholder on the account's phone number is sent
+  to Paystack only. It is never shown to the guest or used for anything else.
+- Booking a stay therefore asks for a password in the payment step — one field, reusing the name and WhatsApp
+  number already typed. That number is the account: if it already has one, the password signs the guest in; if
+  it does not, the account is created. Wrong password is a real message, not a silent reset.
 
-Password reset (`pages/forgot-password.html` → `pages/reset-password.html`) goes through Neon Auth:
-`POST /api/auth/request-password-reset` with `redirectTo` pointing at our reset page, then
-`POST /api/auth/reset-password` with the token from the email link. The confirmation message is identical
-whether or not the address has an account, so the page cannot be used to discover who has signed up.
+Password recovery is a WhatsApp code: `POST /api/account {action:"recover-request"}` sends a six-digit code to
+the number with Sendchamp, and `{action:"recover-verify", code, password}` sets the new password and signs the
+guest in. The email reset link is gone. The request answers the same way whether or not the number has an
+account, so the page cannot be used to discover who has signed up.
 
 ## Cancelling and editing
 
-- Guests cancel with `POST /api/bookings` and `{ action: "cancel", reference, email }`. Both must match
+- Guests cancel with `POST /api/bookings` and `{ action: "cancel", reference, phone }` (or while signed in,
+  where the session is enough). Both must match
   the booking, the stay must not have started, and cancelling twice is harmless (it returns the row).
   The dates are released the moment the row becomes `cancelled`.
 - A guest's My Bookings page shows the cancel button for their own server bookings as well as the local

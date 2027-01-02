@@ -1,41 +1,48 @@
-/* Guest notifications across the two channels: WhatsApp (Meta Cloud API,
-   _lib/whatsapp.mjs) and email (Brevo, _lib/env.mjs getEmailConfig()).
-   A guest picks ONE preferred channel at registration/profile (stored on
-   user_profiles.notification_preference); every booking notification goes
-   there. Until a channel is configured in Netlify its sends are quiet
-   no-ops — Brevo keys and Meta tokens are placeholders the owner fills in
-   later (see docs/notifications.md) — and a failure on either channel must
-   never throw into the booking/payment that triggered it.
-
-   The owner always gets a WhatsApp alert copy on the number set in
-   Admin → Site Settings (site_settings.whatsapp), falling back to
-   WHATSAPP_OWNER_PHONE — "message us" and owner alerts follow that one
-   setting, so changing it in Admin moves every conversation. */
+/* Guest notifications across three channels, one of them chosen by the guest.
+ *
+ *   whatsapp — Sendchamp (the Meta Business Platform underneath)
+ *   sms      — Sendchamp, transactional (DND) route
+ *   email     — Brevo, still a placeholder until BREVO_API_KEY is set
+ *
+ * A guest's choice lives on user_profiles.notification_preference and is set on
+ * the account page, so it can change at any time without touching the booking.
+ * Until a channel is configured its sends are quiet no-ops, and a failure on
+ * any channel must never throw into the booking or payment that triggered it.
+ *
+ * The owner always gets a short alert on the number in Admin → Site Settings,
+ * falling back to WHATSAPP_OWNER_PHONE.
+ */
 
 import { neon } from "@neondatabase/serverless";
-import { getDatabaseUrl, getEmailConfig, getWhatsAppConfig } from "./env.mjs";
+import { getDatabaseUrl, getEmailConfig, getSendchampConfig } from "./env.mjs";
 import {
+  bookingEmailSubject,
   bookingText,
-  formatWhatsAppDate,
-  notifyBookingCancelled as waBookingCancelled,
-  notifyBookingCreated as waBookingCreated,
-  notifyPaymentConfirmed as waPaymentConfirmed,
-  notifyStayMessage as waStayMessage,
-  normalizeWhatsAppPhone,
-  sendWhatsAppOtpTemplate,
-  sendWhatsAppText,
-} from "./whatsapp.mjs";
+  formatMessageDate,
+  otpEmailText,
+  otpText,
+  ownerText,
+  bookingTemplateParams,
+} from "./messages.mjs";
+import { normalizeSendchampPhone, sendSms, sendWhatsAppTemplate, sendWhatsAppText } from "./sendchamp.mjs";
 
-const SEND_TIMEOUT_MS = 8000;
 const CHECK_IN_TIME = "2:00 PM";
 const CHECK_OUT_TIME = "12:00 PM";
 
+export const CHANNELS = ["whatsapp", "sms", "email"];
+
+export function isChannel(value) {
+  return CHANNELS.includes(String(value || ""));
+}
+
 /* ---------- email via Brevo (placeholder until BREVO_API_KEY is set) ---------- */
+
+const SEND_TIMEOUT_MS = 8000;
 
 export async function sendEmailMessage({ to, subject, text, html } = {}, opts = {}) {
   const cfg = opts.config || getEmailConfig();
   const destination = String(to ?? "").trim();
-  if (!destination) return { ok: false, skipped: true, reason: "no_email" };
+  if (!destination) return { ok: false, skipped: true, reason: "no_email", channel: "email" };
   if (!cfg.apiKey) return { ok: false, skipped: true, reason: "brevo_not_configured", channel: "email" };
 
   const doFetch = opts.fetchImpl || globalThis.fetch;
@@ -73,17 +80,8 @@ export async function sendEmailMessage({ to, subject, text, html } = {}, opts = 
   }
 }
 
-export function bookingEmailSubject(kind, booking = {}) {
-  const reference = booking.reference || "";
-  return {
-    booking_created: `Mosphat booking ${reference} reserved — complete payment`,
-    payment_confirmed: `Payment confirmed — Mosphat booking ${reference}`,
-    booking_cancelled: `Mosphat booking ${reference} cancelled`,
-    check_in: `Welcome to Mosphat — check-in from ${CHECK_IN_TIME}`,
-    stay: `How is your stay? — Mosphat booking ${reference}`,
-    check_out: `Check-out today by ${CHECK_OUT_TIME} — thank you for staying`,
-  }[kind] || `Mosphat booking ${reference}`;
-}
+export { bookingEmailSubject };
+export { otpEmailText };
 
 /* ---------- routing: the guest's preferred channel ---------- */
 
@@ -93,6 +91,8 @@ function openSql(opts = {}) {
   return dbUrl ? neon(dbUrl) : null;
 }
 
+/* Phone first, always. The booking carries a phone number; the profile carries
+   the preference and the optional email used for receipts. */
 export async function resolveGuestRoute(booking = {}, opts = {}) {
   const fallback = {
     channel: "whatsapp",
@@ -104,29 +104,32 @@ export async function resolveGuestRoute(booking = {}, opts = {}) {
     if (opts.lookupProfile) {
       const profile = await opts.lookupProfile(booking);
       if (!profile) return fallback;
+      const preference = isChannel(profile.notification_preference) ? profile.notification_preference : "whatsapp";
       return {
-        channel: profile.notification_preference === "email" ? "email" : "whatsapp",
+        channel: preference,
         email: String(profile.email || fallback.email || "").trim(),
         phone: profile.phone || fallback.phone,
-        preference: profile.notification_preference || "whatsapp",
+        preference,
       };
     }
     const sql = openSql(opts);
-    if (!sql || (!booking.user_id && !booking.guest_email && !booking.guestEmail)) return fallback;
-    const email = String(booking.guest_email || booking.guestEmail || "").trim();
+    if (!sql || (!booking.user_id && !booking.guest_phone && !booking.guestPhone)) return fallback;
+
     const rows = await sql`
       SELECT notification_preference, email, phone FROM user_profiles
       WHERE (${booking.user_id || null} IS NOT NULL AND user_id = ${booking.user_id || null})
-         OR LOWER(email) = LOWER(${email})
+         OR (${booking.guest_phone || booking.guestPhone || null} IS NOT NULL
+             AND phone = ${booking.guest_phone || booking.guestPhone || null})
       LIMIT 1
     `;
     if (!rows.length) return fallback;
     const profile = rows[0];
+    const preference = isChannel(profile.notification_preference) ? profile.notification_preference : "whatsapp";
     return {
-      channel: profile.notification_preference === "email" ? "email" : "whatsapp",
-      email: String(profile.email || email).trim(),
+      channel: preference,
+      email: String(profile.email || fallback.email || "").trim(),
       phone: profile.phone || fallback.phone,
-      preference: profile.notification_preference || "whatsapp",
+      preference,
     };
   } catch {
     return fallback;
@@ -134,55 +137,93 @@ export async function resolveGuestRoute(booking = {}, opts = {}) {
 }
 
 /* The admin-set WhatsApp number (Admin → Site Settings), digits only. */
-export async function resolveAdminWhatsAppPhone(opts = {}) {
+export async function resolveAdminPhone(opts = {}) {
   try {
-    if (opts.lookupAdminPhone) return normalizeWhatsAppPhone(await opts.lookupAdminPhone());
+    if (opts.lookupAdminPhone) return normalizeSendchampPhone(await opts.lookupAdminPhone());
     const sql = openSql(opts);
     if (!sql) return "";
     const rows = await sql`
       SELECT settings->>'whatsapp' AS whatsapp FROM site_settings WHERE id = 'default' LIMIT 1
     `;
-    return normalizeWhatsAppPhone(rows[0]?.whatsapp || "");
+    return normalizeSendchampPhone(rows[0]?.whatsapp || "");
   } catch {
     return "";
   }
 }
 
+/* Kept under the old name so nothing importing it breaks. */
+export const resolveAdminWhatsAppPhone = resolveAdminPhone;
+
 async function notifyOwnerCopy(kind, booking, opts, ownerPhone) {
-  const phone = normalizeWhatsAppPhone(ownerPhone || opts.ownerPhone || getWhatsAppConfig().ownerPhone);
+  const phone = normalizeSendchampPhone(ownerPhone || opts.ownerPhone || getSendchampConfig().ownerPhone);
   if (!phone) return null;
-  const text = `Mosphat alert (${kind}): booking ${booking.reference || "—"} · ${booking.guest_name || booking.guestName || "Guest"}`;
   try {
-    return await sendWhatsAppText(phone, text, opts);
+    return await sendWhatsAppText({ to: phone, text: ownerText(kind, booking, opts) }, opts);
   } catch {
     return { ok: false, skipped: false, error: "owner notification failed" };
   }
 }
 
-const WHATSAPP_NOTIFIERS = {
-  booking_created: waBookingCreated,
-  payment_confirmed: waPaymentConfirmed,
-  booking_cancelled: waBookingCancelled,
+/* A booking notification on WhatsApp: the approved template when its code is
+   configured (the only thing that delivers outside the 24-hour window),
+   otherwise plain text with the same words. */
+async function sendBookingWhatsApp(kind, booking, opts = {}) {
+  const cfg = opts.config || getSendchampConfig();
+  const phone = normalizeSendchampPhone(booking.guest_phone || booking.guestPhone);
+  if (!phone) return { ok: false, skipped: true, reason: "no_guest_phone", channel: "whatsapp" };
+
+  const templateCode = opts.templateCode ?? cfg.templates?.[TEMPLATE_KEY[kind]] ?? "";
+  const result = templateCode
+    ? await sendWhatsAppTemplate({
+      to: phone,
+      templateCode,
+      params: bookingTemplateParams(booking, opts),
+    }, opts)
+    : await sendWhatsAppText({ to: phone, text: bookingText(kind, booking, opts) }, opts);
+
+  return { ...result, channel: "whatsapp" };
+}
+
+async function sendBookingSms(kind, booking, opts = {}) {
+  const phone = normalizeSendchampPhone(booking.guest_phone || booking.guestPhone);
+  if (!phone) return { ok: false, skipped: true, reason: "no_guest_phone", channel: "sms" };
+  const result = await sendSms({ to: phone, text: bookingText(kind, booking, opts) }, opts);
+  return { ...result, channel: "sms" };
+}
+
+const TEMPLATE_KEY = {
+  booking_created: "bookingCreated",
+  payment_confirmed: "paymentConfirmed",
+  booking_cancelled: "bookingCancelled",
+  check_in: "checkIn",
+  stay: "stay",
+  check_out: "checkOut",
 };
 
 /* One entry point for booking/payment events, on the guest's channel. */
 export async function notifyBookingEvent(kind, booking = {}, opts = {}) {
   try {
     const route = opts.route || await resolveGuestRoute(booking, opts);
-    const ownerPhone = await resolveAdminWhatsAppPhone(opts);
-    const waOpts = { ...opts, ...(ownerPhone ? { ownerPhone } : {}) };
+    const ownerPhone = await resolveAdminPhone(opts);
+    const sendOpts = { ...opts, ...(ownerPhone ? { ownerPhone } : {}) };
 
+    let result;
     if (route.channel === "email" && route.email) {
-      const result = await sendEmailMessage({
+      result = await sendEmailMessage({
         to: route.email,
-        subject: bookingEmailSubject(kind, booking),
+        subject: bookingEmailSubject(kind, booking, { checkInTime: CHECK_IN_TIME, checkOutTime: CHECK_OUT_TIME }),
         text: bookingText(kind, booking, opts),
       }, opts);
-      return { ...result, channel: "email", owner: await notifyOwnerCopy(kind, booking, opts, ownerPhone) };
+    } else if (route.channel === "sms") {
+      result = await sendBookingSms(kind, booking, sendOpts);
+    } else {
+      result = await sendBookingWhatsApp(kind, booking, sendOpts);
     }
 
-    const notify = WHATSAPP_NOTIFIERS[kind] || waBookingCreated;
-    return { ...(await notify(booking, waOpts)), channel: "whatsapp" };
+    /* The owner alert is WhatsApp whatever the guest chose: it is the owner's
+       own phone, not the guest's. */
+    const owner = await notifyOwnerCopy(kind, booking, sendOpts, ownerPhone);
+    return { ...result, owner };
   } catch (err) {
     console.warn("notification routing failed:", err?.message || err);
     return { ok: false, skipped: false, channel: "whatsapp", error: String(err?.message || err) };
@@ -198,37 +239,32 @@ export function notifyPaymentConfirmed(booking, opts = {}) {
 export function notifyBookingCancelled(booking, opts = {}) {
   return notifyBookingEvent("booking_cancelled", booking, opts);
 }
+export function notifyStayMessage(booking, kind, opts = {}) {
+  return notifyBookingEvent(kind, booking, opts);
+}
 
 /* ---------- OTP delivery ---------- */
 
-export function otpEmailText(code, { name = "", expiresMinutes = 10 } = {}) {
-  return `Hello ${String(name).trim() || "Guest"},\n\nYour Mosphat Luxury Apartment verification code is: ${code}\n\nIt expires in ${expiresMinutes} minutes. Please enter it on the Mosphat website to verify this ${expiresMinutes ? "contact" : ""}. Never share this code with anyone — we will never ask for it by phone or WhatsApp message.`;
-}
-
-export async function sendOtpMessage({ channel, destination, name = "", code, expiresMinutes = 10 } = {}, opts = {}) {
+/* WhatsApp is the default because it is the channel this site's guests already
+   use to reach the owner; SMS is the fallback a guest can switch to, and email
+   works only for an account that has added one. */
+export async function sendOtpMessage({ channel = "whatsapp", destination, name = "", code, expiresMinutes = 10 } = {}, opts = {}) {
   try {
     if (channel === "email") {
-      return sendEmailMessage({
+      return await sendEmailMessage({
         to: destination,
         subject: "Your Mosphat verification code",
         text: otpEmailText(code, { name, expiresMinutes }),
       }, opts);
     }
-    const cfg = opts.config || getWhatsAppConfig();
-    const templateName = opts.templateName ?? cfg.templates?.otp ?? "";
-    if (templateName) {
-      const result = await sendWhatsAppOtpTemplate(
-        destination,
-        String(code),
-        { ...opts, templateName },
-      );
-      return { ...result, channel: "whatsapp" };
+    if (channel === "sms") {
+      return await sendSms({ to: destination, text: otpText(code, { name, expiresMinutes }) }, opts);
     }
-    const result = await sendWhatsAppText(
-      destination,
-      `Hello ${String(name).trim() || "Guest"}, your Mosphat verification code is ${code}. It expires in ${expiresMinutes} minutes. Never share it with anyone.`,
-      opts,
-    );
+    const cfg = opts.config || getSendchampConfig();
+    const templateCode = opts.templateCode ?? cfg.templates?.otp ?? "";
+    const result = templateCode
+      ? await sendWhatsAppTemplate({ to: destination, templateCode, params: [String(code)] }, opts)
+      : await sendWhatsAppText({ to: destination, text: otpText(code, { name, expiresMinutes }) }, opts);
     return { ...result, channel: "whatsapp" };
   } catch (err) {
     return { ok: false, skipped: false, channel, error: String(err?.message || err) };
@@ -240,8 +276,8 @@ export async function sendOtpMessage({ channel, destination, name = "", code, ex
 export function stayMessageKindForDate(booking = {}, today) {
   const status = String(booking.status || "");
   if (status === "cancelled" || status === "completed") return null;
-  const checkIn = formatWhatsAppDate(booking.check_in || booking.checkIn);
-  const checkOut = formatWhatsAppDate(booking.check_out || booking.checkOut);
+  const checkIn = formatMessageDate(booking.check_in || booking.checkIn);
+  const checkOut = formatMessageDate(booking.check_out || booking.checkOut);
   if (!today || checkIn === "—" || checkOut === "—") return null;
   if (today < checkIn || today > checkOut) return null;
   if (today === checkOut) return "check_out";
@@ -251,7 +287,7 @@ export function stayMessageKindForDate(booking = {}, today) {
 
 export function stayMessageText(booking = {}, kind, { ownerPhone = "" } = {}) {
   const base = bookingText(kind, booking);
-  const owner = normalizeWhatsAppPhone(ownerPhone);
+  const owner = normalizeSendchampPhone(ownerPhone);
   return owner ? `${base}\nMessage us anytime: https://wa.me/${owner}` : base;
 }
 
@@ -270,15 +306,15 @@ export async function ensureStayNotificationsTable(sql) {
 
 async function sendStayMessageDefault(booking, kind, opts) {
   const route = await resolveGuestRoute(booking, opts);
-  const ownerPhone = await resolveAdminWhatsAppPhone(opts);
+  const ownerPhone = await resolveAdminPhone(opts);
   if (route.channel === "email" && route.email) {
     return sendEmailMessage({
       to: route.email,
-      subject: bookingEmailSubject(kind, booking),
+      subject: bookingEmailSubject(kind, booking, { checkInTime: CHECK_IN_TIME, checkOutTime: CHECK_OUT_TIME }),
       text: stayMessageText(booking, kind, { ownerPhone }),
     }, opts);
   }
-  return waStayMessage(booking, kind, { ...opts, ...(ownerPhone ? { ownerPhone } : {}) });
+  return notifyBookingEvent(kind, booking, { ...opts, route: { ...route, channel: route.channel === "sms" ? "sms" : "whatsapp" } });
 }
 
 /* Daily run (scheduled function): one message per booking per day, claimed
@@ -338,8 +374,8 @@ export async function runStayMessages(opts = {}) {
     if (result?.ok) {
       summary.sent.push({ reference: booking.reference, kind });
     } else if (result?.skipped) {
-      /* Channel not configured yet: keep the claim so enabling it later
-         does not blast today's messages twice; it is logged, not sent. */
+      /* Channel not configured yet: keep the claim so enabling it later does
+         not blast today's messages twice; it is logged, not sent. */
       summary.alreadySent.push(booking.reference);
     } else {
       summary.failed.push({ reference: booking.reference, kind, error: result?.error || "send failed" });

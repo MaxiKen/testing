@@ -34,7 +34,7 @@ export default async (req) => {
         reference TEXT UNIQUE NOT NULL,
         apartment_id TEXT NOT NULL,
         guest_name TEXT NOT NULL,
-        guest_email TEXT NOT NULL,
+        guest_email TEXT,
         guest_phone TEXT,
         check_in DATE NOT NULL,
         check_out DATE NOT NULL,

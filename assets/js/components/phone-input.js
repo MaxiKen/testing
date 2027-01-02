@@ -140,18 +140,20 @@ export function readGovId(select, input) {
   return { type, value, ...checked };
 }
 
-/* Notification channel picker: two compact pills (WhatsApp / Email) with a
-   one-line hint that explains the trade-off — WhatsApp is recommended
-   because email can be filtered into spam or junk folders. The admin-chosen
-   default (Site Settings → Booking messages) pre-selects until the guest
-   touches the pills themselves. */
+/* Notification channel picker: compact pills (WhatsApp / SMS / Email) with a
+   one-line hint that explains the trade-off. WhatsApp is recommended: it is
+   where codes and booking updates arrive instantly and it costs the least. SMS
+   is the fallback for a number that is not on WhatsApp, and email can be
+   filtered into spam. The admin-chosen default (Site Settings → Booking
+   messages) pre-selects until the guest touches the pills themselves. */
 export const CHANNEL_HINTS = {
-  whatsapp: "Recommended — booking updates, payment confirmation and stay messages arrive instantly on WhatsApp.",
+  whatsapp: "Recommended — codes and booking updates arrive instantly on WhatsApp.",
+  sms: "SMS reaches a number that isn't on WhatsApp. It costs a little more per message, and it arrives in your normal text messages.",
   email: "Heads up: email can be filtered into spam or junk. If a code or message doesn't arrive, check there first.",
 };
 
 export function channelHintText(value) {
-  return CHANNEL_HINTS[value === "email" ? "email" : "whatsapp"];
+  return CHANNEL_HINTS[value] || CHANNEL_HINTS.whatsapp;
 }
 
 export function initChannelPills({ radios = [], hint, onChange } = {}) {
@@ -162,7 +164,9 @@ export function initChannelPills({ radios = [], hint, onChange } = {}) {
     if (onChange) onChange(read());
   };
   const setValue = (value) => {
-    const v = value === "email" ? "email" : "whatsapp";
+    /* Only select a value that a pill on this page actually offers, so a settings
+       default of "sms" on a form without that pill still lands on WhatsApp. */
+    const v = radios.some(r => r.value === value) ? value : "whatsapp";
     radios.forEach(r => { r.checked = r.value === v; });
     refresh();
   };

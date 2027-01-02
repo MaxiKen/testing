@@ -25,20 +25,25 @@
   to = "/.netlify/functions/auth/:splat"
   status = 200
 
-# WhatsApp's Callback URL (docs/whatsapp.md). This rule must stay above the
-# generic /api/* one: the file is whatsapp-webhook.mjs, so without it
-# /api/whatsapp/webhook would look for a "whatsapp/webhook" function.
-[[redirects]]
-  from = "/api/whatsapp/webhook"
-  to = "/.netlify/functions/whatsapp-webhook"
-  status = 200
+# There are no Meta webhook endpoints any more: Sendchamp owns that side of the
+# WhatsApp Business Platform, so nothing external calls into this site.
 
-# Neon Auth send.otp webhook: delivers phone sign-in/recovery codes to
-# WhatsApp (docs/phone-auth.md). Must stay above the generic /api/* rule.
+# One account page replaced three. Old links, bookmarks and search results still
+# land somewhere useful instead of on the 404 page.
 [[redirects]]
-  from = "/api/neon-phone-webhook"
-  to = "/.netlify/functions/neon-phone-webhook"
-  status = 200
+  from = "/pages/register.html"
+  to = "/pages/login.html"
+  status = 301
+
+[[redirects]]
+  from = "/pages/forgot-password.html"
+  to = "/pages/login.html"
+  status = 301
+
+[[redirects]]
+  from = "/pages/reset-password.html"
+  to = "/pages/login.html"
+  status = 301
 
 [[redirects]]
   from = "/api/*"

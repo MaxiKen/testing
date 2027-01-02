@@ -34,10 +34,18 @@ export const ApiService = {
     return request(`/api/apartments?id=${encodeURIComponent(id)}`);
   },
 
-  lookupBooking({ reference, email }) {
+  /* The signed-in guest's own bookings. No email, no reference: the session is
+     the identity. */
+  myBookings() {
+    return request("/api/bookings?mine=1");
+  },
+
+  /* The guest-facing lookup: both halves must match. The phone number is the
+     same secret the guest signs in with. */
+  lookupBooking({ reference, phone }) {
     const q = new URLSearchParams();
     if (reference) q.set("reference", reference);
-    if (email) q.set("email", email);
+    if (phone) q.set("phone", phone);
     return request(`/api/bookings?${q.toString()}`);
   },
 
@@ -48,10 +56,8 @@ export const ApiService = {
     });
   },
 
-  authSession() {
-    return request("/api/auth/get-session");
-  },
-
+  /* Staff sign-in only: the owner's own admin account still lives in the email
+     auth provider. Guests use the account calls below. */
   authSignIn(email, password) {
     return request("/api/auth/sign-in/email", {
       method: "POST",
@@ -59,89 +65,60 @@ export const ApiService = {
     });
   },
 
-  authSignUp(name, email, password) {
-    return request("/api/auth/sign-up/email", {
+  /* ---------- the one account endpoint ---------- */
+
+  /* Is this number on WhatsApp? Answered by Sendchamp; never says whether the
+     number already has an account. */
+  checkWhatsAppNumber(phone) {
+    return request("/api/account", {
       method: "POST",
-      body: JSON.stringify({ name, email, password }),
+      body: JSON.stringify({ action: "check", phone }),
     });
   },
 
-  authSignOut() {
-    return request("/api/auth/sign-out", { method: "POST", body: JSON.stringify({}) });
-  },
-
-  /* Password reset. Neon Auth owns the tokens and the email; the link it sends
-     points back at our /pages/reset-password.html with ?token=... in the URL. */
-  authRequestPasswordReset(email, redirectTo) {
-    return request("/api/auth/request-password-reset", {
+  /* Signs in, or creates the account when the number is new. The server decides,
+     so there is one button on one page. */
+  signInOrCreate({ phone, password, name }) {
+    return request("/api/account", {
       method: "POST",
-      body: JSON.stringify({ email, redirectTo }),
+      body: JSON.stringify({ action: "signin", phone, password, name }),
     });
   },
 
-  authResetPassword(token, newPassword) {
-    return request("/api/auth/reset-password", {
+  /* Recovery: a WhatsApp code, then a new password. */
+  requestPasswordCode(phone) {
+    return request("/api/account", {
       method: "POST",
-      body: JSON.stringify({ token, newPassword }),
+      body: JSON.stringify({ action: "recover-request", phone }),
     });
   },
 
-  /* Change password while signed in: proves the current password, then sets
-     the new one. The session (and its cookie) carries the identity. */
-  authChangePassword(currentPassword, newPassword) {
-    return request("/api/auth/change-password", {
+  verifyPasswordCode({ phone, code, password }) {
+    return request("/api/account", {
       method: "POST",
-      body: JSON.stringify({ currentPassword, newPassword }),
+      body: JSON.stringify({ action: "recover-verify", phone, code, password }),
     });
   },
 
-  /* Phone sign-in + recovery via the Neon phone plugin. Codes are delivered
-     to WhatsApp by our neon-phone-webhook receiver (docs/phone-auth.md);
-     every call fails gracefully until the plugin is enabled in the Neon
-     console, and callers fall back to email/password flows. */
-  signInPhoneNumber(phoneNumber, password) {
-    return request("/api/auth/sign-in/phone-number", {
+  changePassword(currentPassword, password) {
+    return request("/api/account", {
       method: "POST",
-      body: JSON.stringify({ phoneNumber, password }),
+      body: JSON.stringify({ action: "change-password", currentPassword, password }),
     });
   },
 
-  phoneSendOtp(phoneNumber) {
-    return request("/api/auth/phone-number/send-otp", {
-      method: "POST",
-      body: JSON.stringify({ phoneNumber }),
-    });
-  },
-
-  phoneVerify({ phoneNumber, code, updatePhoneNumber = false }) {
-    return request("/api/auth/phone-number/verify", {
-      method: "POST",
-      body: JSON.stringify({ phoneNumber, code, updatePhoneNumber }),
-    });
-  },
-
-  requestPhonePasswordReset(phoneNumber) {
-    return request("/api/auth/phone-number/request-password-reset", {
-      method: "POST",
-      body: JSON.stringify({ phoneNumber }),
-    });
-  },
-
-  resetPhonePassword({ phoneNumber, otp, newPassword }) {
-    return request("/api/auth/phone-number/reset-password", {
-      method: "POST",
-      body: JSON.stringify({ phoneNumber, otp, newPassword }),
-    });
+  signOut() {
+    return request("/api/account", { method: "POST", body: JSON.stringify({ action: "signout" }) });
   },
 
   me() {
     return request("/api/me");
   },
 
-  saveMyProfile({ name, phone, country, phoneDialCode, notificationPreference }) {
+  saveMyProfile({ name, phone, email, country, phoneDialCode, notificationPreference, phoneLinked }) {
     return request("/api/me", {
       method: "PATCH",
-      body: JSON.stringify({ name, phone, country, phoneDialCode, notificationPreference }),
+      body: JSON.stringify({ name, phone, email, country, phoneDialCode, notificationPreference, phoneLinked }),
     });
   },
 
@@ -162,11 +139,11 @@ export const ApiService = {
     });
   },
 
-  /* Guests cancel their own booking: reference + the email it was made with. */
-  cancelBooking({ reference, email }) {
+  /* Guests cancel their own booking: signed in, or reference + phone number. */
+  cancelBooking({ reference, phone }) {
     return request("/api/bookings", {
       method: "POST",
-      body: JSON.stringify({ action: "cancel", reference, email }),
+      body: JSON.stringify({ action: "cancel", reference, phone }),
     });
   },
 

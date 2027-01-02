@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Log In — Mosphat Luxury Apartment</title>
-  <meta name="description" content="Log in to your guest account.">
+  <title>Sign In or Create Account — Mosphat Luxury Apartment</title>
+  <meta name="description" content="Sign in with your WhatsApp number, or create your guest account in one step.">
   <link rel="canonical" href="https://mosphat.com.ng/pages/login.html">
-  <meta property="og:title" content="Log In — Mosphat Luxury Apartment">
-  <meta property="og:description" content="Log in to your guest account.">
+  <meta name="robots" content="noindex, follow">
+  <meta property="og:title" content="Sign In or Create Account — Mosphat Luxury Apartment">
+  <meta property="og:description" content="Sign in with your WhatsApp number, or create your guest account in one step.">
   <meta property="og:image" content="https://mosphat.com.ng/assets/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -32,33 +33,62 @@
 <header id="site-header"></header>
 <main id="main" tabindex="-1">
 
-<div class="container section"><div class="auth-wrap">
+<div class="container section"><div class="auth-wrap" style="max-width:560px">
   <div class="form-card">
-    <h1 style="font-size:2rem">Welcome back</h1>
-    <p style="margin-block:.6rem 1.4rem">Log in to see your bookings and wishlist.</p>
-    <form id="login-form" novalidate><div class="stack">
-      <div style="display:flex;gap:.5rem;flex-wrap:wrap" role="group" aria-label="Sign in with">
-        <button type="button" class="btn btn-primary btn-sm" id="login-mode-email">Email</button>
-        <button type="button" class="btn btn-outline btn-sm" id="login-mode-phone">WhatsApp number</button>
+    <h1 style="font-size:2rem">Your account</h1>
+    <p style="margin-block:.6rem 1.4rem">Your WhatsApp number is your account — sign in, or create one, on this page. No email needed.</p>
+
+    <!-- One form for both jobs: the server decides whether the number is new. -->
+    <form id="auth-form" novalidate><div class="stack">
+      <div class="field"><label for="auth-phone-country">Country</label><select id="auth-phone-country" aria-label="Phone country"></select><p class="field-error"></p></div>
+      <div class="field">
+        <label for="auth-phone">WhatsApp number</label>
+        <input id="auth-phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="0810 034 6220" required>
+        <p class="field-note small muted" id="auth-phone-hint">Type the number the way you dial it — we add the country code for you.</p>
+        <p class="field-note small" id="auth-wa-status" role="status" aria-live="polite"></p>
+        <p class="field-error"></p>
       </div>
-      <div class="field" id="login-email-field"><label for="login-email">Email</label><input id="login-email" type="email" autocomplete="email"><p class="field-error"></p></div>
-      <div id="login-phone-wrap" hidden>
-        <div class="field"><label for="login-phone-country">Country</label><select id="login-phone-country" aria-label="Phone country"></select><p class="field-error"></p></div>
-        <div class="field"><label for="login-phone">WhatsApp number</label><input id="login-phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="0810 034 6220"><p class="field-note small muted" id="login-phone-hint">Type the number the way you dial it — we add the country code for you.</p><p class="field-error"></p></div>
-      </div>
-      <div class="field"><label for="login-password">Password</label><input id="login-password" type="password" autocomplete="current-password"><p class="field-error"></p></div>
-      <button class="btn btn-primary btn-block" type="submit">Log in</button>
-      <div id="login-code-box" hidden>
-        <p class="small muted" id="login-code-status" role="status"></p>
-        <div id="login-code-row" hidden>
-          <div class="field"><label for="login-code">WhatsApp code</label><input id="login-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••"><p class="field-error" id="login-code-error"></p></div>
-          <button class="btn btn-primary btn-sm" type="button" id="login-code-verify">Sign in with code</button>
-        </div>
-        <button class="btn btn-outline btn-sm" type="button" id="login-code-send" style="margin-top:.6rem">Send WhatsApp code</button>
-      </div>
+      <div class="field"><label for="auth-name">Your name <span class="muted small">(only needed the first time)</span></label><input id="auth-name" type="text" autocomplete="name" placeholder="Ada Obi"><p class="field-error"></p></div>
+      <div class="field"><label for="auth-password">Password</label><input id="auth-password" type="password" autocomplete="current-password" required><p class="field-note small muted">At least 8 characters. Tap the eye to check what you typed.</p><p class="field-error"></p></div>
+      <div id="auth-error" class="notice notice-error" role="alert" hidden></div>
+      <button class="btn btn-primary btn-block" type="submit" id="auth-submit">Continue</button>
     </div></form>
-    <p class="small" style="margin-top:1.2rem"><a class="text-link" href="forgot-password.html">Forgot password?</a></p>
-    <p class="small" style="margin-top:.5rem">New here? <a class="text-link" href="register.html">Create an account</a></p>
+
+    <p class="small" style="margin-top:1.2rem">
+      <a class="text-link" href="#recover" id="auth-recover-toggle">Forgot your password?</a>
+      — we'll send a code to your WhatsApp.
+    </p>
+
+    <!-- Recovery happens here, not on its own page. -->
+    <div id="auth-recover" hidden style="margin-top:1.2rem;border-top:1px solid var(--color-border);padding-top:1.2rem">
+      <h2 style="font-size:1.15rem">Set a new password</h2>
+      <p class="small muted" id="auth-recover-status" role="status">We'll WhatsApp a 6-digit code to your number. It expires in a few minutes.</p>
+      <div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-block:.8rem">
+        <button class="btn btn-outline btn-sm" type="button" id="auth-recover-send">Send me a WhatsApp code</button>
+      </div>
+      <div id="auth-recover-fields" hidden>
+        <div class="field"><label for="auth-code">WhatsApp code</label><input id="auth-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••"><p class="field-error" id="auth-code-error"></p></div>
+        <div class="field"><label for="auth-newpw">New password</label><input id="auth-newpw" type="password" autocomplete="new-password"><p class="field-error"></p></div>
+        <button class="btn btn-primary btn-block" type="button" id="auth-recover-verify" style="margin-top:.8rem">Set password and sign in</button>
+      </div>
+      <div id="auth-recover-result" role="alert"></div>
+    </div>
+
+    <p class="small" style="margin-top:1.4rem">
+      <a class="text-link" href="../index.html">← Back to the site</a>
+      <span class="muted"> · </span>
+      <a class="text-link" href="#staff" id="auth-staff-toggle">Staff sign-in</a>
+    </p>
+
+    <!-- The owner's own admin login still runs on the email account it was made
+         with. It is deliberately quiet: guests never see it. -->
+    <div id="auth-staff" hidden style="margin-top:1rem">
+      <form id="staff-form" novalidate><div class="stack">
+        <div class="field"><label for="staff-email">Staff email</label><input id="staff-email" type="email" autocomplete="username"><p class="field-error"></p></div>
+        <div class="field"><label for="staff-password">Password</label><input id="staff-password" type="password" autocomplete="current-password"><p class="field-error"></p></div>
+        <button class="btn btn-outline btn-block" type="submit">Sign in as staff</button>
+      </div></form>
+    </div>
   </div>
 </div></div>
 </main>

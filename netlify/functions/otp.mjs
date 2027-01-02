@@ -1,20 +1,19 @@
 /* Contact verification by one-time code (OTP).
  *
- * A guest chooses how booking updates reach them (WhatsApp or email — see
- * user_profiles.notification_preference), then proves they own that inbox /
- * number: we send a 6-digit code there, they type it back here, and only
- * then is the contact marked verified. Codes expire in 10 minutes and die
- * after 5 wrong tries or one success; only a hash of each code is kept,
- * signed with OTP_SIGNING_KEY (see _lib/env.mjs). Delivery goes through
- * _lib/notifications.mjs: Brevo for
- * email, WhatsApp Cloud API for WhatsApp — both quiet no-ops until the
- * owner connects the real keys, in which case requesting a code answers
- * 503 instead of pretending a code is on its way.
+ * A guest chooses how booking updates reach them (WhatsApp, SMS or email — see
+ * user_profiles.notification_preference), then proves they own that number or
+ * inbox: we send a 6-digit code there, they type it back here, and only then is
+ * the contact marked verified. Codes expire in 10 minutes and die after 5 wrong
+ * tries or one success; only a hash of each code is kept, signed with
+ * OTP_SIGNING_KEY (see _lib/env.mjs). Delivery goes through
+ * _lib/notifications.mjs — Sendchamp for WhatsApp and SMS, Brevo for email —
+ * all quiet no-ops until the owner connects the real keys, in which case
+ * requesting a code answers 503 instead of pretending a code is on its way.
  *
- * POST /api/otp  { action: "request", channel?: "whatsapp" | "email" }
+ * POST /api/otp  { action: "request", channel?: "whatsapp" | "sms" | "email" }
  * POST /api/otp  { action: "verify", channel?, code: "123456" }
  * Signed-in guests only; the destination is always the account's own email
- * or the phone already saved on their profile. */
+ * or the number already saved on their profile. */
 
 import { neon } from "@neondatabase/serverless";
 import crypto from "node:crypto";
@@ -22,13 +21,16 @@ import { requireUser } from "./_lib/auth.mjs";
 import { badRequest, getDatabaseUrl, getOtpKey, json } from "./_lib/env.mjs";
 import { rateLimit, rejectCrossOrigin } from "./_lib/guard.mjs";
 import { sendOtpMessage } from "./_lib/notifications.mjs";
-import { classifySendResult, maskPhone, recordOtpTrace, buildTrace } from "./_lib/otp-diagnosis.mjs";
 import { parsePhoneNumber } from "./_lib/validate.mjs";
-import { timingSafeTextEqual } from "./_lib/whatsapp.mjs";
+import { timingSafeTextEqual } from "./_lib/accounts.mjs";
 import { shapeProfile } from "./me.mjs";
 
 export const OTP_TTL_MINUTES = 10;
 export const OTP_MAX_ATTEMPTS = 5;
+
+/* WhatsApp is the default; SMS is the channel a guest can switch to; email only
+   works for an account that has added an address. */
+export const OTP_CHANNELS = ["whatsapp", "sms", "email"];
 
 export function generateOtpCode() {
   return String(crypto.randomInt(0, 1000000)).padStart(6, "0");
@@ -45,7 +47,7 @@ export async function ensureOtpTable(sql) {
     CREATE TABLE IF NOT EXISTS otp_challenges (
       id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL,
-      channel TEXT NOT NULL CHECK (channel IN ('whatsapp', 'email')),
+      channel TEXT NOT NULL CHECK (channel IN ('whatsapp', 'sms', 'email')),
       destination TEXT NOT NULL,
       code_hash TEXT NOT NULL,
       attempts INT NOT NULL DEFAULT 0,
@@ -53,6 +55,17 @@ export async function ensureOtpTable(sql) {
       consumed_at TIMESTAMPTZ,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
+  `;
+  /* Existing databases: widen the channel check from whatsapp/email to include
+     SMS without losing the rows already there. */
+  await sql`ALTER TABLE otp_challenges DROP CONSTRAINT IF EXISTS otp_challenges_channel_check`;
+  await sql`
+    DO $$
+    BEGIN
+      ALTER TABLE otp_challenges ADD CONSTRAINT otp_challenges_channel_check
+        CHECK (channel IN ('whatsapp', 'sms', 'email'));
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END $$;
   `;
   await sql`CREATE INDEX IF NOT EXISTS otp_challenges_user_idx ON otp_challenges (user_id, channel, created_at DESC)`;
 }
@@ -67,9 +80,9 @@ export function maskDestination(channel, destination) {
   return digits.length > 4 ? `+•••${digits.slice(-4)}` : "+•••";
 }
 
-/* Where a code for this profile/channel would go. Email is the account
-   email (owned by the auth provider, read-only in the form); WhatsApp is
-   the phone saved on the profile, parsed back to E.164. */
+/* Where a code for this profile/channel would go. Email is the optional
+   address on the account (receipts only); WhatsApp and SMS both go to the
+   phone number that IS the account, parsed back to E.164. */
 export function otpDestination(profile, channel) {
   if (channel === "email") {
     const email = String(profile.email || "").trim().toLowerCase();
@@ -126,8 +139,8 @@ export function sqlOtpStore(sql) {
 
 export async function requestOtpCode({ profile, channel, store, sendImpl = sendOtpMessage, now = new Date(), code = generateOtpCode() }) {
   const resolvedChannel = channel || profile.notification_preference || "whatsapp";
-  if (!["whatsapp", "email"].includes(resolvedChannel)) {
-    return { ok: false, status: 400, error: "Choose WhatsApp or email for your verification code." };
+  if (!OTP_CHANNELS.includes(resolvedChannel)) {
+    return { ok: false, status: 400, error: "Choose WhatsApp, SMS or email for your verification code." };
   }
   const { destination, error } = otpDestination(profile, resolvedChannel);
   if (error) return { ok: false, status: 400, error };
@@ -150,10 +163,9 @@ export async function requestOtpCode({ profile, channel, store, sendImpl = sendO
     code,
     expiresMinutes: OTP_TTL_MINUTES,
   });
-  /* WhatsApp sends get a trace for the admin report. Email is not traced. */
-  const trace = resolvedChannel === "whatsapp"
-    ? buildTrace({ stage: "otp_endpoint", ...classifySendResult(sent), phone: maskPhone(destination) })
-    : null;
+  /* The diagnostic trace subsystem went with the Meta client: Sendchamp returns
+     one clear status per send, and the reason is logged by _lib/sendchamp.mjs. */
+  const trace = null;
   if (sent?.skipped) {
     return {
       ok: false, status: 503, skipped: true, trace,
@@ -172,8 +184,8 @@ export async function requestOtpCode({ profile, channel, store, sendImpl = sendO
 
 export async function verifyOtpCode({ profile, channel, code, store, now = new Date() }) {
   const resolvedChannel = channel || profile.notification_preference || "whatsapp";
-  if (!["whatsapp", "email"].includes(resolvedChannel)) {
-    return { ok: false, status: 400, error: "Choose WhatsApp or email for your verification code." };
+  if (!OTP_CHANNELS.includes(resolvedChannel)) {
+    return { ok: false, status: 400, error: "Choose WhatsApp, SMS or email for your verification code." };
   }
   const cleanCode = String(code ?? "").trim();
   if (!/^\d{6}$/.test(cleanCode)) return { ok: false, status: 400, error: "Enter the 6-digit code we sent you." };
@@ -233,7 +245,6 @@ export default async (req) => {
     const result = body.action === "verify"
       ? await verifyOtpCode({ profile: auth.profile, channel, code: body.code, store })
       : await requestOtpCode({ profile: auth.profile, channel, store });
-    if (result.trace) await recordOtpTrace(result.trace, { sql });
     if (!result.ok) return badRequest(result.error, result.status || 400);
     return json({ ok: true, ...result, delivery: undefined, trace: undefined });
   } catch (err) {

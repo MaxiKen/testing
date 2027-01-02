@@ -23,48 +23,40 @@ export function getStorageConfig() {
   };
 }
 
-/* Default template names approved in Meta Business Settings → WhatsApp →
-   Message templates. Env vars override them when the owner names templates
-   differently; the parameters each template takes are fixed in
-   _lib/whatsapp.mjs (see docs/whatsapp.md for the exact copy to approve). */
-export const WHATSAPP_DEFAULT_TEMPLATES = {
-  bookingCreated: "booking_created",
-  paymentConfirmed: "payment_confirmed",
-  bookingCancelled: "booking_cancelled",
-  otp: "otp",
-  checkIn: "checkin_reminder",
-  stay: "stay_welcome",
-  checkOut: "checkout_reminder",
-};
+/* Default template *names* are gone: Sendchamp identifies a template by the
+   UUID shown in its dashboard, so every template is configured explicitly with
+   SENDCHAMP_TEMPLATE_*. An unset code makes that message fall back to plain
+   text (deliverable only inside the 24-hour window), which is the same graceful
+   degradation the Meta client used to have. */
 
-/* WhatsApp Cloud API settings. Only the verify token is needed to pass Meta's
-   webhook check; sending additionally needs a permanent access token and the
-   phone-number ID from the Meta app. Everything WhatsApp stays unset (and
-   sending stays a quiet no-op) until the owner fills these in Netlify. */
-export function getWhatsAppConfig(env = process.env) {
-  const verifyToken = env.WHATSAPP_VERIFY_TOKEN || "";
-  const accessToken = env.WHATSAPP_ACCESS_TOKEN || env.WHATSAPP_TOKEN || "";
-  const phoneNumberId = env.WHATSAPP_PHONE_NUMBER_ID || "";
+/* Sendchamp settings. Only the API key is needed for number validation; sending
+   additionally needs the activated WhatsApp sender and a template code for
+   whatever is being sent. Everything stays unset (and sending stays a quiet
+   no-op) until the owner funds the account and pastes the values in Netlify. */
+export function getSendchampConfig(env = process.env) {
+  const apiKey = env.SENDCHAMP_API_KEY || "";
   return {
-    verifyToken,
-    appSecret: env.WHATSAPP_APP_SECRET || "",
-    accessToken,
-    phoneNumberId,
-    businessAccountId: env.WHATSAPP_BUSINESS_ACCOUNT_ID || "",
-    apiVersion: env.WHATSAPP_GRAPH_API_VERSION || env.WHATSAPP_API_VERSION || "v23.0",
-    ownerPhone: env.WHATSAPP_OWNER_PHONE || env.WHATSAPP_OWNER_NUMBER || "",
-    templateLanguage: env.WHATSAPP_TEMPLATE_LANGUAGE || "en_US",
+    apiKey,
+    baseUrl: (env.SENDCHAMP_BASE_URL || "https://api.sendchamp.com/api/v1").replace(/\/+$/, ""),
+    /* The WhatsApp business number activated on Sendchamp, digits only. */
+    whatsappSender: env.SENDCHAMP_WHATSAPP_SENDER || "",
+    /* SMS: approved Sender ID, and the transactional (DND-reaching) route. */
+    smsSender: env.SENDCHAMP_SMS_SENDER || "Sendchamp",
+    smsRoute: env.SENDCHAMP_SMS_ROUTE || "dnd",
+    /* Owner alerts and the "message us" number fallback. */
+    ownerPhone: env.WHATSAPP_OWNER_PHONE || env.SENDCHAMP_OWNER_PHONE || "",
     templates: {
-      bookingCreated: env.WHATSAPP_TEMPLATE_BOOKING_CREATED || WHATSAPP_DEFAULT_TEMPLATES.bookingCreated,
-      paymentConfirmed: env.WHATSAPP_TEMPLATE_PAYMENT_CONFIRMED || WHATSAPP_DEFAULT_TEMPLATES.paymentConfirmed,
-      bookingCancelled: env.WHATSAPP_TEMPLATE_BOOKING_CANCELLED || WHATSAPP_DEFAULT_TEMPLATES.bookingCancelled,
-      otp: env.WHATSAPP_TEMPLATE_OTP || WHATSAPP_DEFAULT_TEMPLATES.otp,
-      checkIn: env.WHATSAPP_TEMPLATE_CHECKIN || WHATSAPP_DEFAULT_TEMPLATES.checkIn,
-      stay: env.WHATSAPP_TEMPLATE_STAY || WHATSAPP_DEFAULT_TEMPLATES.stay,
-      checkOut: env.WHATSAPP_TEMPLATE_CHECKOUT || WHATSAPP_DEFAULT_TEMPLATES.checkOut,
+      otp: env.SENDCHAMP_TEMPLATE_OTP || "",
+      bookingCreated: env.SENDCHAMP_TEMPLATE_BOOKING_CREATED || "",
+      paymentConfirmed: env.SENDCHAMP_TEMPLATE_PAYMENT_CONFIRMED || "",
+      bookingCancelled: env.SENDCHAMP_TEMPLATE_BOOKING_CANCELLED || "",
+      checkIn: env.SENDCHAMP_TEMPLATE_CHECKIN || "",
+      stay: env.SENDCHAMP_TEMPLATE_STAY || "",
+      checkOut: env.SENDCHAMP_TEMPLATE_CHECKOUT || "",
     },
-    webhookConfigured: Boolean(verifyToken),
-    messagingConfigured: Boolean(accessToken && phoneNumberId),
+    validationConfigured: Boolean(apiKey),
+    messagingConfigured: Boolean(apiKey && env.SENDCHAMP_WHATSAPP_SENDER),
+    smsConfigured: Boolean(apiKey && env.SENDCHAMP_SMS_SENDER),
   };
 }
 

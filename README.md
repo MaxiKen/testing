@@ -64,7 +64,8 @@ HTML file plus one page script — never two places.
 | Book, look up, cancel | `GET`/`POST /api/bookings` |
 | Who is signed in | `GET /api/me` |
 | Start / confirm a payment | `POST /api/paystack/init`, `GET /api/paystack/verify`, the signed webhook |
-| WhatsApp booking/payment notifications + replies | `GET`/`POST /api/whatsapp/webhook` (Meta Callback URL; sending is server-side, see [docs/whatsapp.md](docs/whatsapp.md)) |
+| Account: sign in, create, recover, sign out | `POST /api/account` (phone + password; every message goes to the number that IS the account) |
+| WhatsApp/SMS codes and notifications | server-side only, via Sendchamp ([docs/notifications.md](docs/notifications.md)) |
 | Sign in, register, reset a password | `/api/auth/*` (Neon Auth) |
 | Published reviews | `GET /api/reviews` |
 | Newsletter, uploads | `POST /api/newsletter`, `POST /api/upload`, `GET /api/media` |
@@ -110,7 +111,7 @@ Blog-length explanations live in `docs/`:
 [reliability](docs/reliability.md) · [the home page](docs/home-page.md) ·
 [install as an app](docs/install-as-app.md) ·
 [the activity log](docs/activity-log.md) ·
-[WhatsApp notifications](docs/whatsapp.md) ·
+[Accounts & notifications](docs/notifications.md) ·
 [notifications, Brevo email and OTP](docs/notifications.md) ·
 [custom domain](docs/custom-domain.md).
 
@@ -171,8 +172,8 @@ same names in `.env.local`): `DATABASE_URL`, `NEON_AUTH_BASE_URL`,
 `NEON_AUTH_JWKS_URL`, `PAYSTACK_SECRET_KEY`, `ADMIN_EMAILS`,
 `NEON_AWS_ACCESS_KEY_ID`, `NEON_AWS_SECRET_ACCESS_KEY`, `NEON_AWS_REGION`,
 `NEON_AWS_BUCKET`, and — only when WhatsApp notifications are switched on —
-`WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_ACCESS_TOKEN`,
-`WHATSAPP_PHONE_NUMBER_ID` ([docs/whatsapp.md](docs/whatsapp.md)).
+`SENDCHAMP_API_KEY`, `SENDCHAMP_WHATSAPP_SENDER` and the
+`SENDCHAMP_TEMPLATE_*` codes ([docs/notifications.md](docs/notifications.md)).
 
 **Before the first deploy**
 
@@ -194,7 +195,7 @@ same names in `.env.local`): `DATABASE_URL`, `NEON_AUTH_BASE_URL`,
 7. WhatsApp (Meta) → Callback URL: `https://mosphat.com.ng/api/whatsapp/webhook`
    (domain connected per [docs/custom-domain.md](docs/custom-domain.md); the same path on
    `mosphat.netlify.app` also answers as a fallback),
-   Verify token and env vars per [docs/whatsapp.md](docs/whatsapp.md). Optional
+   Env vars and template codes per [docs/notifications.md](docs/notifications.md). Optional
    until the Meta app is ready — bookings work without it.
 8. HTTPS is automatic; the HSTS header comes from `_headers`.
 

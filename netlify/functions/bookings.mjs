@@ -17,7 +17,7 @@ async function ensureTable(sql) {
       reference TEXT UNIQUE NOT NULL,
       apartment_id TEXT NOT NULL,
       guest_name TEXT NOT NULL,
-      guest_email TEXT NOT NULL,
+      guest_email TEXT,
       guest_phone TEXT,
       guest_id_type TEXT,
       guest_id_number TEXT,
@@ -34,6 +34,10 @@ async function ensureTable(sql) {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `;
+  /* Email stopped being the identity: the phone number is, and the email is an
+     optional receipts address. Existing databases keep their rows. */
+  await sql`ALTER TABLE bookings ALTER COLUMN guest_email DROP NOT NULL`;
+  await sql`CREATE INDEX IF NOT EXISTS bookings_phone_idx ON bookings (guest_phone)`;
   // Existing databases: add the payment timestamp columns in place.
   await sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS paystack_ref TEXT`;
   await sql`ALTER TABLE bookings ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ`;
@@ -143,31 +147,41 @@ export default async (req) => {
       }
 
       const reference = (url.searchParams.get("reference") || "").trim();
-      const email = (url.searchParams.get("email") || "").trim();
-      if (!reference && !email) {
-        return badRequest("Provide ?reference=... or ?email=... to look up bookings.");
-      }
+      const phoneRaw = (url.searchParams.get("phone") || "").trim();
+      const mine = url.searchParams.get("mine") === "1";
 
-      const session = await getSession(req);
-      const sessionEmail = String(session?.user?.email || "").trim().toLowerCase();
-
-      /* Reference + email: the guest-facing lookup. Both must match. */
-      if (reference && email) {
-        const rows = await sql`SELECT * FROM bookings WHERE UPPER(reference) = UPPER(${reference}) ORDER BY created_at DESC`;
-        if (!rows.length) return badRequest("We could not find that booking reference.", 404);
-        if (String(rows[0].guest_email || "").trim().toLowerCase() !== email.toLowerCase()) {
-          return badRequest("That reference and email do not match a booking.", 403);
-        }
+      /* The signed-in guest's own list. This is what My Bookings and the profile
+         card use — no email address involved, and no way to ask for anyone
+         else's rows. */
+      if (mine) {
+        const auth = await requireUser(req);
+        if (auth.error) return badRequest("Please sign in to see your bookings.", 401);
+        const userId = String(auth.profile?.user_id || auth.user.id || "");
+        const accountPhone = String(auth.profile?.phone || auth.user.phone || "");
+        const rows = await sql`
+          SELECT * FROM bookings
+          WHERE user_id = ${userId}
+             OR (${accountPhone || null} IS NOT NULL AND guest_phone = ${accountPhone || null})
+          ORDER BY created_at DESC
+        `;
         return json({ ok: true, bookings: rows });
       }
 
-      /* Email only: private. Only the signed-in owner may list their bookings. */
-      if (email) {
-        if (!sessionEmail) return badRequest("Please sign in to see your bookings.", 401);
-        if (email.toLowerCase() !== sessionEmail) {
-          return badRequest("You can only view your own bookings.", 403);
+      if (!reference && !phoneRaw) {
+        return badRequest("Provide ?reference=... and ?phone=... to look up a booking.");
+      }
+
+      /* Reference + phone: the guest-facing lookup. Both must match. The phone
+         number is the identity now, so this is the same secret a guest already
+         uses to sign in. */
+      if (reference && phoneRaw) {
+        const parsedPhone = parsePhoneNumber(phoneRaw);
+        if (!parsedPhone.valid) return badRequest(parsedPhone.error);
+        const rows = await sql`SELECT * FROM bookings WHERE UPPER(reference) = UPPER(${reference}) ORDER BY created_at DESC`;
+        if (!rows.length) return badRequest("We could not find that booking reference.", 404);
+        if (String(rows[0].guest_phone || "") !== parsedPhone.e164) {
+          return badRequest("That reference and phone number do not match a booking.", 403);
         }
-        const rows = await sql`SELECT * FROM bookings WHERE LOWER(guest_email) = LOWER(${email}) ORDER BY created_at DESC`;
         return json({ ok: true, bookings: rows });
       }
 
@@ -181,19 +195,32 @@ export default async (req) => {
       const body = await req.json().catch(() => null);
       if (!body) return badRequest("Invalid JSON body.");
 
-      /* A guest cancelling their own booking. Only the matching reference +
-         email can cancel, and only before the stay has started. */
+      /* A guest cancelling their own booking: the signed-in owner, or the
+         matching reference + phone number, and only before the stay starts. */
       if (body.action === "cancel") {
         const reference = String(body.reference || "").trim();
-        const email = String(body.email || "").trim();
+        const phoneRaw = String(body.phone || "").trim();
         if (!reference) return badRequest("Provide the booking reference to cancel.");
-        if (!email) return badRequest("Provide the email the booking was made with.");
 
         const found = await sql`SELECT * FROM bookings WHERE UPPER(reference) = UPPER(${reference}) LIMIT 1`;
         if (!found.length) return badRequest("We could not find that booking reference.", 404);
         const booking = found[0];
-        if (String(booking.guest_email || "").trim().toLowerCase() !== email.toLowerCase()) {
-          return badRequest("That reference and email do not match a booking.", 403);
+
+        const session = await getSession(req);
+        const sessionUserId = String(session?.profile?.user_id || session?.user?.id || "");
+        const sessionPhone = String(session?.profile?.phone || session?.user?.phone || "");
+
+        let allowed = Boolean(sessionUserId && booking.user_id === sessionUserId);
+        if (!allowed && phoneRaw) {
+          const parsedPhone = parsePhoneNumber(phoneRaw);
+          if (parsedPhone.valid && String(booking.guest_phone || "") === parsedPhone.e164) allowed = true;
+        }
+        if (!allowed && sessionPhone && String(booking.guest_phone || "") === sessionPhone) allowed = true;
+        if (!allowed) {
+          return badRequest(
+            session ? "That booking isn't on your account." : "Sign in, or provide the phone number the booking was made with.",
+            session ? 403 : 401,
+          );
         }
         if (booking.status === "cancelled") return json({ ok: true, booking });
         if (booking.status === "completed" || booking.status === "checked_in") {
@@ -210,12 +237,13 @@ export default async (req) => {
           type: "cancel",
           detail: `Cancelled ${booking.reference} · ${toISODate(booking.check_in)} → ${toISODate(booking.check_out)}`,
           path: "/pages/my-bookings.html",
-          actorEmail: email,
+          actorEmail: booking.guest_email || "",
           actorName: booking.guest_name || "",
           meta: { reference: booking.reference, apartmentId: booking.apartment_id },
         });
-        /* WhatsApp cancellation to the guest. Never throws, and a no-op until
-           WhatsApp is configured in Netlify (docs/whatsapp.md). */
+        /* Cancellation message to the guest on their chosen channel. Never
+           throws, and a no-op until the provider is configured in Netlify
+           (docs/notifications.md). */
         await notifyBookingCancelled(cancelled[0]);
         return json({ ok: true, booking: cancelled[0] });
       }
@@ -226,18 +254,23 @@ export default async (req) => {
       if (auth.error) {
         return json({ ok: false, error: "Create an account or log in to complete your booking.", code: "account_required" }, 401);
       }
-      const accountEmail = String(auth.user.email || "").trim().toLowerCase();
-      const accountId = String(auth.profile?.user_id || auth.user.id || accountEmail);
+      const accountEmail = String(auth.user.email || auth.profile?.email || "").trim().toLowerCase();
+      const accountPhone = String(auth.profile?.phone || auth.user.phone || "");
+      /* Phone accounts carry no email, so the phone is the identity fallback. */
+      const accountId = String(auth.profile?.user_id || auth.user.id || accountPhone || accountEmail);
 
       const { apartmentId, guestName, guestEmail, guestPhone, checkIn, checkOut, guests, notes } = body;
-      if (!apartmentId || !guestName || !guestEmail || !checkIn || !checkOut) {
+      if (!apartmentId || !guestName || !checkIn || !checkOut) {
         return badRequest("Missing required booking fields.");
       }
-      if (String(guestEmail).trim().toLowerCase() !== accountEmail) {
+      /* The booking belongs to the signed-in account: its phone number and its
+         optional receipts address. A guest cannot book onto a different
+         account's contact details. */
+      if (guestEmail && accountEmail && String(guestEmail).trim().toLowerCase() !== accountEmail) {
         return json({
           ok: false,
-          error: `Bookings are tied to your account. Use ${accountEmail} — the email you are signed in with.`,
-          code: "email_mismatch",
+          error: "Bookings are tied to your account. Use the details you signed in with.",
+          code: "contact_mismatch",
         }, 409);
       }
 
@@ -250,13 +283,14 @@ export default async (req) => {
 
       const guestCount = Number(guests) || 1;
       if (!isGuestCount(guestCount)) return badRequest("Enter how many guests are staying.");
-      if (!isEmail(guestEmail)) return badRequest("Enter a valid email address.");
+      /* Email is optional now — it is a receipts address, not an identity. */
+      if (guestEmail && !isEmail(guestEmail)) return badRequest("Enter a valid email address, or leave it empty.");
       if (!isName(guestName)) return badRequest("Enter the guest's full name.");
       if (!isNotes(notes)) return badRequest("Please keep special requests under 1000 characters.");
 
       /* Phone in any shape the form allows (+234…, 0810…, or national with a
          chosen country) — stored E.164 so WhatsApp can always reach it. */
-      let guestPhoneE164 = null;
+      let guestPhoneE164 = accountPhone || null;
       if (guestPhone) {
         const parsedPhone = parsePhoneNumber(String(guestPhone), {
           ...(body.phoneDialCode ? { dialCode: String(body.phoneDialCode) } : {}),
@@ -273,8 +307,14 @@ export default async (req) => {
         if (!checkedId.valid) return badRequest(checkedId.error);
         guestId = { type: String(body.guestIdType), number: checkedId.normalized };
       }
-      const notificationPreference = body.notificationPreference === "email" ? "email"
-        : body.notificationPreference === "whatsapp" ? "whatsapp" : null;
+      const notificationPreference = ["whatsapp", "sms", "email"].includes(body.notificationPreference)
+        ? body.notificationPreference
+        : null;
+
+      /* Every message goes to a phone number, so there must be one. */
+      if (!guestPhoneE164) {
+        return badRequest("Add your WhatsApp number to your account before booking.");
+      }
 
       /* The price comes from the apartment row, never from the browser. */
       const aptRows = await sql`
@@ -321,7 +361,7 @@ export default async (req) => {
 
       const rows = await sql`
         INSERT INTO bookings (id, reference, apartment_id, guest_name, guest_email, guest_phone, guest_id_type, guest_id_number, check_in, check_out, guests, total_amount, notes, user_id, expires_at)
-        VALUES (${id}, ${reference}, ${apartmentId}, ${guestName}, ${normalizeEmail(guestEmail)}, ${guestPhoneE164}, ${guestId?.type || null}, ${guestId?.number || null}, ${checkIn}, ${checkOut}, ${guestCount}, ${priced.total}, ${notes || null}, ${accountId}, NOW() + (${HOLD_MINUTES} || ' minutes')::interval)
+        VALUES (${id}, ${reference}, ${apartmentId}, ${guestName}, ${guestEmail ? normalizeEmail(guestEmail) : null}, ${guestPhoneE164}, ${guestId?.type || null}, ${guestId?.number || null}, ${checkIn}, ${checkOut}, ${guestCount}, ${priced.total}, ${notes || null}, ${accountId}, NOW() + (${HOLD_MINUTES} || ' minutes')::interval)
         RETURNING *
       `;
       /* Keep the guest profile in step with this booking: phone and
@@ -347,7 +387,7 @@ export default async (req) => {
         type: "booking",
         detail: `Booked ${nights} night${nights === 1 ? "" : "s"} · ${checkIn} → ${checkOut} · NGN ${priced.total} · ${reference}`,
         path: "/pages/booking.html",
-        actorEmail: normalizeEmail(guestEmail),
+        actorEmail: guestEmail ? normalizeEmail(guestEmail) : "",
         actorName: guestName,
         meta: { reference, apartmentId, checkIn, checkOut, nights, total: priced.total, guests: guestCount },
       });

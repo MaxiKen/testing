@@ -10,8 +10,5 @@ Disallow: /pages/booking.html
 Disallow: /pages/booking-success.html
 Disallow: /pages/booking-lookup.html
 Disallow: /pages/login.html
-Disallow: /pages/register.html
-Disallow: /pages/forgot-password.html
-Disallow: /pages/reset-password.html
 
 Sitemap: https://mosphat.com.ng/sitemap.xml

@@ -86,7 +86,10 @@ export const SessionService = {
      the first moments after load) the cached profile. */
   isSignedIn() {
     if (state.loaded) return Boolean(state.user);
-    return StorageService.isLoggedIn() && Boolean(StorageService.getProfile()?.email);
+    const cached = StorageService.getProfile();
+    /* A phone number is the identity now, so an account with no email at all is
+       still a perfectly good signed-in guest. */
+    return StorageService.isLoggedIn() && Boolean(cached?.email || cached?.phone);
   },
 
   displayName() {

@@ -1,168 +1,165 @@
-# Notifications: WhatsApp + Brevo email + OTP verification
+# Accounts, codes and notifications (Sendchamp)
 
-Guests pick **how booking updates reach them** — WhatsApp or email — in
-Edit Profile (or at booking step 3). Registration asks for first/last
-name, password (twice) and at least one contact — email and/or WhatsApp
-number — with no verification code at signup. Every booking notification
-then goes to that one channel. Both channels are wired in code with
-**placeholder configuration**: until you set the real values in Netlify,
-sends are quiet no-ops and bookings/payments work exactly as before.
+How a guest signs in, proves their number, and gets messages. Everything outbound
+goes through **Sendchamp**; Meta and Neon's phone plugin are no longer part of it.
+
+## The shape of an account
+
+A **phone number is the account**. There is one page — `/pages/login.html` — and
+one form. The server decides whether that number is new:
+
+| What the server finds | What happens |
+|---|---|
+| Number not on file | The account is created (a name is required once), signed in |
+| Number on file, password matches | Signed in |
+| Number on file, password wrong | "That password doesn't match" + the code recovery route |
+| Number on file but **no password yet** (made before this change, or by the owner in Admin) | `409 needs_verification` → the page opens the code panel so the number is *claimed*, never guessed |
+
+The email address is **not** an identity any more. It is optional and exists for
+two reasons only: a receipts address at payment, and the optional email channel.
+`/pages/register.html`, `forgot-password.html` and `reset-password.html` are gone;
+`netlify.toml` redirects all three to `/pages/login.html`.
+
+Sessions are ours: a random token in an HttpOnly, Secure, SameSite=Lax cookie,
+stored as a SHA-256 hash in `account_sessions` (`_lib/accounts.mjs`,
+`_lib/auth.mjs`). Passwords are scrypt with the cost parameters inside the hash,
+so they can be raised later without invalidating anyone.
+
+**Neon Auth is still there, deliberately.** It backs the owner's admin login and
+any account that predates this change. `getSession()` tries our cookie first and
+falls back to Neon, so `/api/me`, bookings, admin pages and Paystack keep the
+`{ session, user, profile }` shape they always had. Staff sign in from the quiet
+"Staff sign-in" link at the bottom of the account page.
+
+`ADMIN_PHONES` (comma separated) promotes a phone number to admin on first
+sign-in; `ADMIN_EMAILS` still works for the Neon path.
+
+## "Confirm the number is on WhatsApp"
+
+`POST /api/account { action: "check", phone }` → Sendchamp
+`POST /whatsapp/validate`. This is the one thing Meta's own Cloud API cannot do
+(its On-Premises `/contacts` endpoint was retired with that API in October 2025),
+and it is the main reason Sendchamp is the provider.
+
+Three answers, treated differently:
+
+- **true** — show "✓ on WhatsApp, codes arrive there".
+- **false** — tell the guest, but never block them: privacy settings and recycled
+  numbers produce false negatives, and SMS is a valid fallback.
+- **null** — we could not ask. Say nothing. Never accuse a correct number.
+
+It never reveals whether the number has an account, so the page cannot be used to
+enumerate guests. A *delivered OTP* remains the only real proof.
+
+## Codes, and why they are ours
+
+`OTP_SIGNING_KEY` signs a hash of each code, stored in `otp_challenges` with a
+10-minute expiry and 5 attempts. **Sendchamp's own `/verification` product is
+deliberately not used**: their published price for it has been reported at
+several times the advertised rate, and it would move expiry/attempt policy to
+them. We generate the code, send it as one WhatsApp template message, and verify
+it ourselves — one message per code instead of a send charge plus a confirm
+charge.
 
 ## What gets sent, and when
 
-| Event | Trigger | WhatsApp | Email (Brevo) |
-|---|---|---|---|
-| Verification code (OTP) | Guest taps "Send code" at booking step 3 (ID & verification); once per contact | Template `otp` (Authentication copy-code; code sent as body + button parameter) | "Your Mosphat verification code" |
-| Booking reserved | Booking created (checkout, 20-min hold) | Template `booking_created` | "Mosphat booking … reserved — complete payment" |
-| Payment confirmed | Paystack verified (return or webhook, once) | Template `payment_confirmed` | "Payment confirmed — Mosphat booking …" |
-| Booking cancelled | Guest/admin cancels | Template `booking_cancelled` | "Mosphat booking … cancelled" |
-| Check-in day | Daily 08:00 UTC run, arrival date | Template `checkin_reminder` | "Welcome to Mosphat — check-in from 2:00 PM" |
-| Each day of the stay | Daily run, middle days | Template `stay_welcome` | "How is your stay? — Mosphat booking …" |
-| Check-out day | Daily run, departure date | Template `checkout_reminder` | "Check-out today by 12:00 PM — thank you for staying" |
+| Event | Trigger | Channel |
+|---|---|---|
+| Sign-in / password recovery code | "Forgot your password?" on the account page | WhatsApp (SMS if chosen) |
+| Contact verification code | Booking step 3, or Edit profile (once per contact) | Guest's chosen channel |
+| Booking reserved | Booking created (20-minute hold) | Guest's chosen channel |
+| Payment confirmed | Paystack verified (return or webhook, once) | Guest's chosen channel |
+| Booking cancelled | Guest/admin cancels | Guest's chosen channel |
+| Check-in day | Daily 08:00 UTC run | Guest's chosen channel |
+| Each day of the stay | Daily run | Guest's chosen channel |
+| Check-out day | Daily run | Guest's chosen channel |
 
-Check-in is **2:00 PM** and check-out is **12:00 PM** — stated on the
-booking page, apartment pages, My Bookings, the profile current-stay card,
-and inside every message.
+Channels are `whatsapp` (default), `sms`, `email`, stored in
+`user_profiles.notification_preference` and changed any time on Edit profile —
+that is the "later on, set where I want my codes and messages" requirement. The
+owner always gets a WhatsApp alert on the Admin → Site Settings number, falling
+back to `WHATSAPP_OWNER_PHONE`.
 
-Every "Message Us" button (header, footer, profile current-stay card,
-stay messages) uses the **WhatsApp number set in Admin → Site Settings** —
-change it there and every link and owner alert follows. The owner also gets
-a short WhatsApp alert per booking event (site-settings number, falling
-back to `WHATSAPP_OWNER_PHONE`).
+Check-in is **2:00 PM**, check-out is **12:00 PM**, in every message.
 
-The daily messages run from the scheduled function
-`netlify/functions/stay-messages.mjs` (08:00 UTC ≈ 09:00 Abuja). Each
-booking/day is claimed in the `stay_notifications` table before sending, so
-a guest is never messaged twice for the same day; a failed send releases
-the claim and retries the next run.
+A messaging failure never fails a booking or a payment: every sender in
+`_lib/sendchamp.mjs` catches its own errors and returns a result object.
 
-## OTP verification
+## Connect Sendchamp (this is the whole setup)
 
-`POST /api/otp` (signed-in only):
+1. **Account and wallet.** Sign up at sendchamp.com, fund the wallet. Naira
+   billing is the point of using them.
+2. **Activate a WhatsApp sender.** Sendchamp dashboard → WhatsApp → Activate
+   number. This is the Meta onboarding, done by them: choose a plan, submit
+   business details, verify the number. A number that is currently on the
+   WhatsApp Business *app* cannot be moved without deleting it from the phone
+   first — decide that deliberately, because guests see that number on the site.
+3. **Approve the templates.** WhatsApp → Templates → create. Ask Sendchamp for
+   the category each one needs. The body parameters are fixed by
+   `_lib/messages.mjs`:
+   - `otp` (Authentication, copy-code): **one** parameter, the code.
+   - booking templates (Utility): **five** parameters, in this order —
+     `{{1}}` guest name · `{{2}}` reference · `{{3}}` check-in · `{{4}}` check-out
+     · `{{5}}` amount.
+4. **Copy the codes.** Each approved template has a **UUID**, not a name. Paste
+   them into Netlify:
 
-- `{ action: "request", channel }` — generates a 6-digit code, keeps only
-  a hash of it (signed with `OTP_SIGNING_KEY`), expiry **10 minutes**, max
-  **5 attempts**, and sends it via Brevo email or WhatsApp per channel.
-  The destination is always the account's own email / saved phone — the
-  browser never supplies one.
-- `{ action: "verify", channel, code }` — checks the code timing-safely;
-  on success marks `phone_verified_at` / `email_verified_at` on the profile.
-
-The booking page's ID & verification step is where profile contact
-verification happens (Edit Profile shows status only; registration sends
-no code). Separately, Neon Auth's phone plugin handles **sign-in and
-password recovery** codes: the login page offers WhatsApp code sign-in,
-forgot-password can reset via WhatsApp code, and booking step 3 links
-the number in Neon on first WhatsApp verification. Those codes are
-generated by Neon and delivered to WhatsApp by our `neon-phone-webhook`
-receiver (`docs/phone-auth.md`); this endpoint remains the verification
-path for the profile record itself.
-
-If the channel isn't configured yet, requesting a code answers **503** with
-a friendly "message us and we'll verify manually" note — the UI shows that
-instead of pretending a code is on its way.
-
-## Find out where a code failed
-
-Each WhatsApp code send leaves a trace at every hop: the booking's Neon
-request, Neon's webhook, and Meta's answer. Each trace names where the fault
-is, in one of five origins:
-
-| Origin | Meaning |
-|---|---|
-| Our code | A bug in the send path. The function log has the error. |
-| Our setup (Netlify settings) | A missing or wrong variable: token, phone-number ID, Neon URL. |
-| Neon (phone sign-in) | Neon refused the request, or never called our webhook. |
-| WhatsApp (Meta) | Meta refused the message. The error code and hint say why. |
-| Network | Netlify could not reach Meta or Neon. |
-
-To check, in order:
-
-1. **Report (nothing is sent).** Signed in as an admin, open
-   `https://mosphat.com.ng/api/otp-diagnostics`. It gives a verdict, the live
-   checks against Meta and Neon (token, phone number, the `otp` template's
-   language and status, Neon's public keys), and the traces from the last 24
-   hours. Set `WHATSAPP_BUSINESS_ACCOUNT_ID` to have the template checked.
-2. **One real test code (sends a message).** Signed in on the site, run this
-   in the browser console, with the number to test:
-
-   ```js
-   await fetch("/api/otp-diagnostics", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone: "+234…" }) }).then(r => r.json())
+   ```
+   SENDCHAMP_API_KEY=            # dashboard → Settings → API keys
+   SENDCHAMP_WHATSAPP_SENDER=    # activated business number, digits only
+   SENDCHAMP_TEMPLATE_OTP=
+   SENDCHAMP_TEMPLATE_BOOKING_CREATED=
+   SENDCHAMP_TEMPLATE_PAYMENT_CONFIRMED=
+   SENDCHAMP_TEMPLATE_BOOKING_CANCELLED=
+   SENDCHAMP_TEMPLATE_CHECKIN=
+   SENDCHAMP_TEMPLATE_STAY=
+   SENDCHAMP_TEMPLATE_CHECKOUT=
+   SENDCHAMP_SMS_SENDER=         # optional: approved Sender ID
+   SENDCHAMP_SMS_ROUTE=dnd       # transactional route, reaches DND numbers
+   ADMIN_PHONES=                 # the owner's number, for admin
    ```
 
-   The answer gives the origin and hint for that send. The code itself is
-   never returned.
-3. **Logs.** Netlify function logs show one line per trace; search for
-   `OTP trace`. The same events are in Admin → Activity log, type
-   "Verification code".
+5. **Redeploy, then check** `https://mosphat.com.ng/api/health`:
+   `services.sendchamp.messagingConfigured` must be `true`, and
+   `services.sendchamp.templates.*` should show which templates the server can
+   actually see. Admin → Site Settings → Booking messages shows the same flags in
+   words.
 
-A trace shows what WhatsApp **accepted**. Whether the handset received it is
-reported by Meta's later status update, which the WhatsApp webhook records as
-"WhatsApp delivery failed" in the activity log when it fails.
+A template code left empty does not break anything: that message falls back to
+plain text, which Meta delivers only inside the 24-hour customer-service window.
+Codes still work if `SENDCHAMP_TEMPLATE_OTP` is wrong — they just may be refused.
 
-## Connect Brevo (email)
+## Costs, in the order they matter
 
-1. Brevo account → **SMTP & API → API Keys** → create an API key (a long
-   string — treat it like a password, server-side only).
-2. **Senders**: add/verify the sender address (Brevo requires a verified
-   sender/domain). Use `mosphat@gmail.com` today, or a
-   `@mosphat.com.ng` mailbox once created.
-3. Netlify → Site settings → Environment variables:
-   - `BREVO_API_KEY` = the key (server-side only — never commit it)
-   - `BREVO_SENDER_EMAIL` = verified sender (optional; defaults to the site email)
-   - `BREVO_SENDER_NAME` = `Mosphat Luxury Apartment` (optional)
-4. Redeploy, then check `https://mosphat.com.ng/api/health` → `email.configured: true`.
+- Meta's rate for a Nigerian number is **$0.0067** per utility/authentication
+  message (≈ ₦9) and **$0.0516** per marketing message (≈ ₦69); each business
+  number gets **1,000 free service replies a month**. Sendchamp passes that
+  through and adds its own margin — **ask them for the current per-message rate
+  and the monthly plan fee in writing**, because their published ₦2.75 is below
+  Meta's own cost and cannot be the whole story.
+- Every sign-in that needs a code, every booking event and every stay message is
+  one message. A 60-booking month is roughly 500 messages.
+- SMS costs more per message than WhatsApp. That is why WhatsApp is the default
+  and SMS is opt-in.
 
-## Connect WhatsApp sending + templates
+## Security notes
 
-Sending needs (see `docs/whatsapp.md` for the webhook side):
+- Sign-in and recovery are rate limited (20 requests per 10 minutes per address)
+  and reject cross-origin writes (`_lib/guard.mjs`).
+- Codes are compared in constant time; sessions store only a token hash.
+- Changing the sign-in number clears the password and its verification: the new
+  number must be claimed with a code.
+- Booking lookup needs **reference + phone**, both matching. A reference alone
+  still returns a redacted public receipt (no contact details, no ID, no notes).
+- `/api/bookings?mine=1` returns only the signed-in account's bookings.
 
-- `WHATSAPP_ACCESS_TOKEN` — permanent System User token
-- `WHATSAPP_PHONE_NUMBER_ID` — API Setup phone-number ID
-- Templates approved in Meta → WhatsApp → Templates. The code sends these
-  names (override with env vars if you name yours differently):
+## Troubleshooting
 
-  | Env var | Default template | Body variables |
-  |---|---|---|
-  | `WHATSAPP_TEMPLATE_BOOKING_CREATED` | `booking_created` | name, reference, check-in, check-out, amount |
-  | `WHATSAPP_TEMPLATE_PAYMENT_CONFIRMED` | `payment_confirmed` | name, reference, check-in, check-out, amount |
-  | `WHATSAPP_TEMPLATE_BOOKING_CANCELLED` | `booking_cancelled` | name, reference, check-in, check-out, amount |
-  | `WHATSAPP_TEMPLATE_OTP` | `otp` | code (Authentication body + Copy code button); always sent as `en_US` |
-  | `WHATSAPP_TEMPLATE_CHECKIN` | `checkin_reminder` | name, reference, check-in, check-out, amount |
-  | `WHATSAPP_TEMPLATE_STAY` | `stay_welcome` | name, reference, check-in, check-out, amount |
-  | `WHATSAPP_TEMPLATE_CHECKOUT` | `checkout_reminder` | name, reference, check-in, check-out, amount |
-
-  Suggested copy lives in `bookingText()` in
-  `netlify/functions/_lib/whatsapp.mjs` — approve templates with the same
-  wording (and 2:00 PM / 12:00 PM). Until a template is approved, Meta
-  rejects that send and the guest simply gets no message that day; outside
-  the 24-hour customer-care window Meta only delivers templates, which is
-  why templates are first and plain text is the fallback where Meta allows.
-
-## Set the OTP signing key
-
-- Generate a long random value (`openssl rand -hex 32`) and set
-  `OTP_SIGNING_KEY` in Netlify. Verification codes are hashed with it
-  before storage; rotating it invalidates outstanding codes (guests just
-  request a new one).
-
-## Government ID (format-checked only)
-
-Booking step 3 (ID & verification) asks for exactly **one** of: NIN
-(11 digits), Voter's Card VIN (19 alphanumeric chars, or the last-10 form),
-or International Passport (letter+digits). The ID is entered fresh on each
-booking — never prefilled — and stored only on that booking's record; it is
-not saved on the profile, and registration / Edit Profile collect no ID. The browser and server share
-`validateGovId()` in `shared/validation.mjs`, with a sample hint per type.
-This proves the number is **well-formed**, not that it exists —
-confirming against NIMC/INEC/Immigration needs a verification provider
-(a later step). Booking ID details are stored on the booking and redacted
-from public receipts; only admins see them.
-
-## Phone numbers
-
-One parser (`parsePhoneNumber()` in `shared/validation.mjs`, used by both
-browser and server): every country + dial code in the selector; a leading
-trunk `0` is stripped where the country uses one (Nigeria `0810…` →
-`+234810…`, Ghana, UK…), kept where it's part of the number (Italy).
-Numbers are stored E.164 (`+234810…`).
+| Symptom | Cause, in order of likelihood |
+|---|---|
+| "WhatsApp codes aren't switched on yet" | `SENDCHAMP_API_KEY` missing, or no `SENDCHAMP_WHATSAPP_SENDER` |
+| Code never arrives | Template not approved, wrong UUID in `SENDCHAMP_TEMPLATE_OTP`, or the number is not on WhatsApp (check with the validate call) |
+| `insufficient funds` in the function log | Wallet empty |
+| "This number was added before phone sign-in" | Expected for accounts with no password: use the code panel once to claim it |
+| Owner cannot reach Admin | Their number is not in `ADMIN_PHONES`, or they should use Staff sign-in with their email |
+| "Email is off" in Admin | `BREVO_API_KEY` unset — email guests get nothing until it is set |

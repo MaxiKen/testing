@@ -259,10 +259,12 @@ if (form) {
     const accountSlot = qs("#account-slot");
 
     const readSessionUser = async () => {
+      /* Who we are now comes from /api/me, which is the only endpoint that knows
+         about phone-first sessions (the provider's own /get-session does not). */
       try {
-        const session = await ApiService.authSession();
-        const user = session?.user || session?.session?.user || null;
-        return user?.email ? user : null;
+        const data = await ApiService.me();
+        const user = data?.user || null;
+        return user?.phone || user?.email ? user : null;
       } catch {
         return null;
       }
@@ -276,9 +278,9 @@ if (form) {
         if (emailField && !synthAccount) {
           emailField.value = account.email;
           emailField.readOnly = true;
-          emailField.title = "Bookings always use your account email.";
+          emailField.title = "This is the receipts address on your account.";
         }
-        const payingAs = synthAccount ? "your phone account" : account.email;
+        const payingAs = account.phone || (synthAccount ? "your phone account" : account.email) || "your account";
         accountSlot.innerHTML = `<p class="form-note">Paying as <strong>${escapeHtml(payingAs)}</strong>. This booking, its receipt and any refund stay in this account. <a class="text-link" href="${pageUrl("login.html")}">Use a different account</a></p>`;
         renderSummary();
         refreshBkOtp();
@@ -288,12 +290,12 @@ if (form) {
       if (accountSlot.dataset.ready === "true") return;
       accountSlot.dataset.ready = "true";
       accountSlot.innerHTML = `
-        <p class="form-note">You need an account to pay — that is how your booking, receipt and any refund stay yours. It takes about 15 seconds and reuses the details you just entered.</p>
+        <p class="form-note">You need an account to pay — that is how your booking, receipt and any refund stay yours. Your WhatsApp number above is the account; just choose a password.</p>
         <div class="form-grid">
           <div class="field"><label>Choose a password</label><input id="acct-password" type="password" autocomplete="new-password"><p class="field-note small muted">At least 8 characters.</p><p class="field-error"></p></div>
           <div class="field"><label>Repeat password</label><input id="acct-confirm" type="password" autocomplete="new-password"><p class="field-error"></p></div>
         </div>
-        <p class="small">Already have an account? <a class="text-link" href="${pageUrl("login.html")}">Log in first</a>, then come back here — your dates and details are kept while you do.</p>`;
+        <p class="small">Looking after a number that already has an account? Use the password you chose, or <a class="text-link" href="${pageUrl("login.html")}?next=booking.html">sign in first</a> — your dates and details are kept while you do.</p>`;
     }
 
     /* Creates the account (or signs the guest in with the password they typed) and
@@ -306,18 +308,30 @@ if (form) {
       ok = setFieldError(qs("#acct-confirm"), password && confirm === password ? "" : "Passwords do not match") && ok;
       if (!ok) throw new Error("Choose a password to create your account.");
 
+      /* The number typed in step 3 IS the account: this signs in when it already
+         has one and creates it when it does not, exactly like the account page. */
+      const parsedPhone = guestPreview();
+      if (!parsedPhone.valid) throw new Error("Add your WhatsApp number first — it is how you sign in.");
+
+      let result;
       try {
-        await ApiService.authSignUp(guestName, guestEmail, password);
-      } catch {
-        /* The email may already have an account: try the password they typed. */
-        try {
-          await ApiService.authSignIn(guestEmail, password);
-        } catch {
-          throw new Error("That email already has an account. Log in first, then come back — this page keeps your dates.");
+        result = await ApiService.signInOrCreate({
+          phone: parsedPhone.e164,
+          password,
+          name: guestName,
+        });
+      } catch (err) {
+        if (err?.code === "needs_verification") {
+          throw new Error("This number was added before phone sign-in. Open the account page, choose “Forgot your password?”, and claim it with a WhatsApp code — then come back here.");
         }
+        throw new Error(err.message || "We could not sign you in with that number and password.");
       }
 
-      account = { email: guestEmail, name: guestName };
+      account = {
+        email: result?.user?.email || guestEmail || "",
+        name: guestName,
+        phone: result?.user?.phone || parsedPhone.e164,
+      };
       /* The account is real (Neon Auth created it); tell the rest of the site
          through the one service that owns "who is signed in", so the header
          updates without a reload. */
@@ -331,7 +345,7 @@ if (form) {
         role: "guest",
       });
       renderAccount();
-      toast("Account created — you are signed in.");
+      toast("You're signed in.");
       return account;
     }
 
@@ -399,12 +413,11 @@ if (form) {
       const idErrorEl = qs("#guest-id-error");
       if (idErrorEl) idErrorEl.textContent = govId.valid ? "" : govId.error;
       ok = govId.valid && ok;
-      const acctEmail = account?.email || "";
-      if (!acctEmail || isSynthEmail(acctEmail)) {
-        const typedEmail = qs("#guest-email").value.trim();
-        const emailOk = isSynthEmail(acctEmail) ? (!typedEmail || isEmail(typedEmail)) : isEmail(typedEmail);
-        ok = setFieldError(qs("#guest-email"), emailOk ? "" : "Enter a valid email address") && ok;
-      }
+      /* The phone number is the account, so it is the only contact field that
+         must be right here. The email is optional: it is a receipts address and
+         the server accepts an empty one. */
+      const typedEmail = qs("#guest-email").value.trim();
+      if (typedEmail) ok = setFieldError(qs("#guest-email"), isEmail(typedEmail) ? "" : "Enter a valid email address, or leave it empty") && ok;
       const parsed = guestPreview();
       const phoneRequired = readGuestPreference() === "whatsapp";
       ok = setFieldError(qs("#guest-phone"), parsed.valid || (!phoneRequired && !guestPhoneInput.value.trim()) ? "" : parsed.error || "Enter a valid phone number") && ok;
@@ -547,7 +560,7 @@ if (successRoot) {
     const booking = dbBooking;
     if (!booking && !verification) {
       successRoot.innerHTML = `<div class="empty-state"><h3>Booking not found</h3>
-        <p>Check your reference, or look the booking up with your email.</p>
+        <p>Check your reference, or look the booking up with your phone number.</p>
         <a class="btn btn-primary" href="${pageUrl("booking-lookup.html")}">Find my booking</a></div>`;
       return;
     }
@@ -787,11 +800,19 @@ if (successRoot) {
 /* ---------- Booking lookup ---------- */
 const lookupForm = qs("#lookup-form");
 if (lookupForm) {
+  /* Same country selector + trunk-zero handling as every other phone field. */
+  initPhoneInput({
+    select: qs("#lookup-phone-country"),
+    input: qs("#lookup-phone"),
+    hint: qs("#lookup-phone-hint"),
+  });
+
   lookupForm.addEventListener("submit", e => {
     e.preventDefault();
-    const ref = qs("#lookup-ref").value, email = qs("#lookup-email").value;
+    const ref = qs("#lookup-ref").value, phoneRaw = qs("#lookup-phone").value;
+    const parsedLookupPhone = readPhone(qs("#lookup-phone-country"), qs("#lookup-phone"));
     let ok = setFieldError(qs("#lookup-ref"), isRequired(ref) ? "" : "Enter your booking reference");
-    ok = setFieldError(qs("#lookup-email"), isEmail(email) ? "" : "Enter the email used for the booking") && ok;
+    ok = setFieldError(qs("#lookup-phone"), parsedLookupPhone.valid ? "" : parsedLookupPhone.error || "Enter the phone number used for the booking") && ok;
     if (!ok) return;
     const slot = qs("#lookup-result");
     const button = lookupForm.querySelector('button[type="submit"]');
@@ -805,7 +826,7 @@ if (lookupForm) {
       let booking = null;
       let serverError = "";
       try {
-        const res = await ApiService.lookupBooking({ reference: ref.trim(), email: email.trim() });
+        const res = await ApiService.lookupBooking({ reference: ref.trim(), phone: parsedLookupPhone.e164 });
         booking = res.bookings?.[0] || null;
       } catch (err) {
         serverError = err.message || "";
@@ -815,7 +836,7 @@ if (lookupForm) {
 
       if (!booking) {
         slot.innerHTML = `<div class="empty-state"><h3>No booking found</h3>
-          <p>${escapeHtml(serverError || "Check the reference and email, then try again.")}</p>
+          <p>${escapeHtml(serverError || "Check the reference and phone number, then try again.")}</p>
           <a class="btn btn-outline btn-sm" href="${pageUrl("contact.html")}">Message us</a></div>`;
         return;
       }

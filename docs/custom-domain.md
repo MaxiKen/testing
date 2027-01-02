@@ -116,116 +116,16 @@ The server-side work is already done: the webhook answers at
 `whatsapp.messagingConfigured` (sending set up). What remains is Meta-side
 configuration on the new domain.
 
-### 5.1 Move the webhook callback to the new domain
+### 5.1 Nothing to move any more
 
-Once `https://mosphat.com.ng` loads over HTTPS:
+There is no Meta webhook callback to update. Sendchamp owns the WhatsApp side of
+the integration, so this site exposes no `/api/whatsapp/webhook` endpoint and
+Meta never calls it. The only thing the domain affects is that links guests tap
+(`/pages/...`, the sitemap, canonical URLs) must point at the live domain.
 
-1. Meta app → **WhatsApp → Configuration → Webhook → Edit**.
-2. **Callback URL:** `https://mosphat.com.ng/api/whatsapp/webhook`
-3. **Verify token:** exactly the value of `WHATSAPP_VERIFY_TOKEN` in Netlify
-   (the rotated token shared privately — never write it in this repo;
-   Netlify’s secret scanner blocks deploys that contain it).
-4. **Verify and save**, then subscribe the `messages` field.
-
-Test the handshake yourself first — it must reply with only `test12345`:
-
-```
-https://mosphat.com.ng/api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=<YOUR_TOKEN>&hub.challenge=test12345
-```
-
-(Swapping the domain in Meta to `.com.ng` is a one-line edit; the token and
-Netlify env var do not change. Until the certificate is live, keep Meta on
-`https://mosphat.netlify.app/api/whatsapp/webhook`.)
-
-### 5.2 Verify the domain in Meta Business Settings
-
-Meta asks businesses to prove they own their website domain. Do it by DNS:
-
-1. Meta Business Suite → **Settings → Domains** (in some layouts under
-   **Brand safety**) → **Add** → enter `mosphat.com.ng` (root domain only —
-   no `www`, no `https://`).
-2. Choose the **DNS TXT** method and copy the verification value Meta shows
-   (it looks like `meta-verification=<random code>`).
-3. In WhoGoHost DNS (same panel as Step 2) **Add Record**:
-   Type `TXT`, Name `@`, Value = exactly Meta’s code, TTL 3600/14400.
-   Add it as its own TXT record — do not edit the existing SPF TXT record.
-4. Back in Meta, click **Verify domain** once the record has propagated
-   (minutes to a few hours).
-
-### 5.3 Meta app settings (Basic) — URLs Meta requires
-
-In the Meta developer app → **Settings → Basic**:
-
-| Field | Value |
-|---|---|
-| App domains | `mosphat.com.ng` |
-| Privacy Policy URL | `https://mosphat.com.ng/pages/privacy-policy.html` |
-| Terms of Service URL | `https://mosphat.com.ng/pages/terms.html` |
-| User data deletion instructions URL | `https://mosphat.com.ng/pages/privacy-policy.html` (its “Your rights” section explains how to request deletion) |
-| App contact email | a monitored address — ideally one on this domain (Step 6), the current Gmail until then |
-| Category / icon | Messaging; upload the app icon (1024×1024) |
-
-The Privacy and Terms pages linked above are real, finished pages on this
-site (data we collect incl. WhatsApp booking messages, Paystack payments,
-contact details for deletion requests) — not placeholders.
-
-### 5.4 Business verification and WhatsApp profile
-
-- **Business Suite → Security Center → Business Verification:** legal
-  business name, address, phone and website (`https://mosphat.com.ng`)
-  exactly as on your registration documents (e.g. CAC certificate); be
-  ready to upload the document. Details on the website, in Meta and on the
-  documents must match, and the site must load over HTTPS with the business
-  name/address visible — it now does.
-- **WhatsApp profile:** set the business **website** to
-  `https://mosphat.com.ng`, with the correct email and address.
-
-### 5.5 Still needed before messages actually send
-
-Verifying the webhook only receives events. Sending booking notifications
-additionally needs (see `docs/whatsapp.md` Steps 2 and 5): permanent
-`WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`
-in Netlify, and the three approved templates (`booking_created`,
-`payment_confirmed`, `booking_cancelled`). `/api/health` shows
-`messagingConfigured: true` when the token + phone ID are in place.
-
-## Step 6 — Email on the new domain (optional, recommended)
-
-Meta prefers a contact/verification email **on your own domain**. If you
-bought hosting with WhoGoHost, create a mailbox there (cPanel → Email
-Accounts), e.g. `hello@mosphat.com.ng`, and test sending/receiving. The MX
-records are already WhoGoHost’s — another reason to keep WhoGoHost DNS and
-*not* move nameservers to Netlify.
-
-Once that mailbox works: set it as the site email in **Admin → Site
-Settings** (the live site reads it from there), use it as the Meta app
-contact email, and update the address printed on the Privacy/Terms pages.
-
-## Completion checklist
-
-- [ ] `mosphat.com.ng` added in Netlify; primary domain = root, `www` redirects to it
-- [ ] WhoGoHost DNS: sole `@` A → `75.2.60.5`; `www` CNAME → `mosphat.netlify.app`; no stray A/AAAA; MX/TXT untouched
-- [ ] DNS checker shows the new records everywhere
-- [ ] Netlify HTTPS certificate issued; padlock on `https://mosphat.com.ng`
-- [ ] Paystack webhook URL updated (Step 4); Neon Auth trusted domains checked
-- [ ] Meta webhook callback switched to `.com.ng` and **Verify and save** passes (`/api/health`: `webhookConfigured: true`)
-- [ ] Domain verified in Meta Business Settings via DNS TXT
-- [ ] Meta app Basic settings: App domains, Privacy URL, Terms URL, deletion URL, contact email, icon
-- [ ] Business verification submitted; WhatsApp profile website set
-- [ ] Sending: permanent access token + phone-number ID in Netlify (`messagingConfigured: true`); templates approved
-- [ ] (Optional) `hello@mosphat.com.ng` mailbox created and set in Admin → Site Settings
-
-## Troubleshooting
-
-| Symptom | Likely cause |
-|---|---|
-| Site still shows WhoGoHost parking/placeholder | DNS not propagated yet, or old A record still present alongside the new one — delete it |
-| Certificate pending/failing in Netlify | Extra A record, leftover AAAA record, DNSSEC on, or a CAA record excluding Let’s Encrypt (Step 3) |
-| `www` version errors or duplicates the site | `www` CNAME missing/wrong, or root domain not set as Netlify primary domain |
-| Email stopped working | MX/TXT records were deleted or nameservers were moved — restore WhoGoHost MX/TXT; keep WhoGoHost DNS |
-| Meta: “Unable to verify” the callback | Domain not live over HTTPS yet, token in Meta ≠ `WHATSAPP_VERIFY_TOKEN` in Netlify, or `/api/health` shows `webhookConfigured: false` |
-| Meta domain verification TXT not found | Wrong record name/value (separate TXT at `@`, exact code), or propagation still pending |
-| Deploy fails with a secret-scanning error | An env value (e.g. the WhatsApp token) was written into a repo/committed file — remove it; tokens live only in Netlify + Meta |
+If a Meta app of your own still exists from the old setup, it can be left as it
+is or deleted; nothing in the code reads `WHATSAPP_VERIFY_TOKEN`,
+`WHATSAPP_APP_SECRET`, `WHATSAPP_ACCESS_TOKEN` or `WHATSAPP_PHONE_NUMBER_ID`.
 
 ## Alternative not taken: Netlify DNS
 

@@ -615,13 +615,15 @@ function renderReviews() {
 function renderUsers() {
   const wrap = qs("#users-table-wrap");
   if (!state.users.length) { wrap.innerHTML = `<p class="small">No users yet.</p>`; return; }
+  /* The phone number is the account now; the email is an optional receipts
+     address, so it prints as "—" when a guest never added one. */
   wrap.innerHTML = `<table class="admin-table">
-    <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Joined</th><th>Actions</th></tr></thead>
+    <thead><tr><th>Name</th><th>Phone (sign-in)</th><th>Email (receipts)</th><th>Role</th><th>Joined</th><th>Actions</th></tr></thead>
     <tbody>
       ${state.users.map(u => `<tr>
         <td>${escapeHtml(u.full_name || "—")}</td>
-        <td>${escapeHtml(u.email)}</td>
         <td>${escapeHtml(u.phone || "—")}</td>
+        <td>${escapeHtml(u.email || "—")}</td>
         <td>
           <select data-user-role="${escapeHtml(u.user_id)}">
             <option value="guest" ${u.role === "guest" ? "selected" : ""}>Guest</option>
@@ -861,7 +863,11 @@ function renderSettings() {
   qs("#hero-top").value = s.heroImages?.top || "";
   qs("#hero-bottom").value = s.heroImages?.bottom || "";
   const defaultChannel = qs("#set-default-channel");
-  if (defaultChannel) defaultChannel.value = s.defaultNotificationChannel === "email" ? "email" : "whatsapp";
+  if (defaultChannel) {
+    defaultChannel.value = ["whatsapp", "sms", "email"].includes(s.defaultNotificationChannel)
+      ? s.defaultNotificationChannel
+      : "whatsapp";
+  }
   loadBookingMessageStatus();
 }
 
@@ -872,11 +878,15 @@ async function loadBookingMessageStatus() {
   if (!slot) return;
   try {
     const res = await ApiService.health();
-    const waOn = Boolean(res?.services?.whatsapp?.messagingConfigured);
+    const sc = res?.services?.sendchamp || {};
+    const waOn = Boolean(sc.messagingConfigured);
+    const smsOn = Boolean(sc.smsConfigured);
+    const checkOn = Boolean(sc.validationConfigured);
     const emOn = Boolean(res?.services?.email?.configured);
-    slot.innerHTML = `<strong>Channels right now:</strong> WhatsApp sending ${waOn ? "<strong>on</strong>" : "<strong>off</strong>"} · Email ${emOn ? "<strong>on</strong>" : "<strong>off</strong>"}.`
-      + (waOn ? "" : "<br>WhatsApp is off until the permanent access token + phone number ID are set in Environment variables and the message templates are approved in Meta.")
-      + (emOn ? "" : "<br>Email is off until the Brevo API key is set in Environment variables. Until then, guests who chose Email receive no messages (WhatsApp guests are unaffected).");
+    slot.innerHTML = `<strong>Channels right now:</strong> WhatsApp ${waOn ? "<strong>on</strong>" : "<strong>off</strong>"} · SMS ${smsOn ? "<strong>on</strong>" : "<strong>off</strong>"} · Email ${emOn ? "<strong>on</strong>" : "<strong>off</strong>"} · WhatsApp number check ${checkOn ? "<strong>on</strong>" : "<strong>off</strong>"}.`
+      + (waOn ? "" : "<br>WhatsApp is off until SENDCHAMP_API_KEY and SENDCHAMP_WHATSAPP_SENDER are set in Environment variables and the templates are approved in the Sendchamp dashboard.")
+      + (checkOn ? "" : "<br>The “is this number on WhatsApp” check needs SENDCHAMP_API_KEY only.")
+      + (emOn ? "" : "<br>Email is off until the Brevo API key is set. Guests who chose Email receive nothing until then (WhatsApp and SMS guests are unaffected).");
   } catch {
     slot.textContent = "";
   }
@@ -1189,7 +1199,9 @@ function bindEvents() {
         address: qs("#set-address").value.trim(),
         instagramHandle: qs("#set-ig").value.trim(),
         mapsUrl: qs("#set-maps").value.trim(),
-        defaultNotificationChannel: qs("#set-default-channel")?.value === "email" ? "email" : "whatsapp",
+        defaultNotificationChannel: ["whatsapp", "sms", "email"].includes(qs("#set-default-channel")?.value)
+          ? qs("#set-default-channel").value
+          : "whatsapp",
         colors: {
           primary: qs("#col-primary").value,
           primaryDark: qs("#col-primary-dark").value,

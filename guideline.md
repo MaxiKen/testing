@@ -187,7 +187,7 @@ business number:
 
 | Env var | What it is | Where to get it |
 |---|---|---|
-| `WHATSAPP_VERIFY_TOKEN` | A password phrase we choose ourselves; Meta sends it back during setup to prove it's us. **Must be identical in Meta and Netlify.** | We invent it; paste the same value in both places |
+| `SENDCHAMP_SMS_SENDER` | Optional approved SMS Sender ID (default "Sendchamp" works before one is approved) | Sendchamp dashboard |
 | `WHATSAPP_APP_SECRET` | Signs webhook POSTs (`X-Hub-Signature-256`) so we can trust they really came from Meta | Meta app → Settings → Basic → App secret |
 | `WHATSAPP_BUSINESS_ACCOUNT_ID` | Optional: the WhatsApp Business account (WABA) ID | Meta Business Settings |
 
@@ -200,8 +200,10 @@ activity log.
 
 | Env var | What it is | Where to get it |
 |---|---|---|
-| `WHATSAPP_ACCESS_TOKEN` | **Permanent** token (System User in Meta Business Settings → never the ~24-hour test token) | Meta Business Settings → System Users |
-| `WHATSAPP_PHONE_NUMBER_ID` | ID of the business phone number (not the number itself) | Meta app → WhatsApp → API Setup |
+| `SENDCHAMP_API_KEY` | Sendchamp dashboard → Settings → API keys (server-side only) | Sendchamp dashboard |
+| `SENDCHAMP_WHATSAPP_SENDER` | The business number activated on Sendchamp, digits only | Sendchamp dashboard |
+| `SENDCHAMP_TEMPLATE_OTP` | The **UUID** of the approved Authentication template | Sendchamp dashboard → Templates |
+| `ADMIN_PHONES` | The owner's own number, so it becomes an admin account on first sign-in | We choose it |
 | `WHATSAPP_GRAPH_API_VERSION` | Optional Graph API version (default `v23.0`) | — |
 | `WHATSAPP_TEMPLATE_*` | Names of approved message templates (below) | Meta → WhatsApp → Message templates |
 | `WHATSAPP_TEMPLATE_LANGUAGE` | Booking template language (default `en_US`). The OTP template is always `en_US` | — |
@@ -220,7 +222,7 @@ Template names can be overridden per env var (`WHATSAPP_TEMPLATE_BOOKING_CREATED
 `_PAYMENT_CONFIRMED`, `_BOOKING_CANCELLED`, `_OTP`, `_CHECKIN`, `_STAY`,
 `_CHECKOUT`). Until token + phone ID are set, sending is a safe no-op
 (`messagingConfigured: false` on `/api/health`). Setup + troubleshooting:
-`docs/whatsapp.md`.
+`docs/notifications.md`.
 
 ---
 
@@ -321,8 +323,8 @@ Immigration would need a provider later.
   profile page shows how much of the record is filled in. Guests can sign
   in with email + password, phone + password, or a WhatsApp code, and
   recover a forgotten password by email link or WhatsApp code (Neon phone
-  plugin; codes delivered to WhatsApp by our `neon-phone-webhook`
-  receiver — setup steps in `docs/phone-auth.md`). Contact verification
+  page ("Forgot your password?"), delivered to WhatsApp by Sendchamp — setup
+  steps in `docs/notifications.md`). Contact verification
   happens at booking step 3 / first recovery, once per contact: changing
   the phone number itself re-opens phone verification.
 - Routing lives in `netlify/functions/_lib/notifications.mjs`: events →
@@ -385,10 +387,11 @@ repo carries names only, in `.env.example`.
 | `NEON_AUTH_BASE_URL`, `NEON_AUTH_JWKS_URL` | Neon Auth | Account proxy + session verification (`auth.mjs`, `_lib/auth.mjs`) | Sign-in/up |
 | `ADMIN_EMAILS` | — | Comma-separated admin emails (bootstrap role) | Admin access |
 | `PAYSTACK_SECRET_KEY` | Paystack | Init/verify/webhook signing (`paystack-*.mjs`) | Payments |
-| `WHATSAPP_VERIFY_TOKEN` | Meta | Webhook handshake — must match Meta exactly | Webhook **set today** |
+| `SENDCHAMP_TEMPLATE_OTP` | Sendchamp | The approved template used for every code | **pending** |
+| `ADMIN_PHONES` | We choose | Makes the owner's number an admin | **pending** |
 | `WHATSAPP_APP_SECRET` | Meta | Webhook signature check | Webhook trust |
-| `WHATSAPP_ACCESS_TOKEN` | Meta | Sending messages (permanent System User token) | Sending (**pending**) |
-| `WHATSAPP_PHONE_NUMBER_ID` | Meta | Which business number sends | Sending (**pending**) |
+| `SENDCHAMP_API_KEY` | Sendchamp | Sending codes and booking messages, WhatsApp number check | Sending (**pending**) |
+| `SENDCHAMP_WHATSAPP_SENDER` | Sendchamp | Which business number sends | Sending (**pending**) |
 | `WHATSAPP_BUSINESS_ACCOUNT_ID` | Meta | Optional WABA id | Optional |
 | `WHATSAPP_GRAPH_API_VERSION` | Meta | Optional API version override | Optional |
 | `WHATSAPP_TEMPLATE_*` (7) | Meta | Approved template names | Sending (**pending approval**) |
@@ -434,8 +437,7 @@ profile present-stay card · activity log · admin dashboard.
 2. WhatsApp sending: permanent access token + phone number ID in Netlify and
    the 7 templates approved in Meta (§9) — then `messagingConfigured: true`.
    Neon phone plugin: enable Phone Authentication + the `send.otp` webhook
-   to `/api/neon-phone-webhook` in the Neon Console — step-by-step in
-   `docs/phone-auth.md`.
+   in the Sendchamp dashboard — step-by-step in `docs/notifications.md`.
 3. Brevo: confirm the sender address is verified in Brevo (§10), or sends
    will be rejected.
 4. Set `OTP_SIGNING_KEY` in Netlify (§11).
@@ -445,7 +447,7 @@ profile present-stay card · activity log · admin dashboard.
    placeholder text) before Meta app review; verify government IDs against
    NIMC/INEC/Immigration via a provider.
 
-**Deep-dive docs:** `docs/whatsapp.md` (Meta setup) · `docs/notifications.md`
+**Deep-dive docs:** `docs/notifications.md` (accounts, codes, Sendchamp)
 (Brevo/OTP/templates) · `docs/custom-domain.md` (domain go-live) ·
 `docs/payments.md`, `docs/activity-log.md`, `docs/caching-and-updates.md`,
 `docs/reliability.md`, `docs/home-page.md`, `docs/install-as-app.md`.

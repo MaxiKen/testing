@@ -2,6 +2,12 @@ import { neon } from "@neondatabase/serverless";
 import crypto from "node:crypto";
 import { badRequest, getDatabaseUrl, json } from "./_lib/env.mjs";
 import { requireUser } from "./_lib/auth.mjs";
+import { normalizeSendchampPhone } from "./_lib/sendchamp.mjs";
+
+/* Older phone accounts were stored with a placeholder address so that columns
+   that used to be NOT NULL still worked. It must never be used for receipts. */
+const SYNTH_EMAIL_SUFFIX = "@phone.mosphat.com.ng";
+const isSyntheticEmail = (value) => String(value || "").trim().toLowerCase().endsWith(SYNTH_EMAIL_SUFFIX);
 
 export default async (req) => {
   if (req.method !== "POST") return badRequest("Method not allowed.", 405);
@@ -18,8 +24,10 @@ export default async (req) => {
   if (auth.error) {
     return json({ ok: false, error: "Create an account or log in to pay for your booking.", code: "account_required" }, 401);
   }
+  /* Phone is the identity now, so an account may have no email at all. */
   const accountEmail = String(auth.user.email || "").trim().toLowerCase();
-  const accountId = String(auth.profile?.user_id || auth.user.id || accountEmail);
+  const accountPhone = normalizeSendchampPhone(auth.profile?.phone || auth.user.phone || "");
+  const accountId = String(auth.profile?.user_id || auth.user.id || accountPhone || accountEmail);
 
   const dbUrl = getDatabaseUrl();
   if (!dbUrl) return badRequest("This isn't available right now. Please try again later.", 500);
@@ -28,10 +36,12 @@ export default async (req) => {
   }
 
   let chargeAmount = 0;
+  let bookingEmail = "";
+  let bookingPhone = null;
   try {
     const sql = neon(dbUrl);
     const rows = await sql`
-      SELECT total_amount, guest_email, user_id FROM bookings
+      SELECT total_amount, guest_email, guest_phone, user_id FROM bookings
       WHERE UPPER(reference) = UPPER(${body.bookingReference})
       LIMIT 1
     `;
@@ -39,10 +49,15 @@ export default async (req) => {
       return badRequest("Booking reference not found.", 404);
     }
     /* Bookings written before accounts existed have no user_id: those fall back
-       to the email on the booking, which must still be the signed-in account. */
+       to the contact on the booking, which must still be the signed-in account.
+       An empty-to-empty match is never ownership. */
     const ownerId = String(rows[0].user_id || "");
-    const ownerEmail = String(rows[0].guest_email || "").trim().toLowerCase();
-    const owns = ownerId ? ownerId === accountId : ownerEmail === accountEmail;
+    bookingEmail = String(rows[0].guest_email || "").trim().toLowerCase();
+    bookingPhone = normalizeSendchampPhone(rows[0].guest_phone);
+    let owns = false;
+    if (ownerId) owns = ownerId === accountId;
+    else if (bookingPhone && accountPhone) owns = bookingPhone === accountPhone;
+    else if (bookingEmail && accountEmail) owns = bookingEmail === accountEmail;
     if (!owns) {
       return json({ ok: false, error: "This booking belongs to a different account. Sign in with the account that made it.", code: "not_your_booking" }, 403);
     }
@@ -59,6 +74,17 @@ export default async (req) => {
     return badRequest("Invalid payment amount.");
   }
 
+  /* Paystack insists on a billing email even when the guest never gave one.
+     Prefer a real address, then the one typed on this booking, then a
+     placeholder derived from the phone number so the charge still works. */
+  const billingEmail = (() => {
+    if (accountEmail && !isSyntheticEmail(accountEmail)) return accountEmail;
+    if (bookingEmail && !isSyntheticEmail(bookingEmail)) return bookingEmail;
+    if (accountEmail) return accountEmail;
+    if (bookingEmail) return bookingEmail;
+    return `${accountPhone || "guest"}@no-email.mosphat.com.ng`;
+  })();
+
   const reference = body.reference || ("MSP-" + crypto.randomBytes(4).toString("hex").toUpperCase());
   const url = new URL(req.url);
   const callbackUrl = body.callbackUrl || `${url.origin}/pages/booking-success.html?reference=${encodeURIComponent(reference)}`;
@@ -71,12 +97,17 @@ export default async (req) => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        email: accountEmail,
+        email: billingEmail,
         amount: amountKobo,
         currency: body.currency || "NGN",
         reference,
         callback_url: callbackUrl,
-        metadata: { ...(body.metadata || {}), bookingReference: body.bookingReference, accountId, accountEmail },
+        metadata: {
+          ...(body.metadata || {}),
+          bookingReference: body.bookingReference,
+          accountId,
+          accountEmail: billingEmail,
+        },
       }),
     });
 

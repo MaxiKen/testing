@@ -1,6 +1,5 @@
 import { badRequest, getAuthConfig, json } from "./_lib/env.mjs";
 import { rateLimit, rejectCrossOrigin } from "./_lib/guard.mjs";
-import { buildTrace, classifyNeonSendOtp, maskPhoneFromJsonBody, recordOtpTrace } from "./_lib/otp-diagnosis.mjs";
 
 export default async (req) => {
   /* Password guessing: 30 attempts per 10 minutes from one address. Well above
@@ -52,16 +51,6 @@ export default async (req) => {
 
     const upstream = await fetch(targetUrl, init);
     const body = await upstream.text();
-
-    /* Neon's answer to "send a sign-in code": the first hop of the WhatsApp
-       code path, and the only place that sees it. Phone is masked. */
-    if (req.method === "POST" && subPath === "/phone-number/send-otp") {
-      await recordOtpTrace(buildTrace({
-        stage: "neon_send_otp",
-        ...classifyNeonSendOtp({ status: upstream.status, body }),
-        phone: maskPhoneFromJsonBody(reqBody),
-      }));
-    }
 
     if (upstream.status >= 400) {
       console.error("Neon Auth error:", { targetUrl, status: upstream.status, body: body.slice(0, 500) });
